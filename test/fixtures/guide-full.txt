@@ -908,6 +908,7 @@ ELEMENTS
     interactive=<boolean>  Enable mouse-wheel zoom and drag pan.
     controls=<boolean>  Show Canvas zoom in, zoom out and reset controls. Opt in to preserve the original minimal map appearance.
     route=<boolean>  Join the pins with a line in the order they are written, for a trip or a delivery run.
+    basemap=<streets|none>  Where the app has street maps: streets draws roads and water under the pins and zooms to street level (fit=pins then frames places in one town); none keeps the plain map. Never write tile addresses.
     children: pin
     example:
       state selected=""

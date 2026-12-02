@@ -1,11 +1,14 @@
 /**
- * Canvas-only geographic data visualization. No tiles, external services,
- * mapping libraries or geographic navigation/routing dependencies.
- * Natural Earth 1:50m country outlines (simplified, Web Mercator) are embedded
- * in this opt-in entry.
+ * Canvas-only geographic data visualization. No external services, mapping
+ * libraries or geographic navigation/routing dependencies. Natural Earth
+ * 1:50m country outlines (simplified, Web Mercator) are embedded in this
+ * opt-in entry. A host can add a street basemap (sayshape/map-tiles, the
+ * engine's basemap option): it is drawn through ctx.basemap, so none of the
+ * tile code is in this entry.
  */
 import type { ComponentDef, PressContext } from "../../component";
 import type { Box, SayShapeNode } from "../../types";
+import type { BasemapDrawn, BasemapSession } from "../../basemap";
 import world from "./world.json";
 import { clusterPoints, type Cluster } from "./clustering";
 import { bubbleRadius, bubbleValues, formatMapValue, fraction, mixedColor, regionValues, type BubbleValues, type RegionValues } from "./analytics";
@@ -13,10 +16,11 @@ import { drawBubbleLegend, drawChoroplethLegend } from "./legend";
 import { overlappingGroups, spiderfy, type SpiderPoint } from "./overlap";
 import { layoutBubbleLabels, type LabelCircle } from "./labels";
 import { stateBoundaryPaths } from "./states";
-import { lakes, placeNames, rivers, scaleBar, type Rect } from "./layers";
-import { mapVisual, choroplethColor } from "./visual";
+import { lakes, placeLabels, placeNames, rivers, scaleBar, type Rect } from "./layers";
+import { mapVisual, choroplethColor, basemapPalette } from "./visual";
 import { isList } from "../../data";
-import { constrain, fitPins, panBy, worldView, zoomAt, type Viewport } from "./viewport";
+import { ellipsize } from "../../text";
+import { constrain, fitPins, MAX_ZOOM, PLAIN_FIT, panBy, streetFit, viewZoomFor, worldView, zoomAt, type FitRange, type Viewport } from "./viewport";
 
 interface WorldData { w: number; h: number; k: number; t: [number, number]; c: Array<[string, string]> }
 const WORLD = world as unknown as WorldData;
@@ -122,6 +126,13 @@ interface MapData {
   fingerprint: string;
   overlaps: number[][];
   spiderPoints: SpiderPoint[];
+  /** A street basemap draws under this map (the host configured one, the spec didn't say none, not a choropleth). */
+  basemap: boolean;
+  /** The deepest view zoom: MAX_ZOOM, or street level with a basemap. */
+  maxZoom: number;
+  fitRange: FitRange;
+  /** What the basemap drew this frame (set in paint, read in paintOver). */
+  drawn: BasemapDrawn;
 }
 const runtimes = new WeakMap<SayShapeNode, MapRuntime>();
 const CONTROLS = ["@map:in", "@map:out", "@map:reset"] as const;
@@ -131,7 +142,7 @@ const isControl = (name: unknown): name is (typeof CONTROLS)[number] =>
   typeof name === "string" && (CONTROLS as readonly string[]).includes(name);
 
 function resetView(data: MapData, box: Box): Viewport {
-  return data.fit === "pins" ? fitPins(data.pins, box.w, box.h, WORLD.w) : worldView();
+  return data.fit === "pins" ? fitPins(data.pins, box.w, box.h, WORLD.w, data.fitRange) : worldView();
 }
 
 function activateMap(ctx: PressContext): boolean {
@@ -144,7 +155,7 @@ function activateMap(ctx: PressContext): boolean {
   if (detail === "@map:in" || detail === "@map:out" || detail === "@map:reset") {
     runtime.spider = null;
     runtime.view = detail === "@map:reset" ? resetView(data, box) :
-      zoomAt(runtime.view, detail === "@map:in" ? 1.7 : 1 / 1.7, centerX, centerY, box.w, box.h);
+      zoomAt(runtime.view, detail === "@map:in" ? 1.7 : 1 / 1.7, centerX, centerY, box.w, box.h, data.maxZoom);
     return true;
   }
   if (typeof detail === "string" && detail.startsWith("@map:spider:")) {
@@ -169,7 +180,7 @@ function activateMap(ctx: PressContext): boolean {
   if (typeof detail === "string" && detail.startsWith("@map:cluster:")) {
     const group = data.groups[Number(detail.slice("@map:cluster:".length))];
     if (group && group.items.length > 1) {
-      const next = zoomAt(runtime.view, 2.5, group.x, group.y, box.w, box.h);
+      const next = zoomAt(runtime.view, 2.5, group.x, group.y, box.w, box.h, data.maxZoom);
       if (data.kind === "bubble" && next.zoom === runtime.view.zoom) {
         runtime.spider = { indices: group.items.map((pin) => pin.id), fingerprint: data.fingerprint };
       } else {
@@ -204,8 +215,11 @@ function paintContext(box: Box, ctx: Parameters<NonNullable<ComponentDef["paintO
   }
   avoid.push({ x: 0, y: box.h - 30, w: 150, h: 30 });
   g.font = ctx.font(500, 11);
-  const names = placeNames(view.zoom, (x, y) => [x * unit + view.dx, y * unit + view.dy],
-    box.w, box.h, (text) => g.measureText(text).width, avoid);
+  const measure = (text: string) => g.measureText(text).width;
+  // Where tiles are drawn, their place names replace the bundled city list.
+  const names = data.drawn.tiles > 0
+    ? placeLabels(data.drawn.labels.map((l) => ({ name: l.name, x: l.x - box.x, y: l.y - box.y })), box.w, box.h, measure, avoid)
+    : placeNames(view.zoom, (x, y) => [x * unit + view.dx, y * unit + view.dy], box.w, box.h, measure, avoid);
   g.textAlign = "left";
   g.textBaseline = "middle";
   for (const place of names) {
@@ -246,7 +260,7 @@ function paintContext(box: Box, ctx: Parameters<NonNullable<ComponentDef["paintO
     const bar = scaleBar(metersPerPx, 90);
     if (bar) {
       const x = box.x + 12, y = box.y + box.h - 12;
-      const text = `${bar.miles.toLocaleString("en-US")} mi · ${bar.km.toLocaleString("en-US")} km`;
+      const text = bar.label;
       g.beginPath();
       g.moveTo(x, y - 5);
       g.lineTo(x, y);
@@ -270,6 +284,49 @@ function paintContext(box: Box, ctx: Parameters<NonNullable<ComponentDef["paintO
   }
 }
 
+/** Where the Web Mercator world's top-left corner (180°W, 85.05°N) is on the canvas, and its width: what tiles are placed by. */
+export function worldFrame(box: Box, view: Viewport): { worldPx: number; originX: number; originY: number } {
+  const unit = (box.w / WORLD.w) * view.zoom;
+  // The bundled outlines span the whole world across (WORLD.w units) and put the equator at WORLD.t[1].
+  return { worldPx: WORLD.w * unit, originX: box.x + view.dx, originY: box.y + view.dy + (WORLD.t[1] - WORLD.w / 2) * unit };
+}
+
+/** The street basemap, over the bundled outlines (which still show wherever a tile hasn't come). */
+function paintBasemap(box: Box, g: CanvasRenderingContext2D, session: BasemapSession, data: MapData, palette: ReturnType<typeof basemapPalette>) {
+  g.save();
+  g.beginPath();
+  g.rect(box.x, box.y, box.w, box.h);
+  g.clip();
+  data.drawn = session.draw(g, { ...worldFrame(box, data.view), clip: { x: box.x, y: box.y, w: box.w, h: box.h }, palette });
+  g.restore();
+}
+
+/** The tile data's credit, bottom right, on a soft plate so it reads over streets. Always drawn while tiles show. */
+function paintAttribution(box: Box, ctx: Parameters<NonNullable<ComponentDef["paintOver"]>>[1], legend: boolean) {
+  const text = ctx.basemap?.attribution ?? "";
+  if (!text) return;
+  const { g, theme } = ctx;
+  const c = theme.colors;
+  const size = Math.max(9, theme.text.caption - 2);
+  const pad = theme.space.xs;
+  g.save();
+  g.font = ctx.font(500, size);
+  // Leave the scale bar's corner, or the legend's, alone where the map is narrow.
+  const room = Math.max(40, box.w - (legend ? 220 : 160) - pad * 2);
+  const shown = ellipsize(text, room, g.font, { width: (t) => g.measureText(t).width });
+  const w = g.measureText(shown).width + pad * 2, h = size + pad * 2;
+  const x = box.x + box.w - w, y = box.y + box.h - h;
+  g.globalAlpha = 0.82;
+  g.fillStyle = c.surface;
+  g.fillRect(x, y, w, h);
+  g.globalAlpha = 1;
+  g.fillStyle = c.muted;
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  g.fillText(shown, x + pad, y + h / 2);
+  g.restore();
+}
+
 export const map: ComponentDef = {
   type: "map",
   category: "data",
@@ -291,6 +348,7 @@ export const map: ComponentDef = {
     interactive: { type: "boolean", default: true, description: "Enable mouse-wheel zoom and drag pan." },
     controls: { type: "boolean", default: false, description: "Show Canvas zoom in, zoom out and reset controls. Opt in to preserve the original minimal map appearance." },
     route: { type: "boolean", default: false, description: "Join the pins with a line in the order they are written, for a trip or a delivery run." },
+    basemap: { type: "enum", values: ["streets", "none"], default: "streets", description: "Where the app has street maps: streets draws roads and water under the pins and zooms to street level (fit=pins then frames places in one town); none keeps the plain map. Never write tile addresses." },
   },
   children: ["pin"],
   check(props) {
@@ -384,7 +442,10 @@ map bind=selected fit=pins cluster=true controls=true
       }
     }
     const fit = p.oneOf("fit", ["world", "pins"] as const, "world");
-    const key = kind + ":" + box.w + ":" + pins.map((pin) => pin.x.toFixed(2) + "," + pin.y.toFixed(2) +
+    const basemap = !!ctx.basemap && kind !== "choropleth" && p.oneOf("basemap", ["streets", "none"] as const, "streets") === "streets";
+    const maxZoom = basemap && ctx.basemap ? Math.max(MAX_ZOOM, viewZoomFor(ctx.basemap.maxZoom, box.w)) : MAX_ZOOM;
+    const fitRange = basemap ? streetFit(box.w, maxZoom) : PLAIN_FIT;
+    const key = kind + ":" + box.w + ":" + (basemap ? "streets:" : "") + pins.map((pin) => pin.x.toFixed(2) + "," + pin.y.toFixed(2) +
       "," + pin.size.toFixed(2) + "," + pin.label).join(";");
     let runtime = runtimes.get(box.node);
     if (!runtime) {
@@ -392,12 +453,12 @@ map bind=selected fit=pins cluster=true controls=true
       runtimes.set(box.node, runtime);
     }
     if (fit !== runtime.fitMode || (fit === "pins" && key !== runtime.fitKey)) {
-      runtime.view = fit === "pins" ? fitPins(pins, box.w, box.h, WORLD.w) : worldView();
+      runtime.view = fit === "pins" ? fitPins(pins, box.w, box.h, WORLD.w, fitRange) : worldView();
     }
     if (runtime.fitKey !== key) runtime.spider = null;
     runtime.fitMode = fit;
     runtime.fitKey = key;
-    runtime.view = constrain(runtime.view, box.w, box.h);
+    runtime.view = constrain(runtime.view, box.w, box.h, maxZoom);
     const view = runtime.view;
     const visible = pins.map((pin) => ({
       index: pin.id, item: pin, x: pin.x * scale * view.zoom + view.dx, y: pin.y * scale * view.zoom + view.dy,
@@ -426,7 +487,7 @@ map bind=selected fit=pins cluster=true controls=true
       scale, pins, groups, view, runtime, fit, controls: p.bool("controls", false), route: p.bool("route", false),
       kind, regions, bubbles, legend: p.bool("legend", kind !== "markers"),
       legendTitle: p.str("legendTitle", kind === "choropleth" ? "Country value" : "Location value"),
-      fingerprint: key, overlaps, spiderPoints,
+      fingerprint: key, overlaps, spiderPoints, basemap, maxZoom, fitRange, drawn: { tiles: 0, labels: [] },
     } satisfies MapData;
   },
   paint(box, ctx) {
@@ -439,10 +500,15 @@ map bind=selected fit=pins cluster=true controls=true
     const selected = p.raw("bind") ? p.bound() : null;
     const highlighted = new Set(list(p.str("highlight")));
     const hovered = ctx.hover?.node.id === box.node.id ? ctx.hover.detail : null;
+    const session = data.basemap ? ctx.basemap : undefined;
+    const palette = session ? basemapPalette(theme) : null;
+    // With a basemap the sea is the tiles' water color at every zoom, so nothing jumps where tiles begin.
+    const ocean = palette ? palette.water : visual.ocean;
+    data.drawn = { tiles: 0, labels: [] };
     g.save();
     // Explicit ocean fill prevents transparent host canvases from changing
     // the perceived map contrast. The color always follows active theme.
-    g.fillStyle = visual.ocean;
+    g.fillStyle = ocean;
     g.fillRect(box.x, box.y, box.w, box.h);
     g.beginPath();
     g.rect(box.x, box.y, box.w, box.h);
@@ -473,9 +539,9 @@ map bind=selected fit=pins cluster=true controls=true
       g.globalAlpha = 1;
     }
     // Lakes and rivers in the ocean's color; smaller ones appear as you zoom in.
-    g.fillStyle = visual.ocean;
+    g.fillStyle = ocean;
     for (const lake of lakes(view.zoom)) g.fill(lake);
-    g.strokeStyle = visual.ocean;
+    g.strokeStyle = ocean;
     g.lineCap = "round";
     g.lineWidth = 1.3 / (scale * view.zoom);
     for (const river of rivers(view.zoom)) g.stroke(river);
@@ -489,6 +555,7 @@ map bind=selected fit=pins cluster=true controls=true
       g.globalAlpha = 1;
     }
     g.restore();
+    if (session && palette) paintBasemap(box, g, session, data, palette);
     // The full map is hit-testable, including ocean, so drags start everywhere.
     ctx.addHit(box, { focusable: false });
   },
@@ -691,6 +758,7 @@ map bind=selected fit=pins cluster=true controls=true
         drawBubbleLegend(g, box, theme, data.legendTitle, data.bubbles.min, data.bubbles.max);
       }
     }
+    if (data.drawn.tiles > 0 && ctx.basemap) paintAttribution(box, ctx, data.legend && data.kind === "bubble" && !!data.bubbles?.points.length);
     const pointer = ctx.pointer;
     if (typeof hover === "string" && pointer && !isControl(hover)) {
       let lines: string[];
@@ -698,7 +766,7 @@ map bind=selected fit=pins cluster=true controls=true
         const group = data.groups[Number(hover.slice("@map:cluster:".length))];
         if (!group || group.items.length < 2) return;
         lines = [group.items.length + " locations",
-          data.kind === "bubble" && data.view.zoom >= 128 ? "Click to separate" : "Click to zoom in"];
+          data.kind === "bubble" && data.view.zoom >= data.maxZoom ? "Click to separate" : "Click to zoom in"];
       } else {
         const pin = hoverId >= 0 ? data.pins[hoverId] : data.pins.find((item) => item.label === hover);
         const value = data.regions?.values.get(hover);
@@ -739,6 +807,8 @@ map bind=selected fit=pins cluster=true controls=true
           data.kind === "bubble" ? "@map:bubble:" + group.items[0]!.id : group.items[0]!.label };
       }
     }
+    // Over streets, the country under the pointer isn't what anyone is pointing at.
+    if (data.drawn.tiles > 0) return {};
     const scale = data.scale * data.view.zoom;
     const country = countryAt((x - box.x - data.view.dx) / scale, (y - box.y - data.view.dy) / scale);
     return country ? { detail: country } : {};
@@ -754,7 +824,7 @@ map bind=selected fit=pins cluster=true controls=true
     const data = details(box);
     const factor = Math.exp(-Math.max(-600, Math.min(600, ctx.deltaY)) * 0.0015);
     data.runtime.spider = null;
-    data.runtime.view = zoomAt(data.runtime.view, factor, ctx.x - box.x, ctx.y - box.y, box.w, box.h);
+    data.runtime.view = zoomAt(data.runtime.view, factor, ctx.x - box.x, ctx.y - box.y, box.w, box.h, data.maxZoom);
     return true;
   },
   drag(ctx) {
@@ -774,7 +844,7 @@ map bind=selected fit=pins cluster=true controls=true
       if (!drag.moved && dx * dx + dy * dy <= 16) return false;
       drag.moved = true;
       runtime.spider = null;
-      runtime.view = panBy(drag.base, dx, dy, box.w, box.h);
+      runtime.view = panBy(drag.base, dx, dy, box.w, box.h, data.maxZoom);
       return true;
     }
     runtime.drag = null;

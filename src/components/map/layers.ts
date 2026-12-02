@@ -65,12 +65,50 @@ export function placeNames(
   return placed;
 }
 
-/** A round distance in miles that fits within `maxPx`, with its length in pixels. */
-export function scaleBar(metersPerPx: number, maxPx: number): { px: number; miles: number; km: number } | null {
+/**
+ * Place names already on screen (from a street basemap's tiles), best first,
+ * placed by the same rules as placeNames: skipped where they'd overlap a name
+ * already placed or anything in `avoid`. Coordinates are relative to the map box.
+ */
+export function placeLabels(
+  names: ReadonlyArray<{ name: string; x: number; y: number }>,
+  width: number, height: number, measure: (text: string) => number,
+  avoid: readonly Rect[], max = 24,
+): PlacedName[] {
+  const placed: PlacedName[] = [];
+  const taken: Rect[] = [...avoid];
+  for (const { name, x, y } of names) {
+    if (placed.length >= max) break;
+    if (x < 4 || y < 8 || x > width - 4 || y > height - 8) continue;
+    const w = measure(name);
+    const rect = { x: x - 3, y: y - 8, w: w + 10, h: 16 };
+    if (rect.x + rect.w > width - 2 || taken.some((r) => overlaps(r, rect))) continue;
+    taken.push(rect);
+    placed.push({ name, x: x + 5, y, dotX: x, dotY: y });
+  }
+  return placed;
+}
+
+/**
+ * A round distance in miles that fits within `maxPx`, with its length in
+ * pixels and its label. Under a tenth of a mile (street level, with a
+ * basemap) it's a round number of feet instead, labelled in feet and meters.
+ */
+export function scaleBar(metersPerPx: number, maxPx: number): { px: number; miles: number; km: number; label: string } | null {
   if (!(metersPerPx > 0) || !Number.isFinite(metersPerPx)) return null;
   const maxMiles = (maxPx * metersPerPx) / 1609.344;
-  const step = 10 ** Math.floor(Math.log10(maxMiles));
-  const miles = [5, 2, 1].map((m) => m * step).find((m) => m <= maxMiles) ?? step;
+  const round = (max: number) => {
+    const step = 10 ** Math.floor(Math.log10(max));
+    return [5, 2, 1].map((m) => m * step).find((m) => m <= max) ?? step;
+  };
+  if (maxMiles < 0.1) {
+    const feet = Math.max(1, round((maxPx * metersPerPx) / 0.3048));
+    const px = (feet * 0.3048) / metersPerPx;
+    const meters = Math.max(1, Math.round(feet * 0.3048));
+    return { px, miles: feet / 5280, km: meters / 1000, label: `${feet.toLocaleString("en-US")} ft · ${meters.toLocaleString("en-US")} m` };
+  }
+  const miles = round(maxMiles);
   const px = (miles * 1609.344) / metersPerPx;
-  return { px, miles, km: Math.round(miles * 1.609344) || Math.round(miles * 1.609344 * 10) / 10 };
+  const km = Math.round(miles * 1.609344) || Math.round(miles * 1.609344 * 10) / 10;
+  return { px, miles, km, label: `${miles.toLocaleString("en-US")} mi · ${km.toLocaleString("en-US")} km` };
 }

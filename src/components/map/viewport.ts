@@ -7,12 +7,21 @@ export interface Viewport {
 
 export interface Point { x: number; y: number }
 
+/** The deepest zoom of the plain map: 128 times the world-fit view. */
 export const MAX_ZOOM = 128;
+/** With a street basemap, fit=pins frames pins at most this close (slippy zoom), and a single pin here. */
+export const STREET_FIT_ZOOM = 16;
+export const STREET_PIN_ZOOM = 15;
+
+/** The view zoom (1 = the world fits the box) that shows a slippy-map zoom in a box this wide. */
+export function viewZoomFor(slippyZoom: number, width: number): number {
+  return width > 0 ? (256 * 2 ** slippyZoom) / width : 1;
+}
 export const worldView = (): Viewport => ({ zoom: 1, dx: 0, dy: 0 });
 const finite = (value: number, fallback: number) => Number.isFinite(value) ? value : fallback;
 
-export function constrain(view: Viewport, width: number, height: number): Viewport {
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, finite(view.zoom, 1)));
+export function constrain(view: Viewport, width: number, height: number, maxZoom = MAX_ZOOM): Viewport {
+  const zoom = Math.min(maxZoom, Math.max(1, finite(view.zoom, 1)));
   // The projected world fills the view at zoom=1, and may be panned only at higher zoom.
   const minX = width * (1 - zoom);
   const minY = height * (1 - zoom);
@@ -23,24 +32,40 @@ export function constrain(view: Viewport, width: number, height: number): Viewpo
   };
 }
 
-export function zoomAt(view: Viewport, factor: number, x: number, y: number, width: number, height: number): Viewport {
+export function zoomAt(view: Viewport, factor: number, x: number, y: number, width: number, height: number, maxZoom = MAX_ZOOM): Viewport {
   if (!Number.isFinite(factor) || factor <= 0) return view;
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom * factor));
+  const zoom = Math.min(maxZoom, Math.max(1, view.zoom * factor));
   const ratio = zoom / view.zoom;
   // Keep the projected point underneath the pointer stationary.
   return constrain({
     zoom,
     dx: x - (x - view.dx) * ratio,
     dy: y - (y - view.dy) * ratio,
-  }, width, height);
+  }, width, height, maxZoom);
 }
 
-export function panBy(view: Viewport, dx: number, dy: number, width: number, height: number): Viewport {
-  return constrain({ zoom: view.zoom, dx: view.dx + dx, dy: view.dy + dy }, width, height);
+export function panBy(view: Viewport, dx: number, dy: number, width: number, height: number, maxZoom = MAX_ZOOM): Viewport {
+  return constrain({ zoom: view.zoom, dx: view.dx + dx, dy: view.dy + dy }, width, height, maxZoom);
+}
+
+/** How close fit=pins may frame: the plain map's range, or with a street basemap down to street level. */
+export interface FitRange {
+  /** The closest a fit frames several pins. */
+  maxZoom: number;
+  /** The zoom for a single pin. */
+  single: number;
+  /** The smallest spread of pins a fit measures, in world units (1 is about 40 km): closer pins are framed as this far apart. */
+  minSpan: number;
+}
+export const PLAIN_FIT: FitRange = { maxZoom: MAX_ZOOM, single: 8, minSpan: 1 };
+
+/** The fit range with a street basemap in a box this wide: down to STREET_FIT_ZOOM, a lone pin at STREET_PIN_ZOOM. */
+export function streetFit(width: number, maxZoom: number): FitRange {
+  return { maxZoom: Math.min(maxZoom, viewZoomFor(STREET_FIT_ZOOM, width)), single: Math.min(maxZoom, viewZoomFor(STREET_PIN_ZOOM, width)), minSpan: 1e-6 };
 }
 
 /** Fit projected coordinates (world units, not pixels) with room for markers and labels. */
-export function fitPins(points: readonly Point[], width: number, height: number, worldWidth: number): Viewport {
+export function fitPins(points: readonly Point[], width: number, height: number, worldWidth: number, range: FitRange = PLAIN_FIT): Viewport {
   if (!points.length || width <= 0 || height <= 0 || worldWidth <= 0) return worldView();
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const { x, y } of points) {
@@ -52,16 +77,16 @@ export function fitPins(points: readonly Point[], width: number, height: number,
   const padding = Math.min(112, Math.max(64, Math.min(width, height) * 0.38));
   // A single point should zoom to regional context, not a giant empty pixel.
   // The smaller fitted dimension limits zoom.
-  const fittedZoom = points.length === 1 ? 8 : Math.min(
-    MAX_ZOOM,
+  const fittedZoom = points.length === 1 ? range.single : Math.min(
+    range.maxZoom,
     Math.max(1, Math.min(
-      (width - padding) / (Math.max(1, maxX - minX) * base),
-      (height - padding) / (Math.max(1, maxY - minY) * base),
+      (width - padding) / (Math.max(range.minSpan, maxX - minX) * base),
+      (height - padding) / (Math.max(range.minSpan, maxY - minY) * base),
     )),
   );
   return constrain({
     zoom: fittedZoom,
     dx: width / 2 - ((minX + maxX) / 2) * base * fittedZoom,
     dy: height / 2 - ((minY + maxY) / 2) * base * fittedZoom,
-  }, width, height);
+  }, width, height, Math.max(MAX_ZOOM, range.maxZoom, range.single));
 }
