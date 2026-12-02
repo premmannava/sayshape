@@ -33,6 +33,7 @@ import { darkTheme, forcedColorsTheme, isDarkTheme, lightTheme, PHONE_WIDTH, the
 import { applyLook, CHAT_DENSITY, lookKey, type AppliedLook, type Look } from "./look";
 import { Inspector } from "./inspector";
 import { browserImageLoader, ImageCache, type ImageLoader, type ImagePolicy } from "./images";
+import type { Basemap, BasemapSession } from "./basemap";
 import { domAccessibilityHost } from "./a11y/dom";
 import { noAccessibility, type AccessibilityHost, type MirrorEvents, type MirrorKey } from "./a11y/host";
 import { accessibleKey, type AccessibleNode } from "./a11y/semantics";
@@ -111,6 +112,13 @@ export interface SayShapeOptions {
   imageHosts?: string[];
   /** Custom image loading (server rendering, tests, a CDN signer). Default: an <img> with CORS. */
   loadImage?: ImageLoader;
+  /**
+   * A street basemap for maps, from sayshape/map-tiles: `tileBasemap({ url, maxzoom, attribution })`.
+   * With it a `map` can zoom to street level and draws streets, water, parks and buildings under
+   * its pins (a spec can still say `basemap=none`). Tiles load only from the address given here,
+   * never from a spec. Default: none, and maps draw their bundled outlines only.
+   */
+  basemap?: Basemap;
   /** Problems found while running, like a blocked image. Default: console.warn with a "SayShape:" prefix. */
   onWarning?: (message: string) => void;
   /**
@@ -228,6 +236,7 @@ export class SayShape {
   readonly state = new Store();
   readonly inspector: Inspector;
   private images: ImageCache;
+  private basemap: BasemapSession | null = null;
   private events = new Emitter<SayShapeEvents>();
   private g: CanvasRenderingContext2D;
   private measurer: CanvasMeasurer;
@@ -397,6 +406,7 @@ export class SayShape {
     this.editorHost = opts.editor ?? (typeof document !== "undefined" ? domEditorHost(canvas) : noEditor);
     const warn = (this.warn = opts.onWarning ?? ((m: string) => { if (typeof console !== "undefined") console.warn(`SayShape: ${m}`); }));
     this.images = new ImageCache(() => this.imagePolicy(), opts.loadImage ?? browserImageLoader, () => this.invalidate("paint"), () => this.clock.now(), warn);
+    if (opts.basemap) this.basemap = opts.basemap.connect({ repaint: () => { if (!this.destroyed) this.invalidate("paint"); }, warn });
 
     canvas.tabIndex = 0;
     canvas.style.outline = "none";
@@ -743,6 +753,7 @@ export class SayShape {
       const only = top.length === 1 && top[0]!.type === "card" ? top[0]! : null;
       ctx.bare = (n) => n === only;
     }
+    if (this.opts.basemap) ctx.basemap = this.opts.basemap;
     this.rootBox = ctx.layout(this.parsed.root, 0, 0, width);
     let height = Math.max(this.rootBox.h, this.opts.minHeight ?? 0);
     // An open overlay floats centred in what's in sight. One at a time: if several are open,
@@ -1210,6 +1221,7 @@ export class SayShape {
       },
       image: (src) => this.images.get(src),
       view: this.viewOf,
+      ...(this.basemap ? { basemap: this.basemap } : {}),
     };
   }
 
@@ -1374,9 +1386,14 @@ export class SayShape {
     return { origin, base, hosts: this.opts.imageHosts ?? [] };
   }
 
-  /** Resolves once every image requested so far has loaded or failed (then repaints). */
+  /** Resolves once every image requested so far (and every basemap tile in view) has loaded or failed (then repaints). */
   async imagesLoaded(): Promise<void> {
     await this.images.settled();
+    // A map's tiles too, so picture() saves the streets and not the outlines under them.
+    if (this.basemap) {
+      this.renderNow();
+      await this.basemap.settled();
+    }
     this.renderNow();
   }
 
@@ -3011,6 +3028,8 @@ export class SayShape {
     this.text?.host.destroy();
     this.text = null;
     this.a11y.destroy();
+    this.basemap?.destroy();
+    this.basemap = null;
     this.glass.clear();
     this.events.clear();
   }
