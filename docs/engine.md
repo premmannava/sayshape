@@ -198,12 +198,13 @@ const ui = new SayShape(canvas, {
 });
 ```
 
-- `sayshape/map-tiles` is its own entry point (about 7 KB gzipped, no dependencies): apps that don't import it carry none of it.
-- SayShape ships no tile address and no key. Only the address you give is ever fetched, with whole-number `z`, `x` and `y` filled in; a spec can only turn the basemap off (`map basemap=none`), never name an address. Tile requests tell the tile provider which area is being looked at; serve tiles from your own infrastructure where that matters.
+- `sayshape/map-tiles` is its own entry point (about 9 KB gzipped, no dependencies): apps that don't import it carry none of it.
+- SayShape ships no tile address and no key. Only the address you give is ever fetched, with whole-number `z`, `x` and `y` filled in. It must be absolute `http(s)://…` or a path on your own site (`/tiles/…`); protocol-relative addresses (`//host/…`) and ones with spaces or control characters are refused; a spec can only turn the basemap off (`map basemap=none`), never name an address. Tile requests tell the tile provider which area is being looked at; serve tiles from your own infrastructure where that matters.
 - Tiles are drawn from zoom 4 (`minzoom`); a world view makes no requests and looks as it does without a basemap. The map zooms to slippy zoom 18 (`maxViewZoom`), and `fit=pins` frames nearby pins down to zoom 16. Choropleth maps don't use the basemap.
 - Colors come from the theme (land, water, parks and roads are worked out from its tokens), in light, dark, host tokens and forced colors.
-- Tiles load with `fetch` and no cookies, so the tile host must send `Access-Control-Allow-Origin`, and a strict Content Security Policy must allow it in `connect-src`. Pass `load: (url, signal) => …` to fetch them yourself (signing, a cache, tests). A tile that fails leaves the bundled outlines showing there, and `onWarning` hears once which host failed (never the address).
-- Options: `minzoom` (4), `maxViewZoom` (18), `cacheSize` (256 decoded tiles), `maxRequests` (8 at once).
+- Tiles load with `fetch` and no cookies, so the tile host must send `Access-Control-Allow-Origin`, and a strict Content Security Policy must allow it in `connect-src`. Pass `load: (url, signal) => …` to fetch them yourself (signing, a cache, tests). A tile that fails, or doesn't answer within `timeoutMs`, leaves the bundled outlines showing there, and `onWarning` hears once which host failed (never the address). `imagesLoaded()` and `picture()` wait for an instance's own tiles, 20 seconds at most.
+- Options: `minzoom` (4), `maxViewZoom` (18), `cacheSize` (256 decoded tiles) and `cacheBytes` (about 64 MB; tiles on screen are kept past both), `timeoutMs` (15000), `maxRequests` (8 at once).
+- The credit is drawn whole, on more lines in a narrow map, never cut.
 - In tests, `render(spec, { components, basemap: tileBasemap({ url, attribution, load }) })` with a `load` that returns fixture tiles, then `await ui.sayshape.imagesLoaded()`.
 
 ## Keyboard
