@@ -137,7 +137,8 @@ export function styleTile(tile: VectorTile): StyledTile {
   let bytes = 256;
   for (const [cls, parts] of groups) {
     const bucket = bucketOf(parts);
-    bytes += bucket.coords.byteLength + bucket.starts.byteLength;
+    // The typed arrays, plus about twice as much again for the Path2D built from them on first draw.
+    bytes += bucket.coords.byteLength * 3 + bucket.starts.byteLength;
     if ((FILL_CLASSES as readonly string[]).includes(cls)) fills[cls as FillClass] = bucket;
     else lines[cls as LineClass] = bucket;
   }

@@ -28,13 +28,13 @@ describe("MVT decoder", () => {
     const tile = decodeTile(encodeTile([{
       name: "values", extent: 512,
       features: [
-        { type: 1, parts: [[[1, 1]]], props: { name: "Mill Ave", rank: 42, ratio: 0.25, f: { float: 1.5 }, s: { sint: -12 }, u: { uint: 2 ** 40 }, open: true, closed: false } },
+        { type: 1, parts: [[[1, 1]]], props: { name: "Mill Ave", rank: 42, ratio: 0.25, f: { float: 1.5 }, s: { sint: -12 }, u: { uint: 2 ** 40 }, i: { int: -5 }, big: { int: 2 ** 40 }, open: true, closed: false } },
         { type: 1, parts: [[[2, 2]]], props: { name: "Rural Rd", rank: 42 } },
       ],
     }]));
     const layer = tile.layers.values!;
     expect(layer.extent).toBe(512);
-    expect({ ...layer.features[0]!.props }).toEqual({ name: "Mill Ave", rank: 42, ratio: 0.25, f: 1.5, s: -12, u: 2 ** 40, open: true, closed: false });
+    expect({ ...layer.features[0]!.props }).toEqual({ name: "Mill Ave", rank: 42, ratio: 0.25, f: 1.5, s: -12, u: 2 ** 40, i: -5, big: 2 ** 40, open: true, closed: false });
     expect({ ...layer.features[1]!.props }).toEqual({ name: "Rural Rd", rank: 42 });
   });
 

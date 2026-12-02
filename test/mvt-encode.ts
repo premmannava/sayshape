@@ -4,7 +4,7 @@
  * the tests need (every value type, points, lines, polygons with holes).
  */
 
-export type EncodeValue = string | number | boolean | { float: number } | { sint: number } | { uint: number };
+export type EncodeValue = string | number | boolean | { float: number } | { sint: number } | { uint: number } | { int: number };
 
 export interface EncodeFeature {
   id?: number;
@@ -29,6 +29,15 @@ class Writer {
       v = Math.floor(v / 128);
     }
     this.bytes.push(v);
+    return this;
+  }
+  varintBig(n: bigint): this {
+    let v = n;
+    while (v >= 0x80n) {
+      this.bytes.push(Number(v & 0x7fn) | 0x80);
+      v >>= 7n;
+    }
+    this.bytes.push(Number(v));
     return this;
   }
   tag(field: number, wire: number): this { return this.varint(field * 8 + wire); }
@@ -84,6 +93,7 @@ function encodeValue(v: EncodeValue): number[] {
     new DataView(b.buffer).setFloat32(0, v.float, true);
     w.tag(2, 5).raw(b);
   } else if ("sint" in v) w.tag(6, 0).varint(zigzag(v.sint));
+  else if ("int" in v) w.tag(4, 0).varintBig(BigInt.asUintN(64, BigInt(v.int)));
   else w.tag(4, 0).varint(v.uint);
   return w.bytes;
 }

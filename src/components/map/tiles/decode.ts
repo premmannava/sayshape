@@ -59,6 +59,19 @@ class Reader {
     throw new Malformed("varint longer than 10 bytes");
   }
 
+  /** A varint read exactly, for int64 values, whose negatives are ten bytes of two's complement. */
+  varintBig(): bigint {
+    let result = 0n, shift = 0n;
+    for (let i = 0; i < 10; i++) {
+      if (this.pos >= this.end) throw new Malformed("varint runs past the end");
+      const b = this.buf[this.pos++]!;
+      result |= BigInt(b & 0x7f) << shift;
+      if (b < 0x80) return result;
+      shift += 7n;
+    }
+    throw new Malformed("varint longer than 10 bytes");
+  }
+
   zigzag(): number {
     const n = this.varint();
     return n % 2 === 1 ? -(n + 1) / 2 : n / 2;
@@ -129,7 +142,8 @@ function readValue(r: Reader): PropValue | undefined {
     if (field === 1 && wire === 2) value = v.string();
     else if (field === 2 && wire === 5) value = v.fixed32().getFloat32(0, true);
     else if (field === 3 && wire === 1) value = v.fixed64().getFloat64(0, true);
-    else if ((field === 4 || field === 5) && wire === 0) value = v.varint();
+    else if (field === 4 && wire === 0) value = Number(BigInt.asIntN(64, v.varintBig()));
+    else if (field === 5 && wire === 0) value = v.varint();
     else if (field === 6 && wire === 0) value = v.zigzag();
     else if (field === 7 && wire === 0) value = v.varint() !== 0;
     else v.skip(wire);
@@ -230,7 +244,8 @@ export function decodeTile(bytes: Uint8Array | ArrayBuffer): VectorTile {
         const layer = readLayer(r);
         // Two layers with one name (allowed by nothing, seen in the wild): keep both's features.
         const had = layers[layer.name];
-        if (had) had.features.push(...layer.features);
+        // A loop, not push(...spread): a huge layer would overflow the call's arguments.
+        if (had) for (const f of layer.features) had.features.push(f);
         else layers[layer.name] = layer;
       } else {
         r.skip(wire);

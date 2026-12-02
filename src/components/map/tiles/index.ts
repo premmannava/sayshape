@@ -46,8 +46,12 @@ export interface TileBasemapOptions {
    * and 404 read as empty tiles. Pass your own for tests, signing or a cache.
    */
   load?: TileLoader;
-  /** Decoded tiles kept in memory. Default 256. */
+  /** Decoded tiles kept in memory. Default 256; tiles the maps on screen are drawing are kept even past it. */
   cacheSize?: number;
+  /** Estimated memory for decoded tiles, in bytes. Default 64 MB; tiles on screen are kept even past it. */
+  cacheBytes?: number;
+  /** How long one tile may take, in ms, before it counts as failed (the map's outlines show there). Default 15000. */
+  timeoutMs?: number;
   /** Tile requests at once. Default 8. */
   maxRequests?: number;
 }
@@ -64,13 +68,35 @@ export const fetchTile: TileLoader = async (url, signal) => {
 const intIn = (v: unknown, lo: number, hi: number, fallback: number) =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : fallback;
 
-/** Check a tile address and return a function that fills it in. Throws for an address that can't be one. */
+/** The page's own address, to resolve an address on the page's own site against. */
+function pageBase(): string {
+  return typeof location !== "undefined" && /^https?:$/.test(location.protocol) ? location.href : "http://localhost/";
+}
+
+/**
+ * Check a tile address and return a function that fills it in. Throws for an
+ * address that can't be one: it must be absolute http(s) (`https://…`), or a
+ * path on the page's own site (`/tiles/{z}/{x}/{y}.mvt`). Addresses with
+ * spaces or control characters, and protocol-relative ones (`//host/…`), are
+ * refused: write the scheme.
+ */
 export function tileUrl(template: string): (z: number, x: number, y: number) => string {
   if (typeof template !== "string" || !["{z}", "{x}", "{y}"].every((p) => template.includes(p))) {
     throw new TypeError("tileBasemap: url needs {z}, {x} and {y}, e.g. https://tiles.example.com/{z}/{x}/{y}.mvt");
   }
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(template)?.[1]?.toLowerCase();
-  if (scheme && scheme !== "https" && scheme !== "http") throw new TypeError(`tileBasemap: url must be http(s) or on the page's own site, not ${scheme}:`);
+  // URL parsing quietly drops leading spaces and tabs inside a scheme ("java\tscript:"): refuse them outright.
+  if (/[\u0000-\u0020\u007f]/.test(template)) throw new TypeError("tileBasemap: url can't contain spaces or control characters");
+  if (/^[\\/]{2}/.test(template) || template.startsWith("\\")) throw new TypeError("tileBasemap: write the scheme (https://…), not a protocol-relative url");
+  const sample = template.split("{z}").join("0").split("{x}").join("0").split("{y}").join("0");
+  let parsed: URL;
+  try {
+    parsed = new URL(sample, pageBase());
+  } catch {
+    throw new TypeError("tileBasemap: url isn't a valid address");
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new TypeError(`tileBasemap: url must be http(s) or on the page's own site, not ${parsed.protocol}`);
+  const absolute = /^[a-z][a-z0-9+.-]*:/i.test(template);
+  if (!absolute && parsed.origin !== new URL(pageBase()).origin) throw new TypeError("tileBasemap: a relative url must stay on the page's own site");
   return (z, x, y) => {
     const n = 2 ** z;
     if (![z, x, y].every(Number.isInteger) || z < 0 || z > 30 || x < 0 || y < 0 || x >= n || y >= n) throw new RangeError(`no tile ${z}/${x}/${y}`);
@@ -81,8 +107,7 @@ export function tileUrl(template: string): (z: number, x: number, y: number) => 
 /** The host an address points at, for messages: never its path or query, where a key can be. */
 function hostOf(template: string): string {
   try {
-    const base = typeof location !== "undefined" && /^https?:$/.test(location.protocol) ? location.href : "http://localhost/";
-    return new URL(template.replace(/[{}]/g, ""), base).host || "this site";
+    return new URL(template.replace(/[{}]/g, ""), pageBase()).host || "this site";
   } catch {
     return "the tile source";
   }
@@ -103,6 +128,8 @@ export function tileBasemap(options: TileBasemapOptions): Basemap {
     sourceMaxZoom,
     load: options.load ?? fetchTile,
     cacheSize: intIn(options.cacheSize, 1, 4096, 256),
+    cacheBytes: intIn(options.cacheBytes, 1024 * 1024, 2 ** 31, 64 * 1024 * 1024),
+    timeoutMs: intIn(options.timeoutMs, 100, 600_000, 15_000),
     maxRequests: intIn(options.maxRequests, 1, 64, 8),
     retryMs: 30_000,
     now: () => Date.now(),

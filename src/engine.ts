@@ -905,6 +905,8 @@ export class SayShape {
       this.painting = true;
       try { this.paintBox(this.modal, ctx, 1); } finally { this.painting = false; }
     }
+    // Every map has drawn: tiles none of them wanted this frame can go.
+    this.basemap?.endFrame();
     if (this.grew) trimReach(this.hits);
     this.trapFocus();
     this.resolveFocus();

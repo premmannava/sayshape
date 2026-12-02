@@ -64,9 +64,18 @@ export interface BasemapHost {
 export interface BasemapSession {
   /** The data's credit line, which the map draws in its corner whenever tiles show. */
   readonly attribution: string;
+  /**
+   * Draw what's in view and ask for what's missing. Called once per map per
+   * frame: a screen with several maps calls it several times, and the wants
+   * add up until endFrame().
+   */
   draw(g: CanvasRenderingContext2D, frame: BasemapFrame): BasemapDrawn;
-  /** Resolves once every tile asked for so far has loaded or failed. */
-  settled(): Promise<void>;
+  /** Whether everything in this frame's view would be drawn from tiles already here (the map can skip its own outlines). */
+  covers(frame: Omit<BasemapFrame, "palette">): boolean;
+  /** The engine finished painting a frame: tiles no map drew or asked for in it are let go (requests cancelled). */
+  endFrame(): void;
+  /** Resolves once every tile this engine asked for so far has loaded or failed, or after maxMs (default 20 s) at most. */
+  settled(maxMs?: number): Promise<void>;
   destroy(): void;
 }
 

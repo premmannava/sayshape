@@ -19,7 +19,7 @@ import { stateBoundaryPaths } from "./states";
 import { lakes, placeLabels, placeNames, rivers, scaleBar, type Rect } from "./layers";
 import { mapVisual, choroplethColor, basemapPalette } from "./visual";
 import { isList } from "../../data";
-import { ellipsize } from "../../text";
+import { wrapText } from "../../text";
 import { constrain, fitPins, MAX_ZOOM, PLAIN_FIT, panBy, streetFit, viewZoomFor, worldView, zoomAt, type FitRange, type Viewport } from "./viewport";
 
 interface WorldData { w: number; h: number; k: number; t: [number, number]; c: Array<[string, string]> }
@@ -307,14 +307,23 @@ function paintAttribution(box: Box, ctx: Parameters<NonNullable<ComponentDef["pa
   if (!text) return;
   const { g, theme } = ctx;
   const c = theme.colors;
-  const size = Math.max(9, theme.text.caption - 2);
   const pad = theme.space.xs;
+  const measure = { width: (t: string, f: string) => { g.font = f; return g.measureText(t).width; } };
   g.save();
-  g.font = ctx.font(500, size);
-  // Leave the scale bar's corner, or the legend's, alone where the map is narrow.
-  const room = Math.max(40, box.w - (legend ? 220 : 160) - pad * 2);
-  const shown = ellipsize(text, room, g.font, { width: (t) => g.measureText(t).width });
-  const w = g.measureText(shown).width + pad * 2, h = size + pad * 2;
+  // Leave the scale bar's corner, or the legend's, alone where the map is narrow; past that, use the whole width.
+  const room = Math.max(Math.min(box.w - pad * 2, 140), box.w - (legend ? 220 : 160) - pad * 2);
+  // The data's licence asks for the whole credit: never cut it. Smaller type, then more lines, until it fits.
+  let size = Math.max(9, theme.text.caption - 2), font = ctx.font(500, size);
+  let lines = wrapText(text, room, font, measure);
+  while (lines.length > 1 && size > 8) {
+    const smaller = ctx.font(500, size - 1);
+    const fewer = wrapText(text, room, smaller, measure);
+    if (fewer.length >= lines.length) break;
+    size--; font = smaller; lines = fewer;
+  }
+  g.font = font;
+  const lineH = Math.round(size * 1.25);
+  const w = Math.min(box.w, Math.max(...lines.map((l) => g.measureText(l).width)) + pad * 2), h = lines.length * lineH + pad * 2;
   const x = box.x + box.w - w, y = box.y + box.h - h;
   g.globalAlpha = 0.82;
   g.fillStyle = c.surface;
@@ -323,7 +332,7 @@ function paintAttribution(box: Box, ctx: Parameters<NonNullable<ComponentDef["pa
   g.fillStyle = c.muted;
   g.textAlign = "left";
   g.textBaseline = "middle";
-  g.fillText(shown, x + pad, y + h / 2);
+  lines.forEach((line, i) => g.fillText(line, x + pad, y + pad + lineH * (i + 0.5)));
   g.restore();
 }
 
@@ -502,9 +511,12 @@ map bind=selected fit=pins cluster=true controls=true
     const hovered = ctx.hover?.node.id === box.node.id ? ctx.hover.detail : null;
     const session = data.basemap ? ctx.basemap : undefined;
     const palette = session ? basemapPalette(theme) : null;
-    // With a basemap the sea is the tiles' water color at every zoom, so nothing jumps where tiles begin.
-    const ocean = palette ? palette.water : visual.ocean;
+    // Tiles carry their own sea; where none are drawn the map looks exactly as without a basemap.
+    const ocean = visual.ocean;
     data.drawn = { tiles: 0, labels: [] };
+    const clipRect = { x: box.x, y: box.y, w: box.w, h: box.h };
+    // Tiles already here for the whole view: the bundled outlines would only be painted over.
+    const covered = !!session && session.covers({ ...worldFrame(box, view), clip: clipRect });
     g.save();
     // Explicit ocean fill prevents transparent host canvases from changing
     // the perceived map contrast. The color always follows active theme.
@@ -513,6 +525,7 @@ map bind=selected fit=pins cluster=true controls=true
     g.beginPath();
     g.rect(box.x, box.y, box.w, box.h);
     g.clip();
+    if (!covered) {
     g.translate(box.x + view.dx, box.y + view.dy);
     g.scale(scale * view.zoom, scale * view.zoom);
     g.lineJoin = "round";
@@ -553,6 +566,7 @@ map bind=selected fit=pins cluster=true controls=true
       g.lineWidth = 1 / (scale * view.zoom);
       for (const statePath of stateBoundaryPaths()) g.stroke(statePath);
       g.globalAlpha = 1;
+    }
     }
     g.restore();
     if (session && palette) paintBasemap(box, g, session, data, palette);
