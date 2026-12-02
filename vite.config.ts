@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
         entry: {
           sayshape: resolve(__dirname, "src/index.ts"),
           map: resolve(__dirname, "src/components/map/index.ts"),
+          // Opt-in street basemap for the map (vector tiles): hosts that don't import it carry none of it.
+          "map-tiles": resolve(__dirname, "src/components/map/tiles/index.ts"),
           // Experimental and opt-in: hosts that don't import it don't have scenes.
           scene: resolve(__dirname, "src/components/scene/index.ts"),
           // Experimental and opt-in too: deck and slide, a trial for slide decks.

@@ -167,6 +167,7 @@ import { fileURLToPath } from "node:url";
 import { SayShape, coreComponents, parse, Registry } from "sayshape";
 import { render } from "sayshape/testing";
 import { mapComponents } from "sayshape/map";
+import { tileBasemap } from "sayshape/map-tiles";
 import { sceneComponents } from "sayshape/scene";
 import * as model from "sayshape/model";
 
@@ -175,7 +176,7 @@ const check = (ok, what, detail) => results.push({ ok: !!ok, what, detail: ok ? 
 const errors = (ui) => ui.diagnostics.filter((d) => d.severity === "error");
 const example = (list, name) => list.find((c) => c.type === name)?.example;
 
-for (const entry of ["sayshape", "sayshape/map", "sayshape/scene", "sayshape/testing", "sayshape/model"]) {
+for (const entry of ["sayshape", "sayshape/map", "sayshape/map-tiles", "sayshape/scene", "sayshape/testing", "sayshape/model"]) {
   const at = realpathSync(fileURLToPath(import.meta.resolve(entry)));
   check(at.startsWith(realpathSync(process.cwd())), entry + " resolves inside this project's node_modules", at);
 }
@@ -202,6 +203,9 @@ check(heard.length === 1 && heard[0].name === "plan_trip" && heard[0].value === 
 ui = render(example(mapComponents, "map"), { components: [...coreComponents, ...mapComponents] });
 check(errors(ui).length === 0 && ui.find({ type: "map" }).box, "renders a map from sayshape/map", JSON.stringify(ui.diagnostics));
 
+const basemap = tileBasemap({ url: "https://tiles.invalid/{z}/{x}/{y}.mvt", attribution: "test", load: async () => null });
+ui = render('map fit=pins\n  pin "Tempe" lat=33.4255 lon=-111.94', { components: [...coreComponents, ...mapComponents], basemap });
+check(errors(ui).length === 0 && ui.find({ type: "map" }).box, "renders a map with a basemap from sayshape/map-tiles", JSON.stringify(ui.diagnostics));
 const scene = example(sceneComponents, "scene");
 check(errors(render(scene)).length > 0, "scenes stay off unless the host registers them");
 ui = render(scene, { components: [...coreComponents, ...sceneComponents] });
@@ -213,11 +217,13 @@ console.log(JSON.stringify(results));
 const TYPES = `
 import { SayShape, coreComponents, parse, Registry, type SayShapeOptions, type SayShapeEvents } from "sayshape";
 import { mapComponents } from "sayshape/map";
+import { tileBasemap, type TileBasemapOptions } from "sayshape/map-tiles";
 import { sceneComponents } from "sayshape/scene";
 import { render, type Rendered } from "sayshape/testing";
 import * as model from "sayshape/model";
 
-const options: SayShapeOptions = { components: [...coreComponents, ...mapComponents, ...sceneComponents] };
+const tiles: TileBasemapOptions = { url: "/tiles/{z}/{x}/{y}.mvt", attribution: "© OpenStreetMap contributors" };
+const options: SayShapeOptions = { components: [...coreComponents, ...mapComponents, ...sceneComponents], basemap: tileBasemap(tiles) };
 const onAction = (a: SayShapeEvents["action"]): string => a.name;
 const ui: Rendered = render('text "Hi"');
 const lines: number[] = parse('text "Hi"', new Registry(coreComponents)).diagnostics.map((d) => d.line);
