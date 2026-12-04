@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { DESIGN_H, DESIGN_W, MIN_FIT, slideComponents } from "../src/components/slides";
+import { DESIGN_H, DESIGN_W, MIN_FIT } from "../src/components/slides";
 import { render } from "./teal";
 import type { Box, HitRegion } from "../src/types";
 import { walkBoxes } from "../src/layout";
@@ -31,10 +31,8 @@ const items = (n: number) => Array.from({ length: n }, (_, i) => `      list-ite
 const deckOf = (body: string) => `state page=0\ndeck bind=page\n${body}`;
 
 describe("slides are ordinary elements", () => {
-  it("are in coreComponents, and the slides entry point lists the same two", () => {
+  it("are in coreComponents, the only place they are registered", () => {
     expect(coreComponents.filter((c) => c.type === "deck" || c.type === "slide").map((c) => c.type).sort()).toEqual(["deck", "slide"]);
-    expect(slideComponents.map((c) => c.type)).toEqual(["deck", "slide"]);
-    for (const c of slideComponents) expect(coreComponents).toContain(c);
   });
 
   it("draw a deck with only coreComponents, in light and dark", () => {

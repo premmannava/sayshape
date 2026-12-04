@@ -135,7 +135,7 @@ const bigger = extendTheme(lightTheme, {
 
 ### A theme without slide tokens
 
-`slide` is optional. A theme built by hand without it still draws decks: the engine scales the theme's own `space`, `radius`, `text` and `control` up by 1.6 (the opening title is 2.0 times the theme's `display` size, other titles 1.36 times) with `slideTokens` from `sayshape/slides`, so slides look like a larger copy of the screen's type. Add `slide` only to tune it.
+`slide` is optional. A theme built by hand without it still draws decks: the engine scales the theme's own `space`, `radius`, `text` and `control` up by 1.6 (the opening title is 2.0 times the theme's `display` size, other titles 1.36 times), so slides look like a larger copy of the screen's type. Add `slide` only to tune it.
 
 ### Deck settings for hosts
 
