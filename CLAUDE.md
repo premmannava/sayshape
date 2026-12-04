@@ -121,10 +121,10 @@ Check what the change could have broken, not everything every time. Find the cha
 Then, once per pull request (not once per task, when several tasks share one):
 
 1. `npm run build` passes, if anything under `src/`, `scripts/` or the build settings changed.
-2. If it changes how something looks, update the visual baselines in the same pull request (Linux only: `VISUAL_ARGS=--update-snapshots npm run test:visual:docker`, or add the `update-visual-baselines` label to the pull request and CI commits them).
+2. If it changes how something looks, run the visual tests and update their baselines in the same pull request: CI doesn't run them (Linux only: `VISUAL_ARGS=--update-snapshots npm run test:visual:docker`).
 3. Spec examples you add anywhere (component `example`, README, docs) parse with no diagnostics. `test/prompt.test.ts` checks component examples automatically.
 
-CI runs everything on every pull request whatever the change: four Node versions, the installed packages, the MCP server, benchmarks, the visual tests and the website in a browser. Don't repeat those locally (the visual tests, `verify:pack`, the MCP end-to-end tests, the website's browser check) unless you're chasing a failure there, and never merge before CI is green.
+CI runs everything on every pull request whatever the change: four Node versions, the installed packages, the MCP server, benchmarks and the website in a browser. Don't repeat those locally (`verify:pack`, the MCP end-to-end tests, the website's browser check) unless you're chasing a failure there, and never merge before CI is green.
 
 ## How to add a component
 
