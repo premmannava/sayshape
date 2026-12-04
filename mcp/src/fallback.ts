@@ -51,10 +51,10 @@ export function scriptJson(value: unknown): string {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * The color tokens the page sets for brand colors: the accent, the text on it, the highlight and the six
+ * The color tokens the page sets for brand colors: the accent, the text on it and the six
  * chart series. Nothing else changes (resolveTheme changes nothing else for a color list either).
  */
-export const PAGE_COLOR_TOKENS = ["accent", "onAccent", "landHighlight", "series1", "series2", "series3", "series4", "series5", "series6"] as const;
+export const PAGE_COLOR_TOKENS = ["accent", "onAccent", "series1", "series2", "series3", "series4", "series5", "series6"] as const;
 export type PageColors = Record<"light" | "dark", Record<(typeof PAGE_COLOR_TOKENS)[number], string>>;
 
 /**

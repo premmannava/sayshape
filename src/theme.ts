@@ -47,9 +47,6 @@ export interface Theme {
     warnFill: string;
     bad: string;
     focus: string;
-    land: string;
-    landHighlight: string;
-    landHover: string;
     debug: string;
     /** The soft shadow under cards and raised controls, so surfaces sit above the page instead of being outlined on it. */
     shadow: string;
@@ -289,9 +286,6 @@ export const lightTheme: Theme = {
     warnFill: "#C77D0A",
     bad: "#B14E50",
     focus: "#277E79",
-    land: "#DEE5E3",
-    landHighlight: "#B4D7D0",
-    landHover: "#C2CECB",
     debug: "#A86C3A",
     shadow: "rgba(25, 43, 45, 0.065)",
     scrim: "rgba(16, 26, 29, 0.45)",
@@ -322,9 +316,6 @@ export const darkTheme: Theme = {
     warnFill: "#F5B83D",
     bad: "#EB9393",
     focus: "#82C9C0",
-    land: "#29373B",
-    landHighlight: "#315F59",
-    landHover: "#36494E",
     debug: "#DEA36C",
     shadow: "rgba(0, 0, 0, 0.38)",
     scrim: "rgba(0, 0, 0, 0.62)",
@@ -380,9 +371,6 @@ export const studioLightTheme: Theme = {
     warnFill: "#D27406",
     bad: "#D42020",
     focus: "#5B54E8",
-    land: "#E4E7F0",
-    landHighlight: "#C8C6F7",
-    landHover: "#D2D6E2",
     debug: "#B45309",
     shadow: "rgba(22, 27, 61, 0.075)",
     scrim: "rgba(14, 17, 40, 0.45)",
@@ -413,9 +401,6 @@ export const studioDarkTheme: Theme = {
     warnFill: "#FBBF24",
     bad: "#FB8282",
     focus: "#A5A3FF",
-    land: "#1D2131",
-    landHighlight: "#3B3A80",
-    landHover: "#282D40",
     debug: "#F5BE4F",
     shadow: "rgba(0, 0, 0, 0.5)",
     scrim: "rgba(0, 0, 0, 0.62)",
@@ -483,9 +468,6 @@ export const systemLightTheme: Theme = {
     warnFill: "#E07000",
     bad: "#D70015",
     focus: "#007AFF",
-    land: "#E5E5EA",
-    landHighlight: "#B3D4FF",
-    landHover: "#D1D1D6",
     debug: "#C96800",
     shadow: "rgba(0, 0, 0, 0.06)",
     scrim: "rgba(0, 0, 0, 0.4)",
@@ -516,9 +498,6 @@ export const systemDarkTheme: Theme = {
     warnFill: "#FF9F0A",
     bad: "#FF6961",
     focus: "#0A84FF",
-    land: "#2C2C2E",
-    landHighlight: "#0A3A73",
-    landHover: "#3A3A3C",
     debug: "#FF9F0A",
     shadow: "rgba(0, 0, 0, 0.5)",
     scrim: "rgba(0, 0, 0, 0.6)",
@@ -648,7 +627,7 @@ export function extendTheme(from: Theme, patch: DeepPartial<Theme>): Theme {
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? Partial<T[K]> : T[K] };
 
-/** The CSS custom property for a color token: accent → --sayshape-accent, landHover → --sayshape-land-hover, series2 → --sayshape-series-2. */
+/** The CSS custom property for a color token: accent → --sayshape-accent, onAccent → --sayshape-on-accent, series2 → --sayshape-series-2. */
 export function cssVarOf(key: keyof Theme["colors"]): string {
   return "--sayshape-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).replace(/(\d+)$/, "-$1");
 }
@@ -691,7 +670,6 @@ export function forcedColorsTheme(base: Theme, resolve: (systemColor: string) =>
       ink: text, muted: text, line: text, control: text,
       accent: highlight, accent2: highlight, accentFill: highlight, onAccent: resolve("HighlightText"), focus: highlight,
       good: text, warn: text, warnFill: text, bad: text,
-      land: canvas, landHighlight: highlight, landHover: resolve("GrayText"),
       debug: text, shadow: "transparent",
       // Series are told apart by their legend and labels here, not by color.
       series1: highlight, series2: text, series3: text, series4: text, series5: text, series6: text,

@@ -400,7 +400,6 @@ export function chatTheme(scheme: Scheme, accent: string | null, page: PageColor
     colors.onAccent = effectiveAccent(a, bg).onAccent;
     // The engine's focus ring follows the brand too, as the page's does.
     colors.focus = a;
-    colors.landHighlight = mix(a, bg, scheme === "dark" ? 0.6 : 0.65);
   } else {
     colors.accent = readableOn(base.colors.accent, on, TEXT_CONTRAST);
   }

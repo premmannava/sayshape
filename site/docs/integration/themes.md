@@ -20,7 +20,7 @@ canvas {
 }
 ```
 
-Token names become kebab case: `onAccent` is `--sayshape-on-accent`, `landHighlight` is `--sayshape-land-highlight`.
+Token names become kebab case: `onAccent` is `--sayshape-on-accent`.
 
 ## Building a theme in code
 
@@ -49,7 +49,6 @@ ui.setTheme(brand);
 | `good`, `warn`, `bad` | Status roles (`tone=good`, …) |
 | `focus` | The keyboard focus ring |
 | `shadow` | The soft shadow under cards, buttons and popups |
-| `land`, `landHighlight`, `landHover` | The world map |
 | `debug` | The inspector's overlays |
 
 ## Trying styles
@@ -62,7 +61,7 @@ A host can give SayShape its brand colors: **one color or a list of up to six**,
 
 ### What each color becomes
 
-- **The first color is the accent.** It colors buttons, selections and highlights, and a map's highlighted country. The text on it (`onAccent`) is chosen to be readable, and the first chart series is the same color.
+- **The first color is the accent.** It colors buttons, selections and highlights. The text on it (`onAccent`) is chosen to be readable, and the first chart series is the same color.
 - **The rest are the next chart series, in order.** The second color is series 2, the third series 3, and so on.
 - **Missing series are worked out from the first color.** With fewer than six colors, the other series are stepped around the first color's hue, kept away from the colors used for good and bad, and made quieter so the first stays the strongest, alternately darker and lighter. A grey first color has no hue to step from, so SayShape's own companion series fill in.
 - **A near-duplicate becomes a shade, not another hue.** A color that looks too much like an earlier one (a second navy beside the first) keeps its hue and becomes a clearly lighter or darker shade of itself, so charts still tell series apart and stay in the brand's colors. Only when no shade stands apart is it dropped and a worked-out color used in its place.
