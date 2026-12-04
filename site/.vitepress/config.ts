@@ -158,7 +158,6 @@ export default defineConfig({
     ],
     socialLinks: [{ icon: "github", link: REPO, ariaLabel: "SayShape on GitHub" }],
     sidebar: { "/docs/": docsSidebar },
-    search: { provider: "local" },
     outline: { level: [2, 3] },
     editLink: { pattern: `${REPO}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
