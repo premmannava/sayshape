@@ -59,7 +59,7 @@ The guide on its own, for apps that call their model themselves: `assembleGuide(
 
 ## In the MCP server
 
-Nothing to set: `npx sayshape-mcp` gives adaptive guides. `--adaptive-guides` is still accepted, so existing launch commands keep starting, and does nothing.
+Nothing to set: `npx sayshape-mcp` gives adaptive guides.
 
 `show_interface`'s description carries the map in place of the quick start, and `sayshape_docs` takes capabilities in `topics` and element names in `elements`, in one call: `{ "topics": ["forms", "calculations"], "elements": ["slider"] }`. Names it can't use come back under NOT INCLUDED with what to ask for instead, and nothing usable returns the map, never the whole guide by accident; `"full"` still gives it. The other topics (`expressions`, `rules`, `examples`, `chat`, `database`, `datasets`) work as before.
 
