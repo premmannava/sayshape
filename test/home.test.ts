@@ -4,7 +4,8 @@
  * line by line, and its controls and numbers do what the page says.
  */
 import { describe, expect, it } from "vitest";
-import { render, type Rendered } from "../src/testing";
+import { type Rendered } from "../src/testing";
+import { render } from "./teal";
 import { coreComponents } from "../src/components";
 import { mapComponents } from "../src/components/map";
 import { heroDrags, heroSpec, lookSpec, mortgageSpec, showcases } from "../site/examples/home";

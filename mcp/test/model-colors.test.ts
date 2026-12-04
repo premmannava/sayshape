@@ -131,11 +131,11 @@ describe("--no-model-colors", () => {
   it("is read from the command line and reaches the view in its meta tag", () => {
     expect(locked.modelColors).toBe(false);
     expect(parseViewArgs([]).modelColors).toBeUndefined();
-    expect(encodeViewOptions(locked)).toBe("picker=0&theme=teal&save=1&copy=1&model=0");
+    expect(encodeViewOptions(locked)).toBe("picker=0&theme=system&save=1&copy=1&model=0");
     expect(decodeViewOptions(encodeViewOptions(locked)).modelColors).toBe(false);
     // Without the flag the tag is what it was.
-    expect(encodeViewOptions(parseViewArgs(["--no-image-hosts"]))).toBe("picker=0&theme=teal&save=1&copy=1");
-    expect(decodeViewOptions("picker=0&theme=teal&save=1&copy=1").modelColors).toBeUndefined();
+    expect(encodeViewOptions(parseViewArgs(["--no-image-hosts"]))).toBe("picker=0&theme=system&save=1&copy=1");
+    expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1").modelColors).toBeUndefined();
   });
 
   it("takes the argument away, and colors sent anyway change nothing", async () => {

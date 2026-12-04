@@ -4,7 +4,7 @@
  * anything unreadable falls back to the defaults.
  */
 import { normalizeHex } from "./color";
-import { presetById, type Mode, type PresetId } from "./presets";
+import { DEFAULT_PRESET, presetById, type Mode, type PresetId } from "./presets";
 
 export interface AppearancePrefs {
   preset: PresetId;
@@ -14,7 +14,7 @@ export interface AppearancePrefs {
 }
 
 export const STORAGE_KEY = "sayshape-playground-appearance:v1";
-export const DEFAULT_PREFS: AppearancePrefs = { preset: "teal", mode: "system", accent: null };
+export const DEFAULT_PREFS: AppearancePrefs = { preset: DEFAULT_PRESET, mode: "system", accent: null };
 const MODES: readonly Mode[] = ["light", "dark", "system"];
 
 /** Preferences from stored text, keeping each valid field and defaulting the rest. */

@@ -3,7 +3,7 @@ import { applyLook, compactPatch, lookKey, type AppliedLook } from "../src/look"
 import { themeFromTokens } from "../src/host-tokens";
 import { slideTheme } from "../src/components/slides/theme";
 import { darkTheme, DEFAULT_SIZES, extendTheme, forcedColorsTheme, lightTheme, PHONE_WIDTH, sizesOf, smallControlOf, type Theme } from "../src/theme";
-import { render } from "../src/testing";
+import { render } from "./teal";
 
 const CHAT: AppliedLook = { density: "chat", surface: "lines" };
 const PHONE: AppliedLook = { ...CHAT, screen: "phone" };
@@ -167,8 +167,9 @@ describe("the engine's phone switch", () => {
     const desk = render(`text "Hi"`, { theme: own, context: "chat", width: 1024 }).sayshape.theme;
     expect([desk.control, desk.text, desk.space]).toEqual([own.control, own.text, own.space]);
     const phone = render(`text "Hi"`, { theme: own, context: "chat", width: 375 }).sayshape.theme;
-    expect(phone.control).toEqual({ height: 34, small: 24 });
-    expect(phone.text.display).toBe(22);
+    // From the default (system) theme's 44 px controls, compact, then the phone's own size.
+    expect(phone.control).toEqual({ height: 37, small: 27 });
+    expect(phone.text.display).toBe(25);
     expect(phone.space).toEqual(own.space);
     // Outside a chat it's the same theme, compact already.
     expect(render(`text "Hi"`, { theme: own, width: 1024 }).sayshape.theme.control).toEqual(own.control);

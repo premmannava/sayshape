@@ -9,6 +9,9 @@ import { colorList, contrast, deriveSeries, effectiveAccent, luminance, mix, ove
 
 /** "system" is the Apple-style preset; following the device's light or dark is the System Mode, a separate setting. */
 export type PresetId = "teal" | "purple" | "blue" | "neutral" | "studio" | "system";
+
+/** The preset used when nobody picks one: the system theme, SayShape's default. */
+export const DEFAULT_PRESET: PresetId = "system";
 export type Mode = "light" | "dark" | "system";
 export type Scheme = "light" | "dark";
 type Colors = Partial<Theme["colors"]>;

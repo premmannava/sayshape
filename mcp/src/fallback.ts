@@ -14,7 +14,7 @@
  */
 import { lightTheme, darkTheme, type Theme } from "../../src/theme";
 import { colorList } from "../../playground/appearance/color";
-import { resolveTheme } from "../../playground/appearance/presets";
+import { DEFAULT_PRESET, resolveTheme } from "../../playground/appearance/presets";
 
 /**
  * The sayshape release the page loads, pinned exactly so a page keeps working
@@ -71,7 +71,7 @@ export function pageColors(colors: readonly string[] | null | undefined): PageCo
   const list = colorList(colors);
   if (!list.length) return null;
   const tokens = (scheme: "light" | "dark") => {
-    const c: Theme["colors"] = resolveTheme("teal", scheme, list).theme.colors;
+    const c: Theme["colors"] = resolveTheme(DEFAULT_PRESET, scheme, list).theme.colors;
     return Object.fromEntries(PAGE_COLOR_TOKENS.map((k) => [k, c[k]])) as PageColors["light"];
   };
   return { light: tokens("light"), dark: tokens("dark") };

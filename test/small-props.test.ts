@@ -4,7 +4,7 @@
  * tab, progress, list-item, divider, image, code, card and step.
  */
 import { describe, expect, it } from "vitest";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme } from "../src/theme";
 
 const c = lightTheme.colors;

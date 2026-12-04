@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 
 describe("notify:", () => {

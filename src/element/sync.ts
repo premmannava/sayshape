@@ -19,7 +19,7 @@
  * core chunks and this file adds no framework code.
  */
 import { isHostTokens, themeFromTokens, type HostTokens } from "../host-tokens";
-import { SayShape, coreComponents, darkTheme, lightTheme, type ComponentDef, type SayShapeEvents, type SayShapeOptions, type Theme } from "../index";
+import { SayShape, coreComponents, defaultTheme, type ComponentDef, type SayShapeEvents, type SayShapeOptions, type Theme } from "../index";
 
 /** A theme as a wrapper takes it: a Theme object, "auto", or the names of the two built-in themes. */
 /** A whole Theme, a name, or the host page's own tokens (colors, radius, font: src/host-tokens.ts). */
@@ -58,8 +58,8 @@ export interface Session {
 }
 
 export function resolveThemeInput(theme: ThemeInput | undefined): Theme | "auto" {
-  if (theme === "light") return lightTheme;
-  if (theme === "dark") return darkTheme;
+  if (theme === "light") return defaultTheme();
+  if (theme === "dark") return defaultTheme(true);
   if (isHostTokens(theme)) return themeFromTokens(theme);
   return theme ?? "auto";
 }

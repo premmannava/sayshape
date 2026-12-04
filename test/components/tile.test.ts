@@ -4,7 +4,7 @@ import { tile, tileSize } from "../../src/components/tile";
 import { ICON_NAMES } from "../../src/icons";
 import { parse } from "../../src/parser";
 import { Registry } from "../../src/registry";
-import { render } from "../../src/testing";
+import { render } from "../teal";
 import { lightTheme } from "../../src/theme";
 import { samples } from "../../playground/samples";
 

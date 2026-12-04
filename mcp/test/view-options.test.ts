@@ -7,7 +7,7 @@ const COMMON = { imageHosts: [...COMMON_IMAGE_HOSTS] };
 
 describe("view options", () => {
   it("defaults to no theme picker, teal, Save image and Copy text on, and images from the common hosts", () => {
-    expect(parseViewArgs([])).toEqual({ themePicker: false, theme: "teal", saveImage: true, copyText: true, ...COMMON });
+    expect(parseViewArgs([])).toEqual({ themePicker: false, theme: "system", saveImage: true, copyText: true, ...COMMON });
     // The view's own default is still none: only the server's command line turns the common hosts on.
     expect(DEFAULT_VIEW_OPTIONS).not.toHaveProperty("imageHosts");
     expect(DEFAULT_VIEW_OPTIONS.themePicker).toBe(false);
@@ -22,12 +22,12 @@ describe("view options", () => {
   it("turns the text layer off with --no-select-text, and leaves it out of the tag when on", () => {
     expect(parseViewArgs([])).not.toHaveProperty("selectText");
     expect(parseViewArgs(["--no-select-text"])).toEqual({ ...DEFAULT_VIEW_OPTIONS, selectText: false, ...COMMON });
-    expect(encodeViewOptions(DEFAULT_VIEW_OPTIONS)).toBe("picker=0&theme=teal&save=1&copy=1");
+    expect(encodeViewOptions(DEFAULT_VIEW_OPTIONS)).toBe("picker=0&theme=system&save=1&copy=1");
     const off = { ...DEFAULT_VIEW_OPTIONS, selectText: false };
-    expect(encodeViewOptions(off)).toBe("picker=0&theme=teal&save=1&copy=1&select=0");
+    expect(encodeViewOptions(off)).toBe("picker=0&theme=system&save=1&copy=1&select=0");
     expect(decodeViewOptions(encodeViewOptions(off))).toEqual(off);
     // A tag written before the option existed keeps the layer on.
-    expect(decodeViewOptions("picker=0&theme=teal&save=1&copy=1")).not.toHaveProperty("selectText");
+    expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1")).not.toHaveProperty("selectText");
   });
 
   it("sets touch selection with --select-touch or --no-select-touch, and leaves it out of the tag when unset", () => {
@@ -36,10 +36,10 @@ describe("view options", () => {
     expect(parseViewArgs(["--no-select-touch"])).toEqual({ ...DEFAULT_VIEW_OPTIONS, selectTouch: false, ...COMMON });
     for (const [v, tag] of [[true, "&touch=1"], [false, "&touch=0"]] as const) {
       const o = { ...DEFAULT_VIEW_OPTIONS, selectTouch: v };
-      expect(encodeViewOptions(o)).toBe(`picker=0&theme=teal&save=1&copy=1${tag}`);
+      expect(encodeViewOptions(o)).toBe(`picker=0&theme=system&save=1&copy=1${tag}`);
       expect(decodeViewOptions(encodeViewOptions(o))).toEqual(o);
     }
-    expect(decodeViewOptions("picker=0&theme=teal&save=1&copy=1")).not.toHaveProperty("selectTouch");
+    expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1")).not.toHaveProperty("selectTouch");
   });
 
   it("says which themes exist when --theme names one it doesn't know", () => {
@@ -65,7 +65,7 @@ describe("view options", () => {
     expect(readViewOptions({ querySelector: () => null } as unknown as Document)).toEqual(DEFAULT_VIEW_OPTIONS);
     expect(decodeViewOptions("picker=yes&theme=url(x)&save=maybe&copy=no")).toEqual(DEFAULT_VIEW_OPTIONS);
     // A page written before Copy text existed still gets the button.
-    expect(decodeViewOptions("picker=0&theme=teal&save=1").copyText).toBe(true);
+    expect(decodeViewOptions("picker=0&theme=system&save=1").copyText).toBe(true);
   });
 
   describe("--image-hosts", () => {
@@ -109,7 +109,7 @@ describe("view options", () => {
 
     it("travels to the view with the other settings", () => {
       const o = { ...DEFAULT_VIEW_OPTIONS, imageHosts: ["images.unsplash.com", "*.img.example.com"] };
-      expect(encodeViewOptions(o)).toBe("picker=0&theme=teal&save=1&copy=1&images=images.unsplash.com,*.img.example.com");
+      expect(encodeViewOptions(o)).toBe("picker=0&theme=system&save=1&copy=1&images=images.unsplash.com,*.img.example.com");
       expect(decodeViewOptions(encodeViewOptions(o))).toEqual(o);
     });
 
@@ -136,10 +136,10 @@ describe("view options", () => {
 
     it("travels to the view in the meta tag and back", () => {
       const o = { ...DEFAULT_VIEW_OPTIONS, colors: ["#e4572e"] };
-      expect(encodeViewOptions(o)).toBe("picker=0&theme=teal&accent=e4572e&save=1&copy=1");
+      expect(encodeViewOptions(o)).toBe("picker=0&theme=system&accent=e4572e&save=1&copy=1");
       expect(decodeViewOptions(encodeViewOptions(o))).toEqual(o);
       // Without --accent the tag is exactly what it was, so existing views don't change.
-      expect(encodeViewOptions(DEFAULT_VIEW_OPTIONS)).toBe("picker=0&theme=teal&save=1&copy=1");
+      expect(encodeViewOptions(DEFAULT_VIEW_OPTIONS)).toBe("picker=0&theme=system&save=1&copy=1");
     });
 
     it("never lets anything but six hex digits through to the canvas", () => {
@@ -201,15 +201,15 @@ describe("view options", () => {
 
     it("travels to the view in the meta tag and back, as colors=, and a single color stays accent=", () => {
       const many = { ...DEFAULT_VIEW_OPTIONS, colors: ["#e4572e", "#2e86ab", "#f2c14e"] };
-      expect(encodeViewOptions(many)).toBe("picker=0&theme=teal&colors=e4572e,2e86ab,f2c14e&save=1&copy=1");
+      expect(encodeViewOptions(many)).toBe("picker=0&theme=system&colors=e4572e,2e86ab,f2c14e&save=1&copy=1");
       expect(decodeViewOptions(encodeViewOptions(many))).toEqual(many);
       const one = { ...DEFAULT_VIEW_OPTIONS, colors: ["#e4572e"] };
-      expect(encodeViewOptions(one)).toBe("picker=0&theme=teal&accent=e4572e&save=1&copy=1");
+      expect(encodeViewOptions(one)).toBe("picker=0&theme=system&accent=e4572e&save=1&copy=1");
       expect(decodeViewOptions(encodeViewOptions(one))).toEqual(one);
       // --accent and --colors with one color give the very same tag.
       expect(encodeViewOptions(parseViewArgs(["--colors", "#E4572E"]))).toBe(encodeViewOptions(parseViewArgs(["--accent", "e4572e"])));
       const html = withViewOptions("<!doctype html><html><head></head></html>", many);
-      expect(html).toContain('content="picker=0&theme=teal&colors=e4572e,2e86ab,f2c14e&save=1&copy=1"');
+      expect(html).toContain('content="picker=0&theme=system&colors=e4572e,2e86ab,f2c14e&save=1&copy=1"');
       const doc = { querySelector: () => ({ content: encodeViewOptions(many) }) } as unknown as Document;
       expect(readViewOptions(doc)).toEqual(many);
     });

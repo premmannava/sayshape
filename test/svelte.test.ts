@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { SayShape, darkTheme, lightTheme } from "../src/index";
+import { SayShape, systemDarkTheme, systemLightTheme } from "../src/index";
 import { createRecordingContext, ensurePath2D } from "../src/testing/canvas";
 import sayshape, { type SayShapeParams } from "../src/svelte";
 
@@ -143,11 +143,11 @@ describe("sayshape/svelte", () => {
   it("switches theme without recreating the engine", () => {
     const base: SayShapeParams = { spec: 'text "Hi"', theme: "light" };
     const { node, action, engine } = use(base);
-    expect(engine.theme).toBe(lightTheme);
+    expect(engine.theme).toBe(systemLightTheme);
     const setTheme = vi.spyOn(engine, "setTheme");
     action.update({ ...base, theme: "dark" });
-    expect(setTheme).toHaveBeenCalledWith(darkTheme);
-    expect(engine.theme).toBe(darkTheme);
+    expect(setTheme).toHaveBeenCalledWith(systemDarkTheme);
+    expect(engine.theme).toBe(systemDarkTheme);
     expect(node.querySelectorAll("canvas")).toHaveLength(1);
   });
 

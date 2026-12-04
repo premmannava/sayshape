@@ -11,7 +11,7 @@
  * and writes every message the model reads.
  */
 import { nextRefineContext, type RefineContext } from "../../../../src/model/context";
-import { darkTheme, extendTheme, lightTheme, type Theme } from "../../../../src/theme";
+import { defaultTheme, extendTheme, type Theme } from "../../../../src/theme";
 import { contrast, effectiveAccent, mix, normalizeHex, NEAR_BLACK, TEXT_CONTRAST, UI_CONTRAST, WHITE } from "../../../../playground/appearance/color";
 
 /** Answers in one chat. Demo chats stay short: past this, the page offers a new chat. */
@@ -382,7 +382,7 @@ export function readableOn(color: string, backgrounds: readonly string[], min: n
  * and the accent are kept readable on both the paper and the cards.
  */
 export function chatTheme(scheme: Scheme, accent: string | null, page: PageColors): Theme {
-  const base = scheme === "dark" ? darkTheme : lightTheme;
+  const base = defaultTheme(scheme === "dark");
   const bg = normalizeHex(page.bg) ?? base.colors.surface;
   const card = normalizeHex(page.card) ?? base.colors.raised;
   const on = [bg, card];

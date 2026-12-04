@@ -11,7 +11,7 @@ import { withBase } from "vitepress";
 import type { Diagnostic, SayShapeNode } from "@sayshape/index";
 import { examples } from "../../../examples/catalog";
 import { sourceByKey, sourceGroups, sources } from "../sayshape/playgroundSources";
-import { loadThemeFonts, PRESETS, resolveTheme, type PresetId } from "../../../../playground/appearance/presets";
+import { DEFAULT_PRESET, loadThemeFonts, PRESETS, resolveTheme, type PresetId } from "../../../../playground/appearance/presets";
 import { themeCode } from "../../../../playground/appearance/export";
 import { normalizeHex } from "../../../../playground/appearance/color";
 import { highlightSpec } from "../sayshape/highlight";
@@ -49,7 +49,7 @@ const tab = ref<"spec" | "preview" | "details">("preview");
 const menu = ref<"" | "reset" | "share">("");
 const toolbar = ref<HTMLElement | null>(null);
 const mode = ref<"site" | "light" | "dark">("site");
-const preset = ref<PresetId>("teal");
+const preset = ref<PresetId>(DEFAULT_PRESET);
 /** The visitor's own color, laid over the chosen style; null until they pick one. */
 const accent = ref<string | null>(null);
 const boxes = ref(false);

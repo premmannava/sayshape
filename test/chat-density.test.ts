@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, monoWidth, type DrawOp } from "../src/testing";
+import { monoWidth, type DrawOp } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme } from "../src/theme";
 import { applyLook } from "../src/look";
 import { CHAT_PADDING } from "../src/engine";

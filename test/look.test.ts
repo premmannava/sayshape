@@ -3,7 +3,7 @@ import { coreComponents, darkTheme, extendTheme, languageGuide, lightTheme, pars
 import { applyLook, LOOK_FONTS, LOOK_OPTIONS, LOOK_PROPS, lookGuide, type Look } from "../src/look";
 import { forcedColorsTheme } from "../src/theme";
 import { sayShapeLineTest } from "../src/model/clean";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { mapComponents } from "../src/components/map";
 import { exampleSpec } from "./examples";
 import { textOverflows } from "./overflow";
