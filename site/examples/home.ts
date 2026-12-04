@@ -66,7 +66,7 @@ export interface Showcase {
 
 export const showcases: Showcase[] = [
   showcase("weekend-away", "Weekend away", "Find us a place for a weekend away."),
-  showcase("pick-a-laptop", "Pick a laptop", "Which of these three laptops should I buy?"),
+  showcase("cafe-order", "Café order", "I'm at the corner café. What should I get?"),
   showcase("order-tracking", "Order tracking", "Where is my order?"),
   showcase("sales-this-week", "Sales this week", "How did sales go this week?"),
 ];
