@@ -41,7 +41,7 @@ expect(ui.state.n).toBe(1);
 expect(ui.text()).toContain("Clicked 1 times");
 ```
 
-Visual baselines are made on Linux in the Playwright image, because fonts render differently on each platform: `VISUAL_ARGS=--update-snapshots npm run test:visual:docker`, or add the `update-visual-baselines` label to a pull request and CI commits them.
+CI doesn't run the visual tests; run them locally. Visual baselines are made on Linux in the Playwright image, because fonts render differently on each platform: `VISUAL_ARGS=--update-snapshots npm run test:visual:docker`.
 
 ## Rules every change keeps
 
