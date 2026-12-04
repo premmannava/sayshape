@@ -51,7 +51,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
         <h1 id="hero-title">Let your AI show, not&nbsp;tell.</h1>
-        <p class="lede">SayShape lets the AI you already use answer with an interface you can work with, drawn on the screen as the model writes it.</p>
+        <p class="lede">Some answers are easier to see than to read. SayShape lets your AI show you.</p>
         <div class="install">
           <div class="cmd" role="group" aria-label="Install command" aria-describedby="install-note">
             <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
