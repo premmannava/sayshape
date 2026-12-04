@@ -5,14 +5,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { componentExampleSpec } from "../src/prompt";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { render } from "../src/testing";
 import { editLine, findElementLine, formatValue, readProp, readText, TYPO, writeProp, writeText } from "../site/.vitepress/theme/sayshape/specEdit";
 
-const all = [...coreComponents, ...mapComponents];
+const all = [...coreComponents];
 type Node = ReturnType<typeof parse>["root"];
 const findNode = (n: Node, type: string): Node | undefined => (n.type === type ? n : n.children.map((c) => findNode(c, type)).find(Boolean));
 const registry = new Registry(all);

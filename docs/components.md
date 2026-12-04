@@ -5,13 +5,13 @@
 |---|---|
 | Layout | [`column`](#column), [`row`](#row), [`overlap`](#overlap), [`grid`](#grid), [`card`](#card), [`list`](#list), [`list-item`](#list-item), [`accordion`](#accordion), [`divider`](#divider), [`spacer`](#spacer), [`each`](#each), [`timeline`](#timeline), [`step`](#step), [`carousel`](#carousel), [`scroll`](#scroll), [`deck`](#deck), [`slide`](#slide) |
 | Content | [`text`](#text), [`image`](#image), [`code`](#code), [`badge`](#badge), [`avatar`](#avatar), [`callout`](#callout), [`icon`](#icon), [`tile`](#tile) |
-| Data | [`stat`](#stat), [`rating`](#rating), [`chart`](#chart), [`chart-line`](#chart-line), [`chart-rule`](#chart-rule), [`chart-band`](#chart-band), [`chart-note`](#chart-note), [`meter`](#meter), [`table`](#table), [`table-column`](#table-column), [`compare`](#compare), [`compare-row`](#compare-row), [`details`](#details), [`detail`](#detail), [`schedule`](#schedule), [`board`](#board), [`tree`](#tree), [`flow`](#flow), [`map`](#map), [`pin`](#pin) |
+| Data | [`stat`](#stat), [`rating`](#rating), [`chart`](#chart), [`chart-line`](#chart-line), [`chart-rule`](#chart-rule), [`chart-band`](#chart-band), [`chart-note`](#chart-note), [`meter`](#meter), [`table`](#table), [`table-column`](#table-column), [`compare`](#compare), [`compare-row`](#compare-row), [`details`](#details), [`detail`](#detail), [`schedule`](#schedule), [`board`](#board), [`tree`](#tree), [`flow`](#flow) |
 | Input | [`button`](#button), [`link`](#link), [`check`](#check), [`switch`](#switch), [`radio`](#radio), [`select`](#select), [`date-picker`](#date-picker), [`stepper`](#stepper), [`slider`](#slider), [`input`](#input), [`segmented`](#segmented), [`menu`](#menu), [`menu-item`](#menu-item) |
 | Navigation | [`screen`](#screen), [`tabs`](#tabs), [`tab`](#tab), [`breadcrumb`](#breadcrumb), [`pagination`](#pagination) |
 | Feedback | [`progress`](#progress), [`skeleton`](#skeleton), [`empty`](#empty), [`dialog`](#dialog) |
 <!-- CATEGORIES:END -->
 
-All components also accept `if=` ([Conditions](language.md#conditions)). `map` and `pin` ship in a separate entry point, `sayshape/map`, because the country outlines add about 76 KB.
+All components also accept `if=` ([Conditions](language.md#conditions)).
 
 <!-- COMPONENTS:START (generated from src/components) -->
 ### `column`
@@ -1281,56 +1281,5 @@ slide "What we do next"
   list
     list-item "Hire two in support"
     list-item "Open the Denver office"
-```
-
-### `map`
-
-Canvas map with pin markers, data-driven country choropleths and proportional bubble maps. For data maps, give items plus geographic and numeric field names; Canvas handles colors, sizing and legends.
-
-| Prop | Type | Description |
-|---|---|---|
-| `kind` | `markers` / `choropleth` / `bubble` | markers uses pin children; choropleth colors countries from dataset rows; bubble plots sized locations from dataset rows. |
-| `items` | expression | Data rows for kind=choropleth or kind=bubble, e.g. items=sales. Do not embed individual rows in map specs. |
-| `region` | name | Country-name column for choropleth, e.g. region=country. |
-| `value` | name | Numeric column used for country shading or proportional bubble area. |
-| `lat` | name | Latitude column for bubble maps. |
-| `lon` | name | Longitude column for bubble maps. |
-| `label` | name | Location-name column for bubble maps. |
-| `legend` | boolean | Show a Canvas legend; defaults on for choropleth and bubble, off for markers. |
-| `legendTitle` | string | Legend title, e.g. Revenue ($) or Project value. |
-| `highlight` | string | Comma-separated country names to tint, e.g. Japan,Brazil. |
-| `bind` | state | State name that receives the clicked country or marker label. |
-| `fit` | `world` / `pins` | Initial framing: whole world, or zoom to the current pin locations. Re-fits when the pins change. |
-| `cluster` | boolean | Group nearby pins into clickable counts. Zooming in separates them. |
-| `interactive` | boolean | Enable mouse-wheel zoom and drag pan. |
-| `controls` | boolean | Show Canvas zoom in, zoom out and reset controls. Opt in to preserve the original minimal map appearance. |
-| `route` | boolean | Join the pins with a line in the order they are written, for a trip or a delivery run. |
-| `basemap` | `streets` / `none` | Where the app has street maps: streets draws roads and water under the pins and zooms to street level (fit=pins then frames places in one town); none keeps the plain map. Never write tile addresses. |
-
-Children: `pin`.
-
-```
-state selected=""
-map bind=selected fit=pins cluster=true controls=true
-  pin "Phoenix" lat=33.4484 lon=-112.074 detail="Status: delayed | Contract: 120000" tone=bad size=8
-```
-
-### `pin`
-
-A labelled point on a Canvas map. The optional detail is shown in a multiline hover tooltip.
-
-| Prop | Type | Description |
-|---|---|---|
-| `"text"` | text, required | The place name shown next to the pin. |
-| `lat` | number, required | Latitude in degrees (-90 to 90). |
-| `lon` | number, required | Longitude in degrees (-180 to 180). |
-| `detail` | string | Tooltip details; separate lines with \|. Supports interpolated dataset expressions. |
-| `tone` | `ink` / `accent` / `good` / `warn` / `bad` / `muted` | Theme color: ink, accent, good, warn, bad or muted. |
-| `size` | number | Marker radius in CSS pixels, clamped to 2..18. Supports expressions. |
-
-Only inside: `map`.
-
-```
-pin "Phoenix" lat=33.4484 lon=-112.074 tone=bad size=9 detail="Status: delayed | Value: 120000"
 ```
 <!-- COMPONENTS:END -->

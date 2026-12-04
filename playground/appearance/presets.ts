@@ -35,21 +35,21 @@ export const PRESETS: readonly Preset[] = [
   {
     id: "purple",
     label: "Purple",
-    light: { accent: "#6d28d9", onAccent: "#ffffff", landHighlight: "#d9ccf5" },
-    dark: { accent: "#b69cf7", onAccent: "#0b0f14", landHighlight: "#3f3466" },
+    light: { accent: "#6d28d9", onAccent: "#ffffff" },
+    dark: { accent: "#b69cf7", onAccent: "#0b0f14" },
   },
   {
     id: "blue",
     label: "Blue",
-    light: { accent: "#1d4ed8", onAccent: "#ffffff", landHighlight: "#c7d6f7", focus: "#7c3aed" },
-    dark: { accent: "#7aaefc", onAccent: "#0b0f14", landHighlight: "#24406b", focus: "#c4a7ff" },
+    light: { accent: "#1d4ed8", onAccent: "#ffffff", focus: "#7c3aed" },
+    dark: { accent: "#7aaefc", onAccent: "#0b0f14", focus: "#c4a7ff" },
   },
   {
     // Greys, with controls drawn firmly: stronger lines (3:1 on the surface) and a near-ink accent.
     id: "neutral",
     label: "Neutral",
-    light: { accent: "#374151", onAccent: "#ffffff", line: "#8c95a3", landHighlight: "#c3c8d0", land: "#dde1e6" },
-    dark: { accent: "#d1d5db", onAccent: "#0b0f14", line: "#6b7585", landHighlight: "#4a5361", land: "#2c3443" },
+    light: { accent: "#374151", onAccent: "#ffffff", line: "#8c95a3" },
+    dark: { accent: "#d1d5db", onAccent: "#0b0f14", line: "#6b7585" },
   },
   // Inter, rounder corners and an indigo-to-violet accent, as its own pair of themes.
   { id: "studio", label: "Studio", base: "studio", light: {}, dark: {} },
@@ -117,8 +117,6 @@ export function resolveTheme(presetId: PresetId, scheme: Scheme, colors: readonl
     accentAdjusted = e.adjusted;
     changes.accent = e.accent;
     changes.onAccent = e.onAccent;
-    // The map's highlighted country follows the accent, softened toward the surface.
-    changes.landHighlight = mix(e.accent, base.colors.surface, scheme === "dark" ? 0.6 : 0.65);
     deriveSeries(given, chartSurface(base.colors, scheme), scheme, base.colors.surface).forEach((c, i) => { changes[SERIES_KEYS[i]!] = c; });
   }
   // Keep only real differences, so the default exports as nothing to change.

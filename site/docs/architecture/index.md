@@ -17,7 +17,7 @@ description: SayShape's architecture. Parser, layout, painter, state, actions, p
 | Lists | `src/each.ts` | `each` copies, each item's scope, and where it lives in state for writing |
 | Layout | `src/layout.ts` | Headless: needs only a text measurer, and produces a box per element |
 | Engine | `src/engine.ts` | The `SayShape` class: the staged pipeline, canvas sizing, painting, hit testing, pointer and keyboard |
-| Components | `src/components/` | One `ComponentDef` per component; the map is a separate entry point |
+| Components | `src/components/` | One `ComponentDef` per component |
 | Popups | `src/popup.ts` | One popup at a time (a select's list, a date picker's calendar), painted last and hit-tested first |
 | Theme | `src/theme.ts` | Design tokens, light and dark, `--sayshape-*` overrides |
 | Model guide | `src/prompt.ts`, `src/profiles.ts` | The guide generated from components, in full and compact modes, with profiles |

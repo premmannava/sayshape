@@ -104,10 +104,10 @@ const { sayshape } = useSayShape(canvas, (l) => {
   ];
   sync();
   return () => offs.forEach((off) => off());
-// The elements the model proxy teaches for chat answers: the core set, drawings (scene) and the world map.
+// The elements the model proxy teaches for chat answers: the core set, drawings (scene).
 // presets: the proxy may answer with a report. streamPlaceholders: its guide asks for the layout first and the data last.
 // images: the proxy's guide lists the common image hosts, so the engine here loads from them.
-}, { followSiteTheme: () => false, padding: 6, scene: true, map: true, presets: true, streamPlaceholders: true, images: true });
+}, { followSiteTheme: () => false, padding: 6, scene: true, presets: true, streamPlaceholders: true, images: true });
 
 /** Bring the engine up to date with the turn: a new attempt, new lines, the end. */
 function sync() {

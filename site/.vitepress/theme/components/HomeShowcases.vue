@@ -76,7 +76,7 @@ function onAction(name: string) {
         <button type="button" class="sc-spec-btn" :aria-expanded="specOpen" aria-controls="sc-spec" @click="specOpen = !specOpen">{{ specOpen ? "Hide the spec" : "See the spec" }}</button>
       </div>
       <div v-if="specOpen" id="sc-spec" class="sc-spec" tabindex="0" role="region" aria-label="The spec behind this screen"><pre><code v-html="html"></code></pre></div>
-      <LiveDemo class="sc-live" :spec="current.spec" :look="current.look" :label="`The answer to “${current.ask}”, drawn by SayShape`" map @action="onAction" />
+      <LiveDemo class="sc-live" :spec="current.spec" :look="current.look" :label="`The answer to “${current.ask}”, drawn by SayShape`" @action="onAction" />
       <p class="sc-note" aria-live="polite">{{ lastAction || "Every control works. The numbers are worked out on the screen, from the spec’s own data." }}</p>
     </div>
   </div>

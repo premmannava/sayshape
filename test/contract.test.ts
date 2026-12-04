@@ -7,7 +7,6 @@ import { accessibleKey, type AccessibleNode } from "../src/a11y/semantics";
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "../src/component";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { sceneComponents } from "../src/components/scene";
 import { deviceComponents } from "../src/components/device";
 import { parse } from "../src/parser";
@@ -19,7 +18,7 @@ import type { Box } from "../src/types";
 import { exampleSpec as exampleOf } from "./examples";
 import { textOverflows } from "./overflow";
 
-const ALL: ComponentDef[] = [...coreComponents, ...mapComponents, ...sceneComponents, ...deviceComponents];
+const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents, ...deviceComponents];
 
 /**
  * Experimental scenes are where the model paints: their colors are the spec's,
@@ -42,9 +41,7 @@ const THEMES: Theme[] = [lightTheme, darkTheme, studioLightTheme, studioDarkThem
  * test below fails once one of them becomes reachable, so this list can't
  * silently go stale: remove the entry when that happens.
  */
-const NOT_KEYBOARD_REACHABLE_YET: Record<string, string> = {
-  map: "Countries can be clicked but not reached by keyboard. Planned with the accessibility work in Phase 3.",
-};
+const NOT_KEYBOARD_REACHABLE_YET: Record<string, string> = {};
 
 /**
  * Elements their parent draws and presses on their behalf, in its popup list
@@ -79,7 +76,7 @@ const EPS = 0.01;
 describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
   describe("accessibility", () => {
     it("describes itself to screen readers (semantics)", () => {
-      expect(typeof def.semantics, "add semantics to its ComponentDef: see docs/plans/accessibility.md").toBe("function");
+      expect(typeof def.semantics, "add semantics to its ComponentDef: see ComponentDef.semantics in src/component.ts and docs/internals.md").toBe("function");
     });
 
     it("gives every place Tab can land a node in the accessibility tree", () => {
@@ -176,8 +173,8 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
     });
   });
 
-  // The map draws through a transform (it scales the world to fit), which the check can't follow.
-  if (!["map", "pin"].includes(def.type) && !SCENE_TYPES.has(def.type) && !SLIDE_TYPES.has(def.type) && !DEVICE_TYPES.has(def.type)) {
+  // Scenes, slides and devices draw through a transform (they scale to fit), which the check can't follow.
+  if (!SCENE_TYPES.has(def.type) && !SLIDE_TYPES.has(def.type) && !DEVICE_TYPES.has(def.type)) {
     describe.each(FIT_WIDTHS)("drawn at %ipx", (width) => {
       it("keeps its text inside itself, without squeezing it", () => {
         const ui = render(exampleSpec(def), { components: ALL, width });

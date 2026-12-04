@@ -1,7 +1,7 @@
 /**
  * A chat completion with tools, from any OpenAI-compatible endpoint (OpenRouter, OpenAI, a local server):
  * one request, no streaming, tools sent as `tools` and answered as `tool_calls`. src/model/ streams
- * plain text without tools, so this is a small client of its own, like eval/compare/mcp-route.ts has.
+ * plain text without tools, so this is a small client of its own.
  *
  * The key goes only into the Authorization header of the request. It's never put in an error message,
  * a transcript or a result.

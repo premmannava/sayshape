@@ -4,14 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents, project } from "../src/components/map";
 import { MAX_EACH_ELEMENTS, MAX_EACH_ITEMS } from "../src/each";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { render } from "../src/testing";
 import type { Value } from "../src/types";
 
-const registry = new Registry([...coreComponents, ...mapComponents]);
+const registry = new Registry(coreComponents);
 const diags = (spec: string) => parse(spec, registry).diagnostics;
 const todos = `state todos=[{id: 1, text: "Pack water", done: false}, {id: 2, text: "Charge headlamp", done: true}, {id: 3, text: "Snacks", done: false}]`;
 const data = (v: unknown) => v as Value;
@@ -115,42 +114,6 @@ tabs bind=tab
     const xs = ui.findAll("stat").map((f) => f.box!.x);
     expect(new Set(xs).size).toBe(3);
   });
-
-  it("puts map pins from a list on the map", () => {
-    const ui = render(`state places=[{name: "Tokyo", lat: 35.68, lon: 139.69}, {name: "Nairobi", lat: -1.29, lon: 36.82}]
-map
-  each items=places as=p
-    pin "{p.name}" lat={p.lat} lon={p.lon}
-`, { components: [...coreComponents, ...mapComponents] });
-    expect(ui.diagnostics).toEqual([]);
-    expect(ui.text()).toEqual(expect.arrayContaining(["Tokyo", "Nairobi"]));
-  });
-  it("colors and sizes data-driven pins and selects a pin through the real pointer path", () => {
-    const ui = render(`state selected="" places=[{name: "Phoenix", lat: 33.4484, lon: -112.074, status: "Delayed", value: 12}, {name: "Nairobi", lat: -1.29, lon: 36.82, status: "Complete", value: 4}]
-map bind=selected
-  each items=places as=p
-    pin "{p.name}" lat={p.lat} lon={p.lon} tone={p.status == 'Delayed' ? 'bad' : 'good'} size={p.value}
-`, { components: [...coreComponents, ...mapComponents] });
-    expect(ui.diagnostics).toEqual([]);
-    const box = ui.find({ type: "map" }).box!;
-    const info = box.data as { scale: number; pins: Array<{ label: string; tone: string; size: number }> };
-    expect(info.pins.map((p) => [p.label, p.tone, p.size])).toEqual([
-      ["Phoenix", "bad", 12],
-      ["Nairobi", "good", 4],
-    ]);
-    const [px, py] = project(-112.074, 33.4484);
-    ui.click(box.x + px * info.scale, box.y + py * info.scale);
-    expect(ui.state.selected).toBe("Phoenix");
-  });
-
-  it("ignores invalid coordinates instead of drawing a pin at the origin", () => {
-    const ui = render(`map
-  pin "Invalid" lat=999 lon=36
-`, { components: [...coreComponents, ...mapComponents] });
-    expect((ui.find({ type: "map" }).box!.data as { pins: unknown[] }).pins).toHaveLength(0);
-    expect(ui.warnings.some((w) => w.includes("latitude must be -90..90"))).toBe(true);
-  });
-
 });
 
 describe("nesting and conditions", () => {

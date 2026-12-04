@@ -43,8 +43,7 @@ import { rate, report } from "../eval/colors/report";
 import { DEFAULT_LIMITS, runEval, tallyOf, withVariant, type Backend, type ConversationResult } from "../eval/colors/run";
 import { startStub, STUB_BEHAVIORS, type StubBehavior } from "../eval/colors/stub";
 import { DESCRIPTION_VARIANTS, NOTE_VARIANTS, variantList, type TextVariant } from "../eval/colors/variants";
-import { pricesFor } from "../eval/compare/prices";
-import { costOf } from "../eval/compare/run";
+import { costOf, pricesFor } from "../eval/colors/cost";
 import { parseCache, readModelEnv } from "./model-env";
 
 const root = resolve(__dirname, "..");

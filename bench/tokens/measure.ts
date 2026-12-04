@@ -9,7 +9,6 @@
  */
 import { encode } from "gpt-tokenizer/encoding/o200k_base";
 import { coreComponents } from "../../src/components";
-import { mapComponents } from "../../src/components/map";
 import { render, type Rendered } from "../../src/testing";
 import type { Value } from "../../src/types";
 import type { BenchRequest } from "./requests";
@@ -17,7 +16,7 @@ import type { BenchRequest } from "./requests";
 export const TOKENIZER = "o200k_base (gpt-tokenizer)";
 export const tokens = (text: string): number => encode(text).length;
 
-export const BENCH_COMPONENTS = [...coreComponents, ...mapComponents];
+export const BENCH_COMPONENTS = [...coreComponents];
 
 /** Draw a spec the way a host would: its data set first (by reference), then the spec. */
 export function draw(spec: string, state?: Record<string, unknown>, width = 600): Rendered {

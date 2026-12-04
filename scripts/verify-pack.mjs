@@ -5,13 +5,13 @@
 //   node scripts/verify-pack.mjs --registry next install sayshape@next and sayshape-mcp@next from npm
 //   options: --only lib|mcp   --no-browser   --keep (leave the temporary projects)
 //
-// The library: what the package holds, imports of all five entry points in
+// The library: what the package holds, imports of all four entry points in
 // Node, a card, a chart with data, a state change through a control, an emit:
-// action reaching the host, the map, scenes staying opt-in, the declarations
+// action reaching the host, scenes staying opt-in, the declarations
 // under both bundler and node16 resolution, and a minimal Vite app that
 // bundles and paints in Chromium, and the classic-script build
-// (dist/sayshape.global.js and dist/sayshape-map.global.js) loaded with a plain
-// <script src> painting a chart and a map.
+// (dist/sayshape.global.js) loaded with a plain
+// <script src> painting a chart.
 //
 // The MCP server: what the package holds, its bin and shebang, --help, stdout
 // carrying only protocol messages, the handshake and tools through a real MCP
@@ -166,8 +166,6 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SayShape, coreComponents, parse, Registry } from "sayshape";
 import { render } from "sayshape/testing";
-import { mapComponents } from "sayshape/map";
-import { tileBasemap } from "sayshape/map-tiles";
 import { sceneComponents } from "sayshape/scene";
 import * as model from "sayshape/model";
 
@@ -176,7 +174,7 @@ const check = (ok, what, detail) => results.push({ ok: !!ok, what, detail: ok ? 
 const errors = (ui) => ui.diagnostics.filter((d) => d.severity === "error");
 const example = (list, name) => list.find((c) => c.type === name)?.example;
 
-for (const entry of ["sayshape", "sayshape/map", "sayshape/map-tiles", "sayshape/scene", "sayshape/testing", "sayshape/model"]) {
+for (const entry of ["sayshape", "sayshape/scene", "sayshape/testing", "sayshape/model"]) {
   const at = realpathSync(fileURLToPath(import.meta.resolve(entry)));
   check(at.startsWith(realpathSync(process.cwd())), entry + " resolves inside this project's node_modules", at);
 }
@@ -200,12 +198,6 @@ ui.sayshape.on("action", (a) => heard.push(a));
 ui.press({ type: "button", text: "Plan this trip" });
 check(heard.length === 1 && heard[0].name === "plan_trip" && heard[0].value === 3, "the host receives an emit: action with its value", JSON.stringify(heard.map(({ name, value }) => ({ name, value }))));
 
-ui = render(example(mapComponents, "map"), { components: [...coreComponents, ...mapComponents] });
-check(errors(ui).length === 0 && ui.find({ type: "map" }).box, "renders a map from sayshape/map", JSON.stringify(ui.diagnostics));
-
-const basemap = tileBasemap({ url: "https://tiles.invalid/{z}/{x}/{y}.mvt", attribution: "test", load: async () => null });
-ui = render('map fit=pins\n  pin "Tempe" lat=33.4255 lon=-111.94', { components: [...coreComponents, ...mapComponents], basemap });
-check(errors(ui).length === 0 && ui.find({ type: "map" }).box, "renders a map with a basemap from sayshape/map-tiles", JSON.stringify(ui.diagnostics));
 const scene = example(sceneComponents, "scene");
 check(errors(render(scene)).length > 0, "scenes stay off unless the host registers them");
 ui = render(scene, { components: [...coreComponents, ...sceneComponents] });
@@ -216,14 +208,11 @@ console.log(JSON.stringify(results));
 
 const TYPES = `
 import { SayShape, coreComponents, parse, Registry, type SayShapeOptions, type SayShapeEvents } from "sayshape";
-import { mapComponents } from "sayshape/map";
-import { tileBasemap, type TileBasemapOptions } from "sayshape/map-tiles";
 import { sceneComponents } from "sayshape/scene";
 import { render, type Rendered } from "sayshape/testing";
 import * as model from "sayshape/model";
 
-const tiles: TileBasemapOptions = { url: "/tiles/{z}/{x}/{y}.mvt", attribution: "© OpenStreetMap contributors" };
-const options: SayShapeOptions = { components: [...coreComponents, ...mapComponents, ...sceneComponents], basemap: tileBasemap(tiles) };
+const options: SayShapeOptions = { components: [...coreComponents, ...sceneComponents] };
 const onAction = (a: SayShapeEvents["action"]): string => a.name;
 const ui: Rendered = render('text "Hi"');
 const lines: number[] = parse('text "Hi"', new Registry(coreComponents)).diagnostics.map((d) => d.line);
@@ -296,23 +285,21 @@ async function verifyLibrary(browser) {
 let installedEngine;
 
 const GLOBAL_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Plain script</title></head>
-<body style="margin:0;background:#fff"><div style="width:480px"><canvas id="a"></canvas><canvas id="b"></canvas></div>
-<script src="/dist/sayshape.global.js"></script><script src="/dist/sayshape-map.global.js"></script>
+<body style="margin:0;background:#fff"><div style="width:480px"><canvas id="a"></canvas></div>
+<script src="/dist/sayshape.global.js"></script>
 <script>
   var S = window.sayshape;
   window.names = Object.keys(S).sort();
   new S.SayShape(document.getElementById("a"), { components: S.coreComponents, theme: S.lightTheme })
     .setSpec('state s=[{m: "Jan", v: 3}, {m: "Feb", v: 5}]\\ncard\\n  text "Plain script" style=title\\n  chart "Sales" kind=bar items=s x=m y=v');
-  new S.SayShape(document.getElementById("b"), { components: S.coreComponents.concat(window.sayshapeMap.mapComponents), theme: S.darkTheme })
-    .setSpec('map fit=pins\\n  pin "Tokyo" lat=35.7 lon=139.7');
 </script></body></html>`;
 
-/** Loads dist/sayshape.global.js and the map's script with plain <script src> tags, as a page from a CDN would. */
+/** Loads dist/sayshape.global.js with a plain <script src> tag, as a page from a CDN would. */
 async function checkGlobalScript(browser, pkgDir) {
   const body = (path) => (path === "/" ? GLOBAL_HTML : readFileSync(join(pkgDir, path)));
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
-    if (path !== "/" && !/^\/dist\/sayshape(-map)?\.global\.js$/.test(path)) return res.writeHead(404).end();
+    if (path !== "/" && !/^\/dist\/sayshape\.global\.js$/.test(path)) return res.writeHead(404).end();
     res.writeHead(200, { "Content-Type": path === "/" ? "text/html" : "text/javascript" }).end(body(path));
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -341,8 +328,6 @@ async function checkGlobalScript(browser, pkgDir) {
     };
     const chart = await inked("a");
     check(chart > 500, `a spec paints from the plain <script src> build (${chart} inked pixels)`);
-    const map = await inked("b");
-    check(map > 500, `a map paints with dist/sayshape-map.global.js added (${map} inked pixels)`);
     check(errors.length === 0, "no errors in the plain-script page", errors.join("\n"));
   } catch (e) {
     check(false, "the plain-script build runs in Chromium", e.message);

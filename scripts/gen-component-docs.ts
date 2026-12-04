@@ -9,7 +9,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { CATEGORIES } from "../src/component";
 import { componentSection } from "./component-docs";
 
@@ -19,7 +18,7 @@ const END = "<!-- COMPONENTS:END -->";
 const CAT_START = "<!-- CATEGORIES:START (generated from src/components) -->";
 const CAT_END = "<!-- CATEGORIES:END -->";
 
-const all = [...coreComponents, ...mapComponents];
+const all = [...coreComponents];
 const anchor = (type: string) => `[\`${type}\`](#${type})`;
 const categories = [
   "| Category | Components |",

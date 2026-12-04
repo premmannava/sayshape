@@ -45,7 +45,7 @@ export function Counter() {
 `options` and `components` are read when the engine is created and never again. To change them, give the component a new `key`, which remounts it:
 
 ```tsx
-<SayShape key={withMaps ? "maps" : "plain"} spec={spec} components={withMaps ? [...coreComponents, ...mapComponents] : undefined} />
+<SayShape key={withScenes ? "scenes" : "plain"} spec={spec} components={withScenes ? [...coreComponents, ...sceneComponents] : undefined} />
 ```
 
 Handlers are kept in a ref, so a new inline function on every render never resubscribes anything or recreates the engine.

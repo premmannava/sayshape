@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { coreComponents, type AccessibleNode } from "../../src";
-import { mapComponents } from "../../src/components/map";
 import { render } from "../../src/testing";
 
 const first = (spec: string, opts = {}) => render(spec, opts).accessibility({ full: true }).children[0]!;
@@ -86,16 +85,5 @@ compare items=plans pick=Pro
       ["row", ["rowheader:Price", "cell:$10.00, best", "cell:$25.00"]],
       ["row", ["rowheader:SSO", "cell:No", "cell:Yes"]],
     ]]);
-  });
-
-  it("map: a figure listing its places", () => {
-    const n = first(`text "Stores"
-map
-  pin "Phoenix" lat=33.45 lon=-112.07 detail="Open late"
-  pin "Austin" lat=30.27 lon=-97.74`, { components: [...coreComponents, ...mapComponents] });
-    const map = render(`text "Stores"\nmap\n  pin "Phoenix" lat=33.45 lon=-112.07 detail="Open late"\n  pin "Austin" lat=30.27 lon=-97.74`, { components: [...coreComponents, ...mapComponents] }).accessibility({ full: true }).children[1]!;
-    expect(n.name).toBe("Stores");
-    expect(map).toMatchObject({ role: "figure", roleDescription: "map", name: "Stores", description: "2 places marked." });
-    expect(names(map)).toEqual(["figure", [["list", ["listitem:Phoenix, Open late", "listitem:Austin"]]]]);
   });
 });

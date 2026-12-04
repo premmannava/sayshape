@@ -9,7 +9,7 @@ import "@fontsource/inter/700.css";
 import { SayShape } from "../../src/engine";
 import { coreComponents } from "../../src/components";
 import { darkTheme, lightTheme, studioDarkTheme, studioLightTheme } from "../../src/theme";
-import { reference } from "../../eval/compare/reference";
+import reference from "../../test/fixtures/reference-specs.json";
 import { showcase } from "./showcase";
 
 declare global { interface Window { __ready?: boolean; __error?: string } }
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const themes = { light: lightTheme, dark: darkTheme, "studio-light": studioLightTheme, "studio-dark": studioDarkTheme };
   const theme = themes[(q.get("theme") ?? "light") as keyof typeof themes];
   const name = q.get("spec") ?? "d1";
-  const spec = showcase[name] ?? reference[name]?.sayshape;
+  const spec = showcase[name] ?? (reference as Record<string, string>)[name];
   if (!spec) throw new Error(`no spec ${name}`);
   document.body.style.background = theme.colors.surface;
   const fam = theme.font.family.split(",")[0]!;

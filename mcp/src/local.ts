@@ -1,7 +1,6 @@
 /**
  * This server and a client joined in memory, with no stdio or HTTP: exactly the tools, descriptions
- * and results a chat app gets. The library's benchmark uses it (eval/compare/mcp-route.ts) to
- * measure answers that go through the MCP server, quick start and sayshape_docs included.
+ * and results a chat app gets.
  */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";

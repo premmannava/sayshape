@@ -5,19 +5,17 @@
  */
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { KINDS } from "../src/components/chart-kit";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { elementSignatures, grade, pickCases, registryDefaults, scoreElements, signatures } from "../eval/picks";
 import { completeResults, scoreAnswer } from "../scripts/pick-eval";
 
-const registry = new Registry([...coreComponents, ...mapComponents]);
+const registry = new Registry([...coreComponents]);
 const VARIANTS: Record<string, readonly string[]> = {
   chart: KINDS,
   tree: ["list", "org"],
   meter: ["ring", "gauge"],
-  map: ["markers", "choropleth", "bubble"],
   schedule: ["day", "week", "timeline"],
   input: ["required", "email", "number", "lines"],
   select: ["multiple"],

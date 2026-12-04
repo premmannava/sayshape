@@ -345,7 +345,7 @@ describe("series colors in the theme", () => {
   it("can be overridden from CSS as --sayshape-series-N", () => {
     expect(cssVarOf("series1")).toBe("--sayshape-series-1");
     expect(cssVarOf("series6")).toBe("--sayshape-series-6");
-    expect(cssVarOf("landHover")).toBe("--sayshape-land-hover");
+    expect(cssVarOf("onAccent")).toBe("--sayshape-on-accent");
     expect(cssVarOf("accent")).toBe("--sayshape-accent");
   });
 

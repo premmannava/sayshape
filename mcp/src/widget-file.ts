@@ -35,7 +35,7 @@ import { gunzipSync } from "node:zlib";
 import { mkdir, readdir, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DEFAULT_PRESET, resolveTheme, type PresetId } from "../../playground/appearance/presets";
-import { NOTHING_SENT, scriptJson, usesMap } from "./fallback";
+import { NOTHING_SENT, scriptJson } from "./fallback";
 import type { PackedEngine } from "./widget-engine";
 
 /** The most a file may be: apps that take widgets refuse more than 1 MB, so stay under it. */
@@ -147,19 +147,15 @@ interface Parts {
 
 /** The fragment for an id. Built twice by fragment(): once with no id to name the file, once with its own. */
 function body(o: WidgetOptions, { id }: Parts): string {
-  const map = usesMap(o.spec);
   const themes = {
     light: resolveTheme(o.theme ?? DEFAULT_PRESET, "light", o.colors ?? null).theme,
     dark: resolveTheme(o.theme ?? DEFAULT_PRESET, "dark", o.colors ?? null).theme,
   };
   if (o.logo) for (const t of [themes.light, themes.dark]) t.deck = { ...t.deck, logo: o.logo };
-  const packs = [o.engine.engine.base64, ...(map ? [o.engine.map.base64] : [])];
+  const packs = [o.engine.engine.base64];
   // Inline: each script in a <script> of its own, before the loader, so they have run by the time it does.
   const engineScripts = o.inline ? packs.map((p) => `<script>\n${plainScript(p)}\n</script>\n`).join("") : "";
-  const components =
-    "S.coreComponents" +
-    (o.scenes ? ".concat(S.sceneComponents)" : "") +
-    (map ? ".concat(window.sayshapeMap ? window.sayshapeMap.mapComponents : [])" : "");
+  const components = "S.coreComponents" + (o.scenes ? ".concat(S.sceneComponents)" : "");
   // The host's function sits in a script of its own, so even source that doesn't parse can't stop the main one.
   const hostScript = o.host === undefined ? "" : `<script>\ndocument.getElementById(${scriptJson(id)}).sayshapeHost = (\n${inertSource(o.host)}\n);\n</script>\n`;
   const hosted = o.host === undefined ? "" : `
@@ -236,7 +232,7 @@ export const widgetFileName = (o: WidgetOptions): string => made(o).name;
 /**
  * The fragment: one wrapping <div> (no doctype, html, head or body) holding a
  * canvas, a note for when the engine can't run, and one script with the spec,
- * the packed engine (and the map's, when the spec has a map), and the loader.
+ * the packed engine, and the loader.
  */
 export const widgetFragment = (o: WidgetOptions): string => made(o).html;
 
@@ -253,7 +249,7 @@ export async function writeWidget(dir: string, o: WidgetOptions): Promise<Widget
   const { html, name } = made(o);
   const bytes = Buffer.byteLength(html);
   if (bytes >= WIDGET_MAX_BYTES) {
-    return { ok: false, bytes, reason: `it would be ${Math.round(bytes / 1024)} KB, and a widget has to be under 1 MB${usesMap(o.spec) ? " (the map's outlines are most of it)" : ""}` };
+    return { ok: false, bytes, reason: `it would be ${Math.round(bytes / 1024)} KB, and a widget has to be under 1 MB` };
   }
   const path = resolve(dir, name);
   try {

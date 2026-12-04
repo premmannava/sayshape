@@ -8,7 +8,7 @@
  * as formulas of t, the seconds since the scene started.
  *
  * It's off unless a host registers sceneComponents (this separate entry
- * point, like map), so turning it off is leaving it out: without it, "scene"
+ * point), so turning it off is leaving it out: without it, "scene"
  * is an unknown element and the language is exactly what it was.
  *
  * It keeps the rules that matter: a scene is data and formulas, never code

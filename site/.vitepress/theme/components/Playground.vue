@@ -111,7 +111,7 @@ const { sayshape } = useSayShape(canvas, (l) => {
   l.renderNow();
   diagnostics.value = l.diagnostics;
   return () => offs.forEach((off) => off());
-}, { map: true, followSiteTheme: () => false });
+}, { followSiteTheme: () => false });
 
 /** The preview's theme: the chosen style, in the chosen scheme or the site's. */
 function applyTheme() {

@@ -5,9 +5,8 @@
  *
  *   npm run build && npm run readme:hero
  *
- * Nothing in it is staged. The answers and their timings are a recording made
- * by scripts/record.ts (site/public/compare/, the same file the website's
- * /compare page replays), SayShape is drawn by the engine in dist/, and the
+ * Nothing in it is staged. The answers and their timings are a recording kept
+ * in scripts/readme-hero/c5.json, SayShape is drawn by the engine in dist/, and the
  * HTML answer runs in a sandboxed iframe as its markup arrives. It needs the
  * network once, for fonts and for whatever scripts the HTML answer loads.
  *
@@ -20,7 +19,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const RECORDING = "site/public/compare/anthropic_claude-sonnet-5.5/c5.json";
+const RECORDING = "scripts/readme-hero/c5.json";
 const ENGINE = resolve(root, "dist/sayshape.global.js");
 const WIDTH = 880, HEIGHT = 654, SCALE = 2;
 /** How often the picture is redrawn while answers arrive, and how long the last frame holds. */
@@ -95,7 +94,7 @@ function setUp({ rec, scheme }) {
     animate: false,
     padding: 16,
   });
-  // The same reading of an HTML answer as the website's /compare page.
+  // Read an HTML answer as it streams in.
   const htmlSoFar = (raw) => {
     const fence = raw.indexOf("```");
     if (fence < 0) return raw;

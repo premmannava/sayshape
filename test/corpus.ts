@@ -1,13 +1,12 @@
 /** Real specs shared by the streaming, fuzz and benchmark suites. */
 import type { ComponentDef } from "../src/component";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { languageGuide } from "../src/prompt";
 import { Registry } from "../src/registry";
 import { samples } from "../playground/samples";
 import { exampleSpec } from "./examples";
 
-export const ALL_COMPONENTS: ComponentDef[] = [...coreComponents, ...mapComponents];
+export const ALL_COMPONENTS: ComponentDef[] = [...coreComponents];
 export const registry = new Registry(ALL_COMPONENTS);
 
 /** Playground samples, the model guide's example and every component example. */

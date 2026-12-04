@@ -23,13 +23,12 @@ npm run dev        # opens the playground
 | `npm run colors-eval` | Scores whether models keep the colors a person named across a conversation, and invent none ([Check that models keep the colors](model.md#check-that-models-keep-the-colors)) |
 | `npm run guide:size` | Measures the model guide by section, per mode and profile |
 | `npm run typecheck` | Type-checks everything |
-| `npm run build` | Builds the library into `dist/`: ES modules, and `sayshape.global.js` and `sayshape-map.global.js` for a plain `<script src>` (they define the globals `sayshape` and `sayshapeMap`) |
+| `npm run build` | Builds the library into `dist/`: ES modules, and `sayshape.global.js` for a plain `<script src>` (it defines the global `sayshape`) |
 | `npm run build:playground` | Builds the playground as a static site into `dist-playground/` |
 | `npm run docs:components` | Regenerates the component reference in [`components.md`](components.md) |
 | `npm run docs:check` | Fails if the component reference is out of date |
 | `npm run readme:hero` | Redraws the README's animated picture from a recorded model run (after `npm run build`; needs the network for fonts) |
 | `npm run new:component -- <name>` | Scaffolds a component and its test file, and registers it |
-| `npm run build:world` | Regenerates the map's country outlines |
 | `npm run site:dev` / `site:build` / `site:check` | The website in `site/` (VitePress): develop, build, and check the build ([publishing it](https://premmannava.github.io/sayshape/docs/contributing/website.html)) |
 
 The playground streams sample specs as a model would. Once a sample finishes you can edit the spec, toggle the debugging overlays, and watch state and emitted actions in the panels. **Appearance**, at the top, previews the screen in other styles ([Theming](engine.md#theming)).
@@ -59,8 +58,6 @@ expect(ui.text()).toContain("Clicked 1 times");
 | `state`, `emitted`, `focused`, `diagnostics`, `warnings` | Read the results |
 | `text`, `drawOps`, `hits` | What the last frame drew, and what is clickable |
 | `entrance(query)` | Where an element's `enter=` entrance was in the last frame: `{ role, progress }`, or null. Screens are still unless `render(spec, { animate: true, clock: true })`; `ui.clock.advance(ms)` moves time |
-
-Map clicks need a real canvas to tell countries apart, so they're covered by the visual tests rather than in Node.
 
 In this repository, the test suites are:
 
@@ -132,7 +129,7 @@ What a `ComponentDef` can define:
 | `parents` | Restrict where it can appear |
 | `layout(box, ctx)` | Required. Set `box.h`; containers also lay out `box.children` |
 | `paint(box, ctx)` / `paintOver(box, ctx)` | Draw before or after children |
-| `hitTest(box, x, y)` | Refine clicks inside the box (the map uses this per country) |
+| `hitTest(box, x, y)` | Refine clicks inside the box |
 | `drag(ctx)` | Follow the pointer while it's held down (`start`, `move`, `end`); the slider uses this |
 | `key(ctx, key)` | Handle a key while focused; return true if handled |
 | `visible(node, scope)` | Hide the element beyond `if=` (only the active `screen` shows) |
@@ -163,7 +160,7 @@ src/
   theme.ts          Design tokens
   text.ts           Text measuring and wrapping
   state.ts          The state store
-  components/       Built-in components; map/ is a separate entry point
+  components/       Built-in components
   testing/          sayshape/testing: render() and the recording canvas
   model/            sayshape/model: stream, clean, check and repair a model's spec; refinement context
 playground/         The development playground
@@ -171,7 +168,7 @@ test/               Unit, contract, streaming, fuzz and interaction tests (Vites
 visual/             Visual regression page, cases and baselines (Playwright)
 bench/              Benchmarks
 eval/               The evaluation set and its scoring (npm run eval)
-scripts/            Map outlines, component docs, component scaffold, benchmark comparison
+scripts/            Component docs, component scaffold, benchmark comparison
 .github/workflows/  CI
 docs/               The reference (language, components, engine, model), plan, examples and images
 CLAUDE.md           Brief for AI assistants working on this repo
