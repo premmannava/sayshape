@@ -2,7 +2,7 @@
  * Capability guides (src/capabilities.ts): the map, the assembler, what each
  * host offers, and the screens written from them working when used. Everything
  * here is deterministic: no model runs. Whether a model picks the right
- * capabilities on its own is for a live run (scripts/adaptive-smoke.ts).
+ * capabilities on its own needs a live model run, which this test doesn't do.
  */
 import { describe, expect, it } from "vitest";
 import { assembleGuide, availableCapabilities, CAPABILITIES, capabilityElements, languageMap, problemsText, sceneElements } from "../src/capabilities";

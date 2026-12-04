@@ -77,30 +77,6 @@ A report's filters are state of its own (`reportRegion`, built by the expansion)
 
 ## What's measured, and how
 
-Three kinds of evidence, kept apart:
+Everything checked here is deterministic, and no model runs:
 
-- **Deterministic tests** establish assembly, routing mechanics, diagnostics and rendered behavior: `test/capabilities.test.ts` (the map, coverage, assembly, what each host offers, and four screens used through `render()`: a sales report whose filter and host data change, a form that can't be sent while invalid, a budget whose total reads the filtered rows, and a draggable scene that pauses), `test/model-adaptive.test.ts` (calls and routes against a scripted model), `mcp/test/adaptive-guides.test.ts`, and `mcp/scripts/e2e-report.mjs` in a browser.
-- **Token counts** of the real guides and of everything the MCP server advertises: `npm run adaptive:size` (o200k_base from gpt-tokenizer, not Claude's tokenizer: compare ratios). Its routes are chosen by hand, one plausible docs call per request on each path: they measure sizes, not what a model would do.
-- **Live model runs** are the only evidence of what a model chooses on its own, how many calls it makes and how long it takes: `npm run adaptive:smoke` (below).
-
-Sizes at the time of writing (`npm run adaptive:size`, o200k_base, hand-chosen routes):
-
-| Request | SDK: full guide | SDK: capabilities known | MCP today: read before writing / summed over calls | MCP adaptive: read before writing / summed |
-|---|---:|---:|---:|---:|
-| Sales report (filter, chart, total) | 20,754 | 453 | 4,766 / 6,568 (2 calls) | 1,647 / 1,647 (1 call) |
-| Sign-up form (validation, emit) | 20,754 | 1,796 | 2,440 / 4,242 | 3,414 / 5,061 |
-| Budget with a filtered total | 20,754 | 3,945 | 4,502 / 6,304 | 5,563 / 7,210 |
-| Draggable, pausable scene | 25,620 (with behavior) | 3,962 | 6,929 / 8,897 | 5,659 / 7,385 |
-
-The whole advertised tool surface is smaller with the flag (1,647 against 1,802 tokens). Reports gain the most: one call instead of two, a quarter of the input. For a small form or a mixed screen the MCP server's current path reads less, because today's docs call returns only the named elements and leans on the quick start, while the adaptive guide brings every form control, the rules and a worked example in one go. For sayshape/model, every case is far below the full default guide.
-
-### The live smoke test
-
-With your own Claude Code login (no API key), after building the MCP server:
-
-```bash
-npm ci && npm ci --prefix mcp && npm --prefix mcp run build
-npm run adaptive:smoke -- --model haiku
-```
-
-Each of two requests in plain words (a sales report with a filter and a total; a ball that moves by itself, can be dragged and paused) runs through `claude -p` with only this server's two tools, once as the server is and once with `--adaptive-guides`, same model and flags otherwise. It prints model calls, tool calls with what `sayshape_docs` was asked for, input, cache and output tokens as Claude Code reports them (its own system prompt is in both), wall-clock time and whether the result works when used (`checkOutcome` in `eval/adaptive/smoke.ts`), and keeps the raw streams in a temporary folder. The runs have no Task tool, so no subagent usage can be mixed in. `--runs 3` repeats each pair; `--only report` runs one request.
+- **Tests** establish assembly, routing mechanics, diagnostics and rendered behavior: `test/capabilities.test.ts` (the map, coverage, assembly, what each host offers, and four screens used through `render()`: a sales report whose filter and host data change, a form that can't be sent while invalid, a budget whose total reads the filtered rows, and a draggable scene that pauses), `test/model-adaptive.test.ts` (calls and routes against a scripted model), `mcp/test/adaptive-guides.test.ts`, and `mcp/scripts/e2e-report.mjs` in a browser.
