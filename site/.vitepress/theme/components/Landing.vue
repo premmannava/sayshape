@@ -17,7 +17,6 @@ import HomeHero from "./HomeHero.vue";
 import HomeShowcases from "./HomeShowcases.vue";
 
 const href = (p: string) => withBase(p);
-const REPO = "https://github.com/premmannava/sayshape";
 const INSTALL = "npx -y sayshape-mcp install";
 const LIB = "npm install sayshape";
 const PUBLIC_MCP = "https://mcp.sayshape.workers.dev/mcp";
@@ -118,7 +117,6 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
         <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
         <button type="button" class="cmd-copy" :aria-label="copied === 'close' ? 'Copied' : 'Copy the install command'" @click="copy('close', INSTALL)">{{ copied === "close" ? "Copied" : "Copy" }}</button>
       </div>
-      <p class="quiet"><a :href="REPO">Read the source on GitHub</a>, or <a :href="href('/chat')">try it with a live model</a>.</p>
     </section>
   </div>
 </template>
