@@ -5,6 +5,5 @@
  * in coreComponents). The CDN page loads an older pinned build that has no
  * slides; this file carries the server's own. Built when this package is built (scripts/pack-widget-engine.mjs)
  * and shipped inside it, so it always matches the server that checked the spec.
- * The map's outlines stay in their own script, as in the CDN build.
  */
 export * from "../../src/browser";

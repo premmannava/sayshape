@@ -19,7 +19,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import type { GuideMode } from "../src/prompt";
 import { Registry } from "../src/registry";
 import { pricesFor } from "../eval/compare/prices";
@@ -82,7 +81,7 @@ async function main(): Promise<void> {
 
   const maxTokens = Number(arg("max-tokens") ?? 8000);
   if (!Number.isInteger(maxTokens) || maxTokens < 256) throw new Error(`--max-tokens takes a whole number of at least 256, not "${arg("max-tokens")}"`);
-  const registry = new Registry([...coreComponents, ...mapComponents]);
+  const registry = new Registry([...coreComponents]);
   const prices = await pricesFor(env.url, models);
   const steps = chosen.reduce((n, s) => n + s.steps.length, 0);
   console.log(`Conversations: ${chosen.length} sessions (${steps} steps) × ${formats.join(", ")} × ${models.length} model${models.length === 1 ? "" : "s"} = ${steps * formats.length * models.length} requests at ${env.url}`);

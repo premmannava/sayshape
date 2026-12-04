@@ -3,7 +3,6 @@
 import { computed, ref } from "vue";
 import { withBase } from "vitepress";
 import { useSayShape } from "../sayshape/useSayShape";
-import { usesMap } from "../sayshape/runtime";
 import { highlightSpec } from "../sayshape/highlight";
 
 const props = defineProps<{ type: string; description: string; example: string; live: boolean; bindsState: boolean }>();
@@ -17,7 +16,7 @@ const href = computed(() => withBase(`/docs/elements/${props.type}.html`));
 
 const { sayshape, failed } = useSayShape(canvas, (l) => {
   l.setSpec(props.example);
-}, { lazy: root, map: usesMap(props.example), today: "2026-10-21" });
+}, { lazy: root, today: "2026-10-21" });
 
 function reset() { sayshape.value?.setSpec(props.example, { resetState: true }); }
 </script>

@@ -1,6 +1,6 @@
 # Plan: accessibility
 
-**Status:** done (2026-11-06), steps 1 to 9. Left: keyboard access to the map. Before claiming WCAG 2.1 AA, run the manual pass in [`docs/accessibility-testing.md`](../accessibility-testing.md).
+**Status:** done (2026-11-06), steps 1 to 9. Before claiming WCAG 2.1 AA, run the manual pass in [`docs/accessibility-testing.md`](../accessibility-testing.md).
 **Rough size:** 6 to 9 weeks for one person, in nine pull requests that each leave `main` working.
 
 ## The problem

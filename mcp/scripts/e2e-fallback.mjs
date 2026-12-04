@@ -28,7 +28,7 @@ const dist = process.env.SAYSHAPE_MCP_DIST ?? here("../dist/");
 let engine = process.env.SAYSHAPE_ENGINE_DIST;
 if (!engine) {
   engine = join(out, "cdn");
-  for (const [entry, name, file] of [["../../src/browser.ts", "sayshape", "sayshape.global.js"], ["../../src/components/map/browser.ts", "sayshapeMap", "sayshape-map.global.js"]]) {
+  for (const [entry, name, file] of [["../../src/browser.ts", "sayshape", "sayshape.global.js"]]) {
     await build({
       logLevel: "warn",
       configFile: false,
@@ -36,7 +36,7 @@ if (!engine) {
     });
   }
 }
-for (const file of ["sayshape.global.js", "sayshape-map.global.js"]) if (!existsSync(join(engine, file))) throw new Error(`${join(engine, file)} is missing`);
+for (const file of ["sayshape.global.js"]) if (!existsSync(join(engine, file))) throw new Error(`${join(engine, file)} is missing`);
 
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? "✓" : "✗"} ${what}`); if (!ok) failures.push(what); };
@@ -53,13 +53,6 @@ card
   text "Read [the notes](https://example.com/notes) on how it was counted." rich=true
   button "Add May" on=add:sales:{m: "May", v: 190}
 `;
-const MAP = `card
-  text "Offices" style=title
-  map fit=pins
-    pin "London" lat=51.5 lon=-0.12
-    pin "Tokyo" lat=35.7 lon=139.7
-`;
-
 async function pageFor(spec, title) {
   const r = await client.callTool({ name: "show_interface", arguments: { spec, title } });
   const text = r.content?.[0]?.text ?? "";
@@ -68,7 +61,7 @@ async function pageFor(spec, title) {
   return html ?? "";
 }
 
-const pages = { chart: await pageFor(CHART, "Sales"), map: await pageFor(MAP, "Offices") };
+const pages = { chart: await pageFor(CHART, "Sales") };
 
 // Brand colors from the conversation: the page carries the light and dark values the server worked out.
 const TWO_SERIES = `state sales=[{m: "Jan", a: 120, b: 80}, {m: "Feb", a: 180, b: 120}, {m: "Mar", a: 150, b: 100}]
@@ -114,7 +107,7 @@ async function open(file, { scheme = "light", width = 400 } = {}) {
   await page.route("https://cdn.jsdelivr.net/npm/**", (route) => {
     const url = route.request().url();
     requested.push(url);
-    const m = /\/npm\/sayshape@(\d+\.\d+\.\d+)\/dist\/(sayshape(?:-map)?\.global\.js)$/.exec(url);
+    const m = /\/npm\/sayshape@(\d+\.\d+\.\d+)\/dist\/(sayshape\.global\.js)$/.exec(url);
     if (!m) return route.fulfill({ status: 404 });
     return route.fulfill({ status: 200, contentType: "text/javascript", body: readFileSync(join(engine, m[2])) });
   });
@@ -220,15 +213,6 @@ try {
       await page.screenshot({ path: join(out, `fallback-colors-${scheme}.png`), fullPage: true });
       await page.close();
     }
-  }
-  // The map's own script.
-  {
-    const { page, problems, requested } = await open(files.map, { width: 640 });
-    const p = await painted(page, rgb(LIGHT.surface));
-    check(requested.some((u) => u.endsWith("/sayshape-map.global.js")) && p.ink > 1500, `a map loads the map script and paints (${p.ink} inked pixels)`);
-    check(problems.length === 0, `map: no errors${problems.length ? `: ${problems.join("; ")}` : ""}`);
-    await page.screenshot({ path: join(out, "fallback-map.png"), fullPage: true });
-    await page.close();
   }
   // Offline, or a version the CDN won't serve: a plain message, not a blank page.
   {

@@ -4,7 +4,6 @@ import { applyLook, LOOK_FONTS, LOOK_OPTIONS, LOOK_PROPS, lookGuide, type Look }
 import { forcedColorsTheme } from "../src/theme";
 import { sayShapeLineTest } from "../src/model/clean";
 import { render } from "./teal";
-import { mapComponents } from "../src/components/map";
 import { exampleSpec } from "./examples";
 import { textOverflows } from "./overflow";
 import { resolveTheme } from "../playground/appearance/presets";
@@ -256,8 +255,8 @@ describe("look line: the engine", () => {
 const SINGLE_LOOKS: Look[] = LOOK_PROPS.flatMap((p) => Object.keys(LOOK_OPTIONS[p]).map((o) => ({ [p]: o }) as Look));
 
 describe("look line: text still fits", () => {
-  const ALL = [...coreComponents, ...mapComponents];
-  const skip = new Set(["map", "pin", "deck", "slide"]);
+  const ALL = [...coreComponents];
+  const skip = new Set(["deck", "slide"]);
   for (const look of [{ density: "airy", type: "editorial", shape: "round", mood: "bold" }, { density: "compact", type: "classic", shape: "sharp" }] as Look[]) {
     const line = `look ${Object.entries(look).map(([k, v]) => `${k}=${v}`).join(" ")}`;
     describe.each([240, 360, 600])(`${line} at %ipx`, (width) => {
@@ -317,7 +316,7 @@ describe("look line: the guide", () => {
 });
 
 describe("look line: phones and small hosts", () => {
-  const ALL = [...coreComponents, ...mapComponents];
+  const ALL = [...coreComponents];
   /** A chat app's tighter tokens (the MCP view's CHAT_TOKENS). */
   const chat = extendTheme(lightTheme, { text: { display: 24, title: 17, lead: 15 }, space: { lg: 16 }, control: { height: 32 } });
   const shortest = (ui: ReturnType<typeof render>) => Math.min(Infinity, ...ui.hits.filter((h) => h.focusable).map((h) => h.box.h));

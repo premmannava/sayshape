@@ -11,7 +11,7 @@ const PHONE: AppliedLook = { ...CHAT, screen: "phone" };
 const DESKTOP_SIZES = {
   listPadX: 12, listPadY: 8, listIcon: 18, listIconGap: 10, accordionHeader: 36, statLabel: 12, pill: 18, badge: 20,
   label: 13, labelGap: 4, fieldPadX: 10, fieldText: 14, segmented: 32, segmentedPadX: 12, calloutAction: 28,
-  calloutIcon: 16, emptyIcon: 32, emptyButton: 32, emptyPad: 12, plotMin: 144, mapMin: 280,
+  calloutIcon: 16, emptyIcon: 32, emptyButton: 32, emptyPad: 12, plotMin: 144,
 };
 const PHONE_SIZES = { ...DESKTOP_SIZES, accordionHeader: 44, fieldText: 16, segmented: 34, emptyButton: 34, plotMin: 120 };
 

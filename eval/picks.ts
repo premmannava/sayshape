@@ -11,7 +11,7 @@
  *
  * An answer is read element by element (see `elementSignatures`): each
  * element's type, plus `chart:<kind>`, `tree:<kind>`, `meter:<kind>`,
- * `map:<kind>`, `schedule:<view>`, `input:required|email|number|lines`,
+ * `schedule:<view>`, `input:required|email|number|lines`,
  * `select:multiple`, `date-picker:range` and `text:rich`, and a `tip` for each
  * tip=. An element is graded by its most specific signature the case lists
  * (a multiple select by `select:multiple` when listed, else by `select`), and
@@ -325,12 +325,6 @@ const round1: PickCase[] = [
     best: ["text:rich"], ok: ["text", "callout"], poor: [],
     why: "A paragraph with emphasis and a link: text with rich=true.",
   },
-  {
-    id: "places", group: "content",
-    request: "Our 5 stores: Phoenix, Tucson, Flagstaff, Albuquerque and Las Vegas. Show where they are.",
-    best: ["map"], ok: ["list", "table"], poor: ["chart:bar"],
-    why: "Where things are: a map with pins.",
-  },
 ];
 
 const round2: PickCase[] = [
@@ -375,12 +369,6 @@ const round2: PickCase[] = [
     request: "This month vs last month: revenue $212K vs $190K, orders 2,310 vs 2,250, refunds 41 vs 58.",
     best: ["stat"], ok: ["table", "details"], poor: ["chart:bar", "chart:line"], never: ["chart:pie"],
     why: "Three headline numbers with their change: stats with change= (and good=down for refunds), not a bar chart of mixed units.",
-  },
-  {
-    id: "by-country", group: "chart",
-    request: "Our customers by country: United States 4,200, United Kingdom 1,300, Germany 1,100, Canada 900, Australia 650, France 600, Japan 420, Brazil 380, India 360, Mexico 240. Show me where they are.",
-    best: ["map:choropleth", "map:bubble", "map:markers"], ok: ["chart:hbar", "chart:bar", "table", "chart:treemap"], poor: ["chart:pie", "chart:donut", "chart:line"],
-    why: "Asked where they are: a map, shaded by country (kind=choropleth), sized bubbles or pins (the map's docs keep rows out of specs, so pins are fine); ranked bars are a fair second.",
   },
   {
     id: "dashboard-mix", group: "chart",
@@ -495,7 +483,7 @@ export function registryDefaults(registry: { get(type: string): { props?: Record
 }
 
 /** Which prop picks an element's variant. */
-const VARIANT: Record<string, string> = { chart: "kind", tree: "kind", meter: "kind", map: "kind", schedule: "view" };
+const VARIANT: Record<string, string> = { chart: "kind", tree: "kind", meter: "kind", schedule: "view" };
 
 /**
  * What an answer is made of, element by element: each element's signatures, most specific

@@ -10,9 +10,7 @@
  *     new SayShape(document.querySelector("canvas"), { components: coreComponents }).setSpec('text "Hi"');
  *   </script>
  *
- * Scenes are included but stay off unless a page adds sceneComponents. The map
- * carries the world's outlines, so it's a second script,
- * dist/sayshape-map.global.js, which defines `sayshapeMap.mapComponents`.
+ * Scenes are included but stay off unless a page adds sceneComponents.
  *
  * Bundlers should import "sayshape" instead: these files carry the whole engine.
  */

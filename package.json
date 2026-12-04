@@ -35,14 +35,6 @@
       "types": "./dist/types/index.d.ts",
       "import": "./dist/sayshape.js"
     },
-    "./map": {
-      "types": "./dist/types/components/map/index.d.ts",
-      "import": "./dist/map.js"
-    },
-    "./map-tiles": {
-      "types": "./dist/types/components/map/tiles/index.d.ts",
-      "import": "./dist/map-tiles.js"
-    },
     "./scene": {
       "types": "./dist/types/components/scene/index.d.ts",
       "import": "./dist/scene.js"
@@ -75,8 +67,7 @@
       "types": "./dist/types/svelte/index.d.ts",
       "import": "./dist/svelte.js"
     },
-    "./global": "./dist/sayshape.global.js",
-    "./map/global": "./dist/sayshape-map.global.js"
+    "./global": "./dist/sayshape.global.js"
   },
   "files": [
     "dist"
@@ -88,7 +79,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:world": "node scripts/build-world.mjs",
     "docs:components": "vite-node scripts/gen-component-docs.ts",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
@@ -160,16 +150,11 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "svelte": "5.57.3",
-    "topojson-client": "^3.1.0",
-    "topojson-server": "^3.0.1",
-    "topojson-simplify": "^3.0.3",
     "typescript": "5.6.3",
-    "us-atlas": "^3.0.1",
     "vite": "5.4.10",
     "vite-node": "^2.1.4",
     "vitest": "2.1.4",
-    "vue": "3.5.45",
-    "world-atlas": "^2.0.2"
+    "vue": "3.5.45"
   },
   "overrides": {
     "@a2ui/markdown-it": {

@@ -17,7 +17,7 @@ const pack = (code: string): PackedScript => {
   const gz = gzipSync(code);
   return { base64: gz.toString("base64"), bytes: code.length, gzipBytes: gz.length, digest: String(code.length) };
 };
-const ENGINE: PackedEngine = { engine: pack("window.sayshape = {};"), map: pack("window.sayshapeMap = {};") };
+const ENGINE: PackedEngine = { engine: pack("window.sayshape = {};") };
 
 const PLAIN = 'state days=2\ncard\n  text "Hike" style=title\n  button "Add day" on=inc:days\n';
 const EMITS = 'card\n  text "Pick" style=title\n  button "Order" on=emit:submit_order\n  button "Both" on=set:sel:1;emit:pick:1\n';

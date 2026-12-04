@@ -11,7 +11,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { Registry } from "../src/registry";
 import { a2uiPrompt } from "../eval/compare/a2ui";
 import { HTML_PROMPT, report, score, summarize, systemPrompt, waitsOnServer, type AnswerResult } from "../eval/compare/run";
@@ -38,7 +37,7 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2).filter((a) => a !== "--");
   const mergeAt = args.indexOf("--merge");
   const out = mergeAt >= 0 ? args.splice(mergeAt, 2)[1] : undefined;
-  const registry = new Registry([...coreComponents, ...mapComponents]);
+  const registry = new Registry([...coreComponents]);
   const runs = args.map((dir) => ({ dir: resolve(dir), saved: JSON.parse(readFileSync(resolve(dir, "results.json"), "utf8")) as Saved }));
   const write = (dir: string, saved: Saved, results: AnswerResult[]) => {
     const formats = new Set(results.map((r) => r.format));

@@ -23,7 +23,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import type { GuideMode } from "../src/prompt";
 import { Registry } from "../src/registry";
 import { a2uiPrompt } from "../eval/compare/a2ui";
@@ -55,7 +54,7 @@ async function main(): Promise<void> {
   const mode = (arg("guide") ?? "full") as GuideMode;
   if (mode !== "full" && mode !== "compact") throw new Error(`--guide takes full or compact, not "${mode}"`);
 
-  const registry = new Registry([...coreComponents, ...mapComponents]);
+  const registry = new Registry([...coreComponents]);
   const guide = { imageHosts: [], mode };
   const cacheArg = arg("cache");
   const cache = cacheArg === undefined ? env.cache : cacheArg === "off" ? undefined : parseCache(cacheArg);

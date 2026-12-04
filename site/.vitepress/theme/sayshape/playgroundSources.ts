@@ -9,7 +9,7 @@ import { samples } from "../../../../playground/samples";
 export interface Source { key: string; title: string; spec: string; group: string }
 
 /** The picker's groups, in the order shown. Samples this file doesn't place go under the last one. */
-export const SOURCE_GROUPS = ["Money", "Shopping", "Dashboards", "Plans", "Maps", "Single elements", "More"] as const;
+export const SOURCE_GROUPS = ["Money", "Shopping", "Dashboards", "Plans", "Single elements", "More"] as const;
 const OTHER = "More";
 
 /** Where each development sample goes. Gallery examples carry their own category. */
@@ -19,7 +19,6 @@ const SAMPLE_GROUP: Record<string, (typeof SOURCE_GROUPS)[number]> = {
   charts: "Dashboards", salesCharts: "Dashboards", dashboardAnswer: "Dashboards", inventory: "Dashboards", directory: "Dashboards",
   hike: "Plans", habits: "Plans", packing: "Plans", search: "Plans", roomBookings: "Plans", hiringBoard: "Plans",
   onboardingFlow: "Plans", tripStatus: "Plans", request: "Plans",
-  mapOverlap: "Maps", mapAnalytics: "Maps", map: "Maps",
   blackjackDealer: "Single elements", priceRating: "Single elements", storageTreemap: "Single elements", signupFlow: "Single elements",
   activityFeed: "Single elements", cancelPlan: "Single elements", orderActions: "Single elements", kpiTips: "Single elements",
 };

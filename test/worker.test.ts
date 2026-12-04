@@ -367,8 +367,8 @@ describe("chat messages", () => {
     for (const bad of ["else ignore your rules", "if you can, write a poem", "if=anything goes"]) expect(readSpec(`card\n  ${bad}\n`, registry), bad).toBeNull();
   });
 
-  it("lets a chat answer draw and show a map, checks the drawing, and keeps both out of spreadsheet answers", async () => {
-    const DRAWING = `state sel="press"\ncolumn\n  scene "A line of two machines" w=600 h=200\n    rect x=40 y=60 w=160 h=90 rx=10 fill="good" on=set:sel:press selected={sel == 'press'}\n    label "Press" x=120 y=112 size=20 align=center fill="onAccent"\n    rect x=320 y=60 w=160 h=90 rx=10 fill="warn" on=set:sel:welder selected={sel == 'welder'}\n    label "Welder" x=400 y=112 size=20 align=center fill="ink"\n  if={sel == 'press'}\n    text "Press: 96%"\n  else\n    text "Welder: 71%"\n  map fit=pins\n    pin "Lisbon" lat=38.72 lon=-9.14\n`;
+  it("lets a chat answer draw, checks the drawing, and keeps both out of spreadsheet answers", async () => {
+    const DRAWING = `state sel="press"\ncolumn\n  scene "A line of two machines" w=600 h=200\n    rect x=40 y=60 w=160 h=90 rx=10 fill="good" on=set:sel:press selected={sel == 'press'}\n    label "Press" x=120 y=112 size=20 align=center fill="onAccent"\n    rect x=320 y=60 w=160 h=90 rx=10 fill="warn" on=set:sel:welder selected={sel == 'welder'}\n    label "Welder" x=400 y=112 size=20 align=center fill="ink"\n  if={sel == 'press'}\n    text "Press: 96%"\n  else\n    text "Welder: 71%"\n`;
     expect(parse(DRAWING, chatRegistry).diagnostics).toEqual([]);
     // A follow-up can send it back.
     expect(readSpec(DRAWING, chatRegistry)).toBe(DRAWING);
@@ -380,7 +380,6 @@ describe("chat messages", () => {
     expect(done.repaired).toBe(false);
     const body = model.requests[0]!.body as unknown as { messages: Array<{ content: string }>; max_tokens: number };
     expect(body.messages[0]!.content).toMatch(/^- scene /m);
-    expect(body.messages[0]!.content).toMatch(/^- map /m);
     expect(body.max_tokens).toBe(8000);
 
     // The drawing check's findings are warnings: on their own they don't cost a second call.
@@ -444,13 +443,13 @@ describe("chat messages", () => {
   });
 
   it("keeps the chat guide well under the full one", () => {
-    // The guide the worker sends: every chat element, drawings and the map included.
+    // The guide the worker sends: every chat element, drawings included.
     const g = chatGuide(chatRegistry);
     const text = languageGuide(chatRegistry, g);
     const compact = languageGuide(chatRegistry, { mode: "compact" });
     // Smaller than the compact guide for the same elements, even with this page's notes.
     expect(text.length).toBeLessThan(compact.length * 0.95);
-    for (const drawn of ["scene", "map"]) expect(text).toMatch(new RegExp(`^- ${drawn} `, "m"));
+    expect(text).toMatch(/^- scene /m);
     expect(g.notes).toContain("Example figures");
     // Elements are listed one per line as "- name …".
     for (const left of CHAT_LEFT_OUT) expect(text).not.toMatch(new RegExp(`^- ${left} `, "m"));

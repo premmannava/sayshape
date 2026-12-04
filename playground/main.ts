@@ -1,5 +1,4 @@
 import { SayShape, COMMON_IMAGE_HOSTS, coreComponents, languageGuide, reviewLayout, type Diagnostic, type SayShapeNode } from "../src";
-import { mapComponents } from "../src/components/map";
 import { sceneComponents } from "../src/components/scene";
 import { deviceComponents } from "../src/components/device";
 import { setupAppearance } from "./appearance/panel";
@@ -10,7 +9,6 @@ import { deviceSamples } from "./device-samples";
 import { slideSamples } from "./slides-samples";
 import { behaviorSamples, behaviorSceneSamples } from "./behavior-samples";
 import { playgroundGuide } from "./model-guide";
-import { protomapsBasemap } from "./basemap";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ta = $<HTMLTextAreaElement>("spec");
@@ -26,9 +24,7 @@ const scenes = new URLSearchParams(location.search).get("scene") === "1";
 const behavior = new URLSearchParams(location.search).get("behavior") === "1";
 // The experimental device frame (phone and laptop mockups) is off unless asked for too: ?device=1
 const devices = new URLSearchParams(location.search).get("device") === "1";
-// Street tiles under every map when SAYSHAPE_PROTOMAPS_KEY is set in .env.local.
-const basemap = protomapsBasemap();
-const sayshape = new SayShape(canvas, { components: [...coreComponents, ...mapComponents, ...(scenes ? sceneComponents : []), ...(devices ? deviceComponents : [])], imageHosts, behavior, ...(basemap ? { basemap } : {}) }).expose("sayshape");
+const sayshape = new SayShape(canvas, { components: [...coreComponents, ...(scenes ? sceneComponents : []), ...(devices ? deviceComponents : [])], imageHosts, behavior }).expose("sayshape");
 // Scene and behavior samples only work with those on. Slide decks are always on.
 const samples = {
   ...coreSamples,

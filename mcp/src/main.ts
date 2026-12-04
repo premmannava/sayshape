@@ -50,10 +50,6 @@
  *   GET / answers 200 as a health check. Requests have time and size limits;
  *   nothing from a request is logged (http.ts).
  *
- * SAYSHAPE_PROTOMAPS_KEY=<key> draws streets under every map: the view asks
- * this server for each tile (fetch_tile), so the key never reaches the chat app.
- * With --http, tile calls count toward --rate-limit.
- *
  * SAYSHAPE_LOG_CLIENT=1 writes each client's name, version and capabilities to
  * stderr when it connects, to see which chat apps announce MCP Apps
  * ("io.modelcontextprotocol/ui") and which get the text-only page.
@@ -177,10 +173,6 @@ async function main(): Promise<void> {
   setLayoutFirst(args.includes("--layout-first"));
   // Images: the model's guide, the view's engine and the chat app's CSP all get the same list.
   setImageHosts(view.imageHosts ?? []);
-  // Streets under maps whenever the environment has a Protomaps key, like a model key: it stays on the server.
-  const protomapsKey = process.env.SAYSHAPE_PROTOMAPS_KEY?.trim();
-  const streetsOpt = protomapsKey ? { streets: { key: protomapsKey } } : {};
-  if (protomapsKey) console.error("SayShape: maps draw streets (Protomaps tiles, fetched by this server)");
   const httpAt = args.indexOf("--http");
   const widgetAt = args.indexOf("--widget-dir");
   let widgetDir: string | undefined;
@@ -253,13 +245,13 @@ async function main(): Promise<void> {
   }
   if (http) {
     for (const note of http.notes) console.error(`SayShape: ${note}`);
-    const server = createHttp(() => logClient(createServer({ uiHtml, data, view, ...streetsOpt })), http.options);
+    const server = createHttp(() => logClient(createServer({ uiHtml, data, view })), http.options);
     const port = await listen(server, http.options.host, http.options.port);
     console.error(startupLine(http.options, port));
     return;
   }
   // stdout carries the protocol, so anything for people goes to stderr.
-  await logClient(createServer({ uiHtml, data, mcpResults, view, ...streetsOpt, ...(widgetDir ? { widgetDir, widgetInline } : {}), ...(widgetHost ? { widgetHost: { name: widgetHost, ignoreAppColors: args.includes("--theme") || args.includes("--accent") || args.includes("--colors") } } : {}) })).connect(new StdioServerTransport());
+  await logClient(createServer({ uiHtml, data, mcpResults, view, ...(widgetDir ? { widgetDir, widgetInline } : {}), ...(widgetHost ? { widgetHost: { name: widgetHost, ignoreAppColors: args.includes("--theme") || args.includes("--accent") || args.includes("--colors") } } : {}) })).connect(new StdioServerTransport());
 }
 
 main().catch((e) => {

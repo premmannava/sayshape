@@ -8,7 +8,6 @@ import { computed, ref } from "vue";
 import type { Example } from "../../../examples/catalog";
 import { resolveTheme } from "../../../../playground/appearance/presets";
 import { useSayShape } from "../sayshape/useSayShape";
-import { usesMap } from "../sayshape/runtime";
 import { onHostEvents, type HostEvent } from "../sayshape/events";
 
 const props = defineProps<{ example: Example; eager?: boolean }>();
@@ -25,7 +24,7 @@ const { sayshape, failed } = useSayShape(canvas, (l) => {
   const off = onHostEvents(l, (e) => emit("event", e));
   l.setSpec(props.example.spec);
   return off;
-}, { lazy: props.eager ? undefined : root, followSiteTheme: () => false, map: usesMap(props.example.spec), today: "2026-10-21" });
+}, { lazy: props.eager ? undefined : root, followSiteTheme: () => false, today: "2026-10-21" });
 
 defineExpose({ reset: () => sayshape.value?.setSpec(props.example.spec, { resetState: true }) });
 </script>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { render, type Rendered } from "../src/testing";
 
 /**
@@ -65,14 +64,6 @@ describe("touch swipes", () => {
     expect(after).toBeGreaterThan(0);
     // Locked to sideways: the vertical part moved nothing and only the sideways part counted.
     expect(after).toBeCloseTo(30, 0);
-  });
-
-  it("never zoom a map on a one-finger vertical swipe", () => {
-    const ui = render(`map\n  pin "Phoenix" lat=33.4484 lon=-112.074\n`, { width: 360, components: [...coreComponents, ...mapComponents] });
-    const view = () => JSON.stringify((ui.find("map").box!.data as unknown as { runtime: { view: unknown } }).runtime.view);
-    const before = view();
-    expect(swipe(ui, steps(mid(ui, "map"), 0, -120))).not.toContain(true);
-    expect(view()).toBe(before);
   });
 
   it("let an inner scrolling element take a swipe it can use, and hand off to the page at its edge", () => {

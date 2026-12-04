@@ -18,10 +18,9 @@ canvas { display: block; max-width: 100%; }
 <body>
 <main><canvas id="view" aria-label="An interface drawn by SayShape"></canvas><p id="note" hidden></p></main>
 <script src="https://cdn.jsdelivr.net/npm/sayshape@0.1.1/dist/sayshape.global.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sayshape@0.1.1/dist/sayshape-map.global.js"></script>
 <script>
 (function () {
-  var spec = "state days=2\ncard\n  text \"Weekend hike\" style=title\n  stat label=\"Days\" value={days}\n  button \"Add day\" on=inc:days\n  map fit=pins\n    pin \"Tokyo\" lat=35.7 lon=139.7\n";
+  var spec = "state days=2\ncard\n  text \"Weekend hike\" style=title\n  stat label=\"Days\" value={days}\n  button \"Add day\" on=inc:days\n";
   var S = window.sayshape, root = document.documentElement;
   if (!S) {
     var note = document.getElementById("note");
@@ -30,7 +29,7 @@ canvas { display: block; max-width: 100%; }
     note.hidden = false;
     return;
   }
-  var components = S.coreComponents.concat(S.sceneComponents).concat(window.sayshapeMap ? window.sayshapeMap.mapComponents : []);
+  var components = S.coreComponents.concat(S.sceneComponents);
   var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function theme() {
     var chosen = root.getAttribute("data-theme");
