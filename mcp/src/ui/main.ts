@@ -15,6 +15,8 @@ import { App, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } f
 import { SayShape } from "../../../src/engine";
 import { coreComponents } from "../../../src/components";
 import { mapComponents } from "../../../src/components/map";
+import { tileBasemap } from "../../../src/components/map/tiles";
+import type { Basemap } from "../../../src/basemap";
 import { sceneComponents } from "../../../src/components/scene";
 import type { Theme } from "../../../src/theme";
 import type { Box, Value } from "../../../src/types";
@@ -40,6 +42,8 @@ const canvas = document.querySelector<HTMLCanvasElement>("#sayshape")!;
 const app = new App({ name: "SayShape", version: "0.7.0" }, {}, { autoResize: true });
 
 let sayshape: SayShape | null = null;
+/** Street tiles under maps when the server has a tile key: each tile through fetch_tile, which keeps the key on the server. */
+let basemap: Basemap | undefined;
 let themePicker: SayShape | null = null;
 let activePreset = viewOptions.theme;
 /** True once the person picks a preset in the toolbar's selector (the one the server started with is not a pick). */
@@ -303,6 +307,26 @@ function applyHostData(): void {
   for (const [name, rows] of hostData) {
     try { sayshape.state.set(name, rows); } catch { sayshape.notify(`Couldn't show the data for ${name}`); }
   }
+}
+
+/** Never fetched: the loader reads z, x and y back out of it and asks the server. */
+const TILE_PLACEHOLDER = "https://tiles.invalid/{z}/{x}/{y}.mvt";
+
+function streetBasemap(): Basemap {
+  return tileBasemap({
+    url: TILE_PLACEHOLDER,
+    maxzoom: 15,
+    attribution: "© OpenStreetMap contributors · Protomaps",
+    load: async (url, signal) => {
+      const m = /\/(\d+)\/(\d+)\/(\d+)\.mvt$/.exec(url);
+      if (!m) throw new Error("not a tile address");
+      const r = await app.callServerTool({ name: "fetch_tile", arguments: { z: Number(m[1]), x: Number(m[2]), y: Number(m[3]) } });
+      if (signal?.aborted) throw new Error("aborted");
+      const tile = (r.structuredContent as { tile?: unknown } | undefined)?.tile;
+      if (r.isError || (tile !== null && typeof tile !== "string")) throw new Error("no tile");
+      return tile === null ? null : Uint8Array.from(atob(tile), (c) => c.charCodeAt(0));
+    },
+  });
 }
 
 /** Fetch each dataset's rows from the server (fetch_dataset, which only the interface may call) and show them. */
@@ -653,7 +677,9 @@ async function start(): Promise<void> {
     present: false,
   };
   buildToolbar(false);
+  if (viewOptions.streets && app.getHostCapabilities()?.serverTools) basemap ??= streetBasemap();
   sayshape = new SayShape(canvas, {
+    ...(basemap ? { basemap } : {}),
     components: [...coreComponents, ...mapComponents, ...(viewOptions.scene ? sceneComponents : [])],
     ...(viewOptions.behavior ? { behavior: true } : {}),
     // --adaptive-guides: report blocks expand into ordinary elements before they're drawn.

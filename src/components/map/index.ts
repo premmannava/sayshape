@@ -1,22 +1,28 @@
 /**
- * Canvas-only geographic data visualization. No tiles, external services,
- * mapping libraries or geographic navigation/routing dependencies.
- * Natural Earth 1:50m country outlines (simplified, Web Mercator) are embedded
- * in this opt-in entry.
+ * Canvas-only geographic data visualization. No external services, mapping
+ * libraries or geographic navigation/routing dependencies. Natural Earth
+ * 1:50m country outlines (simplified, Web Mercator) are embedded in this
+ * opt-in entry. A host can add a street basemap (sayshape/map-tiles, the
+ * engine's basemap option): it is drawn through ctx.basemap, so none of the
+ * tile code is in this entry.
  */
 import type { ComponentDef, PressContext } from "../../component";
 import type { Box, SayShapeNode } from "../../types";
+import type { BasemapDrawn, BasemapSession } from "../../basemap";
 import world from "./world.json";
 import { clusterPoints, type Cluster } from "./clustering";
 import { bubbleRadius, bubbleValues, formatMapValue, fraction, mixedColor, regionValues, type BubbleValues, type RegionValues } from "./analytics";
 import { drawBubbleLegend, drawChoroplethLegend } from "./legend";
 import { overlappingGroups, spiderfy, type SpiderPoint } from "./overlap";
 import { layoutBubbleLabels, type LabelCircle } from "./labels";
+import { marker, markerRect, traceMarker } from "./marker";
 import { stateBoundaryPaths } from "./states";
-import { lakes, placeNames, rivers, scaleBar, type Rect } from "./layers";
-import { mapVisual, choroplethColor } from "./visual";
+import { lakes, placeLabels, placeNames, rivers, scaleBar, type Rect } from "./layers";
+import { mapVisual, choroplethColor, basemapPalette } from "./visual";
 import { isList } from "../../data";
-import { constrain, fitPins, panBy, worldView, zoomAt, type Viewport } from "./viewport";
+import { sizesOf } from "../../theme";
+import { wrapText } from "../../text";
+import { constrain, fitPins, MAX_ZOOM, PLAIN_FIT, panBy, streetFit, viewZoomFor, worldView, zoomAt, type FitRange, type Viewport } from "./viewport";
 
 interface WorldData { w: number; h: number; k: number; t: [number, number]; c: Array<[string, string]> }
 const WORLD = world as unknown as WorldData;
@@ -107,6 +113,8 @@ interface MapRuntime {
 }
 interface MapData {
   scale: number;
+  /** How tall the world is at zoom 1: the box's height, or less where a pin map is made taller. */
+  worldH: number;
   pins: MapPinPoint[];
   groups: Cluster<MapPinPoint>[];
   view: Viewport;
@@ -122,16 +130,24 @@ interface MapData {
   fingerprint: string;
   overlaps: number[][];
   spiderPoints: SpiderPoint[];
+  /** A street basemap draws under this map (the host configured one, the spec didn't say none, not a choropleth). */
+  basemap: boolean;
+  /** The deepest view zoom: MAX_ZOOM, or street level with a basemap. */
+  maxZoom: number;
+  fitRange: FitRange;
+  /** What the basemap drew this frame (set in paint, read in paintOver). */
+  drawn: BasemapDrawn;
 }
 const runtimes = new WeakMap<SayShapeNode, MapRuntime>();
 const CONTROLS = ["@map:in", "@map:out", "@map:reset"] as const;
 const controlRect = (b: Box, i: number) => ({ x: b.x + b.w - 34, y: b.y + 8 + 32 * i, w: 26, h: 26 });
 const details = (b: Box) => b.data as unknown as MapData;
+const inside = (x: number, y: number, r: Rect) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 const isControl = (name: unknown): name is (typeof CONTROLS)[number] =>
   typeof name === "string" && (CONTROLS as readonly string[]).includes(name);
 
 function resetView(data: MapData, box: Box): Viewport {
-  return data.fit === "pins" ? fitPins(data.pins, box.w, box.h, WORLD.w) : worldView();
+  return data.fit === "pins" ? fitPins(data.pins, box.w, box.h, WORLD.w, data.fitRange, data.worldH) : worldView();
 }
 
 function activateMap(ctx: PressContext): boolean {
@@ -144,7 +160,7 @@ function activateMap(ctx: PressContext): boolean {
   if (detail === "@map:in" || detail === "@map:out" || detail === "@map:reset") {
     runtime.spider = null;
     runtime.view = detail === "@map:reset" ? resetView(data, box) :
-      zoomAt(runtime.view, detail === "@map:in" ? 1.7 : 1 / 1.7, centerX, centerY, box.w, box.h);
+      zoomAt(runtime.view, detail === "@map:in" ? 1.7 : 1 / 1.7, centerX, centerY, box.w, box.h, data.maxZoom, data.worldH);
     return true;
   }
   if (typeof detail === "string" && detail.startsWith("@map:spider:")) {
@@ -169,7 +185,7 @@ function activateMap(ctx: PressContext): boolean {
   if (typeof detail === "string" && detail.startsWith("@map:cluster:")) {
     const group = data.groups[Number(detail.slice("@map:cluster:".length))];
     if (group && group.items.length > 1) {
-      const next = zoomAt(runtime.view, 2.5, group.x, group.y, box.w, box.h);
+      const next = zoomAt(runtime.view, 2.5, group.x, group.y, box.w, box.h, data.maxZoom, data.worldH);
       if (data.kind === "bubble" && next.zoom === runtime.view.zoom) {
         runtime.spider = { indices: group.items.map((pin) => pin.id), fingerprint: data.fingerprint };
       } else {
@@ -186,28 +202,25 @@ function activateMap(ctx: PressContext): boolean {
 }
 
 /** City names, the route line and the scale bar for pin maps; drawn under the pins. */
-function paintContext(box: Box, ctx: Parameters<NonNullable<ComponentDef["paintOver"]>>[1], data: MapData) {
+type PaintOverContext = Parameters<NonNullable<ComponentDef["paintOver"]>>[1];
+
+function paintContext(box: Box, ctx: PaintOverContext, data: MapData, taken: readonly Rect[]) {
   const { g, theme } = ctx;
   const c = theme.colors;
   const visual = mapVisual(theme);
   const { scale, view } = data;
   const unit = scale * view.zoom;
-  // Keep names off the pins, their labels and the zoom controls.
-  g.font = ctx.font(600, 12);
-  const avoid: Rect[] = [];
-  if (data.controls) avoid.push({ x: box.w - 40, y: 4, w: 36, h: 105 });
-  for (const group of data.groups) {
-    const pin = group.items[0]!;
-    const r = group.items.length > 1 ? 22 : pin.size + 4;
-    avoid.push({ x: group.x - r, y: group.y - r, w: r * 2, h: r * 2 });
-    if (group.items.length === 1) avoid.push({ x: group.x + pin.size + 2, y: group.y - 9, w: g.measureText(pin.label).width + 6, h: 18 });
-  }
-  avoid.push({ x: 0, y: box.h - 30, w: 150, h: 30 });
+  // Keep names off the pins, their labels, the zoom controls and the scale bar.
+  const avoid = [...taken, { x: 0, y: box.h - 30, w: 150, h: 30 }];
   g.font = ctx.font(500, 11);
-  const names = placeNames(view.zoom, (x, y) => [x * unit + view.dx, y * unit + view.dy],
-    box.w, box.h, (text) => g.measureText(text).width, avoid);
+  const measure = (text: string) => g.measureText(text).width;
+  // Where tiles are drawn, their place names replace the bundled city list.
+  const names = data.drawn.tiles > 0
+    ? placeLabels(data.drawn.labels.map((l) => ({ name: l.name, x: l.x - box.x, y: l.y - box.y })), box.w, box.h, measure, avoid)
+    : placeNames(view.zoom, (x, y) => [x * unit + view.dx, y * unit + view.dy], box.w, box.h, measure, avoid);
   g.textAlign = "left";
   g.textBaseline = "middle";
+  g.lineJoin = "round";
   for (const place of names) {
     g.beginPath();
     g.arc(box.x + place.dotX, box.y + place.dotY, 2.2, 0, Math.PI * 2);
@@ -246,7 +259,7 @@ function paintContext(box: Box, ctx: Parameters<NonNullable<ComponentDef["paintO
     const bar = scaleBar(metersPerPx, 90);
     if (bar) {
       const x = box.x + 12, y = box.y + box.h - 12;
-      const text = `${bar.miles.toLocaleString("en-US")} mi · ${bar.km.toLocaleString("en-US")} km`;
+      const text = bar.label;
       g.beginPath();
       g.moveTo(x, y - 5);
       g.lineTo(x, y);
@@ -270,6 +283,69 @@ function paintContext(box: Box, ctx: Parameters<NonNullable<ComponentDef["paintO
   }
 }
 
+/** Where the Web Mercator world's top-left corner (180°W, 85.05°N) is on the canvas, and its width: what tiles are placed by. */
+export function worldFrame(box: Box, view: Viewport): { worldPx: number; originX: number; originY: number } {
+  const unit = (box.w / WORLD.w) * view.zoom;
+  // The bundled outlines span the whole world across (WORLD.w units) and put the equator at WORLD.t[1].
+  return { worldPx: WORLD.w * unit, originX: box.x + view.dx, originY: box.y + view.dy + (WORLD.t[1] - WORLD.w / 2) * unit };
+}
+
+/** The street basemap, over the bundled outlines (which still show wherever a tile hasn't come). */
+function paintBasemap(box: Box, g: CanvasRenderingContext2D, session: BasemapSession, data: MapData, palette: ReturnType<typeof basemapPalette>) {
+  g.save();
+  g.beginPath();
+  g.rect(box.x, box.y, box.w, box.h);
+  g.clip();
+  data.drawn = session.draw(g, { ...worldFrame(box, data.view), clip: { x: box.x, y: box.y, w: box.w, h: box.h }, palette });
+  g.restore();
+}
+
+interface Attribution extends Rect { lines: string[]; font: string; lineH: number; pad: number }
+
+/** Where the tile data's credit goes and how it wraps: bottom right, never cut. Null without one. */
+function attributionLayout(box: Box, ctx: PaintOverContext, legend: boolean): Attribution | null {
+  const text = ctx.basemap?.attribution ?? "";
+  if (!text) return null;
+  const { g, theme } = ctx;
+  const pad = theme.space.xs;
+  const measure = { width: (t: string, f: string) => { g.font = f; return g.measureText(t).width; } };
+  g.save();
+  // Leave the scale bar's corner, or the legend's, alone where the map is narrow; past that, use the whole width.
+  const room = Math.max(Math.min(box.w - pad * 2, 140), box.w - (legend ? 220 : 160) - pad * 2);
+  // The data's licence asks for the whole credit: never cut it. Smaller type, then more lines, until it fits.
+  let size = Math.max(9, theme.text.caption - 2), font = ctx.font(500, size);
+  let lines = wrapText(text, room, font, measure);
+  while (lines.length > 1 && size > 8) {
+    const smaller = ctx.font(500, size - 1);
+    const fewer = wrapText(text, room, smaller, measure);
+    if (fewer.length >= lines.length) break;
+    size--; font = smaller; lines = fewer;
+  }
+  g.font = font;
+  const lineH = Math.round(size * 1.25);
+  const w = Math.min(box.w, Math.max(...lines.map((l) => g.measureText(l).width)) + pad * 2), h = lines.length * lineH + pad * 2;
+  g.restore();
+  return { lines, font, lineH, pad, x: box.x + box.w - w, y: box.y + box.h - h, w, h };
+}
+
+/** The tile data's credit on a soft plate so it reads over streets. Always drawn while tiles show. */
+function paintAttribution(ctx: PaintOverContext, a: Attribution) {
+  const { g, theme } = ctx;
+  const c = theme.colors;
+  const { x, y, w, h, lines, font, lineH, pad } = a;
+  g.save();
+  g.font = font;
+  g.globalAlpha = 0.82;
+  g.fillStyle = c.surface;
+  g.fillRect(x, y, w, h);
+  g.globalAlpha = 1;
+  g.fillStyle = c.muted;
+  g.textAlign = "left";
+  g.textBaseline = "middle";
+  lines.forEach((line, i) => g.fillText(line, x + pad, y + pad + lineH * (i + 0.5)));
+  g.restore();
+}
+
 export const map: ComponentDef = {
   type: "map",
   category: "data",
@@ -291,6 +367,7 @@ export const map: ComponentDef = {
     interactive: { type: "boolean", default: true, description: "Enable mouse-wheel zoom and drag pan." },
     controls: { type: "boolean", default: false, description: "Show Canvas zoom in, zoom out and reset controls. Opt in to preserve the original minimal map appearance." },
     route: { type: "boolean", default: false, description: "Join the pins with a line in the order they are written, for a trip or a delivery run." },
+    basemap: { type: "enum", values: ["streets", "none"], default: "streets", description: "Where the app has street maps: streets draws roads and water under the pins and zooms to street level (fit=pins then frames places in one town); none keeps the plain map. Never write tile addresses." },
   },
   children: ["pin"],
   check(props) {
@@ -340,7 +417,11 @@ map bind=selected fit=pins cluster=true controls=true
   },
   layout(box, ctx) {
     const scale = box.w / WORLD.w;
-    box.h = WORLD.h * scale;
+    const p = ctx.props(box.node);
+    const fit = p.oneOf("fit", ["world", "pins"] as const, "world");
+    // The whole world keeps its own shape; a map framed on its pins is made taller where that shape would leave a strip (phones).
+    const worldH = WORLD.h * scale;
+    box.h = fit === "pins" ? Math.max(worldH, Math.min(box.w * 0.9, sizesOf(ctx.theme).mapMin)) : worldH;
     const pins: MapPinPoint[] = [];
     for (const node of ctx.visibleChildren(box.node)) {
       if (node.type !== "pin") continue;
@@ -357,7 +438,6 @@ map bind=selected fit=pins cluster=true controls=true
         size: Math.max(2, Math.min(18, p.num("size", 5))),
       });
     }
-    const p = ctx.props(box.node);
     const kind = p.oneOf("kind", ["markers", "choropleth", "bubble"] as const, "markers");
     const rows = kind !== "markers" ? p.expr("items") : undefined;
     if (kind !== "markers" && p.has("items") && !isList(rows)) {
@@ -383,8 +463,10 @@ map bind=selected fit=pins cluster=true controls=true
         });
       }
     }
-    const fit = p.oneOf("fit", ["world", "pins"] as const, "world");
-    const key = kind + ":" + box.w + ":" + pins.map((pin) => pin.x.toFixed(2) + "," + pin.y.toFixed(2) +
+    const basemap = !!ctx.basemap && kind !== "choropleth" && p.oneOf("basemap", ["streets", "none"] as const, "streets") === "streets";
+    const maxZoom = basemap && ctx.basemap ? Math.max(MAX_ZOOM, viewZoomFor(ctx.basemap.maxZoom, box.w)) : MAX_ZOOM;
+    const fitRange = basemap ? streetFit(box.w, maxZoom) : PLAIN_FIT;
+    const key = kind + ":" + box.w + ":" + (basemap ? "streets:" : "") + pins.map((pin) => pin.x.toFixed(2) + "," + pin.y.toFixed(2) +
       "," + pin.size.toFixed(2) + "," + pin.label).join(";");
     let runtime = runtimes.get(box.node);
     if (!runtime) {
@@ -392,12 +474,12 @@ map bind=selected fit=pins cluster=true controls=true
       runtimes.set(box.node, runtime);
     }
     if (fit !== runtime.fitMode || (fit === "pins" && key !== runtime.fitKey)) {
-      runtime.view = fit === "pins" ? fitPins(pins, box.w, box.h, WORLD.w) : worldView();
+      runtime.view = fit === "pins" ? fitPins(pins, box.w, box.h, WORLD.w, fitRange, worldH) : worldView();
     }
     if (runtime.fitKey !== key) runtime.spider = null;
     runtime.fitMode = fit;
     runtime.fitKey = key;
-    runtime.view = constrain(runtime.view, box.w, box.h);
+    runtime.view = constrain(runtime.view, box.w, box.h, maxZoom, worldH);
     const view = runtime.view;
     const visible = pins.map((pin) => ({
       index: pin.id, item: pin, x: pin.x * scale * view.zoom + view.dx, y: pin.y * scale * view.zoom + view.dy,
@@ -423,10 +505,10 @@ map bind=selected fit=pins cluster=true controls=true
     if (expanded && !active) runtime.spider = null;
     const spiderPoints = active && expanded ? spiderfy(expanded.indices, allCircles, box.w, box.h) : [];
     box.data = {
-      scale, pins, groups, view, runtime, fit, controls: p.bool("controls", false), route: p.bool("route", false),
+      scale, worldH, pins, groups, view, runtime, fit, controls: p.bool("controls", false), route: p.bool("route", false),
       kind, regions, bubbles, legend: p.bool("legend", kind !== "markers"),
       legendTitle: p.str("legendTitle", kind === "choropleth" ? "Country value" : "Location value"),
-      fingerprint: key, overlaps, spiderPoints,
+      fingerprint: key, overlaps, spiderPoints, basemap, maxZoom, fitRange, drawn: { tiles: 0, labels: [] },
     } satisfies MapData;
   },
   paint(box, ctx) {
@@ -439,14 +521,23 @@ map bind=selected fit=pins cluster=true controls=true
     const selected = p.raw("bind") ? p.bound() : null;
     const highlighted = new Set(list(p.str("highlight")));
     const hovered = ctx.hover?.node.id === box.node.id ? ctx.hover.detail : null;
+    const session = data.basemap ? ctx.basemap : undefined;
+    const palette = session ? basemapPalette(theme) : null;
+    // Tiles carry their own sea; where none are drawn the map looks exactly as without a basemap.
+    const ocean = visual.ocean;
+    data.drawn = { tiles: 0, labels: [] };
+    const clipRect = { x: box.x, y: box.y, w: box.w, h: box.h };
+    // Tiles already here for the whole view: the bundled outlines would only be painted over.
+    const covered = !!session && session.covers({ ...worldFrame(box, view), clip: clipRect });
     g.save();
     // Explicit ocean fill prevents transparent host canvases from changing
     // the perceived map contrast. The color always follows active theme.
-    g.fillStyle = visual.ocean;
+    g.fillStyle = ocean;
     g.fillRect(box.x, box.y, box.w, box.h);
     g.beginPath();
     g.rect(box.x, box.y, box.w, box.h);
     g.clip();
+    if (!covered) {
     g.translate(box.x + view.dx, box.y + view.dy);
     g.scale(scale * view.zoom, scale * view.zoom);
     g.lineJoin = "round";
@@ -473,9 +564,9 @@ map bind=selected fit=pins cluster=true controls=true
       g.globalAlpha = 1;
     }
     // Lakes and rivers in the ocean's color; smaller ones appear as you zoom in.
-    g.fillStyle = visual.ocean;
+    g.fillStyle = ocean;
     for (const lake of lakes(view.zoom)) g.fill(lake);
-    g.strokeStyle = visual.ocean;
+    g.strokeStyle = ocean;
     g.lineCap = "round";
     g.lineWidth = 1.3 / (scale * view.zoom);
     for (const river of rivers(view.zoom)) g.stroke(river);
@@ -488,7 +579,9 @@ map bind=selected fit=pins cluster=true controls=true
       for (const statePath of stateBoundaryPaths()) g.stroke(statePath);
       g.globalAlpha = 1;
     }
+    }
     g.restore();
+    if (session && palette) paintBasemap(box, g, session, data, palette);
     // The full map is hit-testable, including ocean, so drags start everywhere.
     ctx.addHit(box, { focusable: false });
   },
@@ -503,54 +596,117 @@ map bind=selected fit=pins cluster=true controls=true
       ? Number(hover.split(":")[2]) : -1;
     const expanded = new Set(data.spiderPoints.map((p) => p.index));
 
-    // Only data-driven bubbles get automatic label deconfliction.
-    // Traditional pin specs keep the labels they have always displayed.
-    const bubbleLabels = new Map<number, { x: number; y: number; text: string }>();
-    if (data.kind === "bubble") {
-      const candidates: LabelCircle[] = [];
-      const addCandidate = (pin: MapPinPoint, x: number, y: number, spider: boolean) => {
-        candidates.push({
-          id: pin.id, x, y, radius: pin.size, text: pin.label,
-          priority: selected === pin.label ? 1000 : hoverId === pin.id ? 900 : spider ? 600 : pin.size,
-        });
-      };
-      for (const group of data.groups) {
-        if (group.items.length === 1) {
-          const pin = group.items[0]!;
-          if (!expanded.has(pin.id)) addCandidate(pin, group.x, group.y, false);
-        }
-      }
-      for (const point of data.spiderPoints) {
-        const pin = data.pins[point.index];
-        if (pin) addCandidate(pin, point.x, point.y, true);
-      }
-      const avoid = [];
-      if (data.controls) avoid.push({ x: box.w - 40, y: 4, w: 36, h: 105 });
-      if (data.legend && data.bubbles?.points.length && box.w >= 180) {
-        avoid.push({ x: 4, y: box.h - 105, w: Math.min(212, box.w - 12), h: 101 });
-      }
-      g.save();
-      g.font = ctx.font(600, 12);
-      const placements = layoutBubbleLabels(candidates, box.w, box.h, (text) => g.measureText(text).width, avoid);
-      g.restore();
-      for (const [id, placed] of placements) bubbleLabels.set(id, placed);
+    const markers = data.kind === "markers";
+    const isOver = (pin: MapPinPoint) => hoverId === pin.id || (markers && hover === pin.label);
+    const attribution = data.drawn.tiles > 0 && ctx.basemap
+      ? attributionLayout(box, ctx, data.legend && data.kind === "bubble" && !!data.bubbles?.points.length) : null;
+
+    // Every label is placed where it overlaps no other label, pin or control; one with no room is left off
+    // (the pin still names itself on hover and in the map's list of places). Box-local coordinates.
+    const taken: Rect[] = [];
+    if (data.controls) taken.push({ x: box.w - 40, y: 4, w: 36, h: 105 });
+    if (attribution) taken.push({ x: attribution.x - box.x, y: attribution.y - box.y, w: attribution.w, h: attribution.h });
+    if (data.kind === "bubble" && data.legend && data.bubbles?.points.length && box.w >= 180) {
+      taken.push({ x: 4, y: box.h - 105, w: Math.min(212, box.w - 12), h: 101 });
     }
+    if (markers) taken.push({ x: 0, y: box.h - 30, w: 150, h: 30 });
+    const candidates: LabelCircle[] = [];
+    const addCandidate = (pin: MapPinPoint, x: number, y: number, spider: boolean) => {
+      const priority = selected === pin.label ? 1000 : isOver(pin) ? 900 : spider ? 600 : pin.size;
+      if (!markers) {
+        candidates.push({ id: pin.id, x, y, radius: pin.size, text: pin.label, priority });
+        return;
+      }
+      // A pin's label sits beside its head; its point is kept clear like the head.
+      const m = marker(pin.size);
+      candidates.push({ id: pin.id, x, y: y - m.lift, radius: m.r, text: pin.label, priority });
+      taken.push({ x: x - m.r / 2, y: y - m.lift, w: m.r, h: m.lift });
+    };
+    for (const group of data.groups) {
+      if (group.items.length > 1) {
+        taken.push({ x: group.x - 22, y: group.y - 22, w: 44, h: 44 });
+        continue;
+      }
+      const pin = group.items[0]!;
+      if (!expanded.has(pin.id)) addCandidate(pin, group.x, group.y, false);
+    }
+    for (const point of data.spiderPoints) {
+      const pin = data.pins[point.index];
+      if (pin) addCandidate(pin, point.x, point.y, true);
+    }
+    g.save();
+    g.font = ctx.font(600, 12);
+    const labels = layoutBubbleLabels(candidates, box.w, box.h, (text) => g.measureText(text).width, taken);
+    for (const placed of labels.values()) taken.push({ x: placed.x - 2, y: placed.y - 9, w: g.measureText(placed.text).width + 6, h: 18 });
+    g.restore();
+    for (const c of candidates) taken.push({ x: c.x - c.radius - 2, y: c.y - c.radius - 2, w: c.radius * 2 + 4, h: c.radius * 2 + 4 });
+
+    const drawLabel = (pin: MapPinPoint) => {
+      const placed = labels.get(pin.id);
+      if (!placed) return;
+      g.font = ctx.font(600, 12);
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      g.lineJoin = "round";
+      g.lineWidth = 3.5;
+      g.strokeStyle = visual.labelHalo;
+      g.strokeText(placed.text, box.x + placed.x, box.y + placed.y);
+      g.fillStyle = visual.label;
+      g.fillText(placed.text, box.x + placed.x, box.y + placed.y);
+    };
+
+    const drawMarker = (pin: MapPinPoint, x: number, y: number) => {
+      const active = selected === pin.label;
+      const over = isOver(pin);
+      const m = marker(pin.size, active ? 2 : over ? 1 : 0);
+      const alpha = ctx.appear(pin.node);
+      g.save();
+      // Where the point touches the ground: a soft shadow that anchors the pin to its place.
+      g.beginPath();
+      g.ellipse(x, y, m.r * 0.6, m.r * 0.24, 0, 0, Math.PI * 2);
+      g.fillStyle = c.shadow;
+      g.globalAlpha = alpha;
+      g.fill();
+      if (active) {
+        g.beginPath();
+        g.arc(x, y - m.lift, m.r + 4, 0, Math.PI * 2);
+        g.lineWidth = 2.5;
+        g.strokeStyle = c.focus;
+        g.stroke();
+      }
+      traceMarker(g, x, y, m);
+      g.shadowColor = c.shadow;
+      g.shadowBlur = active || over ? 10 : 6;
+      g.shadowOffsetY = 2;
+      g.fillStyle = c[pin.tone];
+      g.fill();
+      g.shadowBlur = 0;
+      g.shadowOffsetY = 0;
+      g.lineJoin = "round";
+      g.lineWidth = 1.5;
+      g.strokeStyle = c.surface;
+      g.stroke();
+      g.beginPath();
+      g.arc(x, y - m.lift, m.r * 0.38, 0, Math.PI * 2);
+      g.fillStyle = c.surface;
+      g.fill();
+      g.restore();
+      drawLabel(pin);
+    };
 
     const drawPin = (pin: MapPinPoint, x: number, y: number) => {
+      if (markers) return drawMarker(pin, x, y);
       const active = selected === pin.label;
-      const over = hoverId === pin.id;
+      const over = isOver(pin);
       const alpha = ctx.appear(pin.node);
-      const isBubble = data.kind === "bubble";
-      if (isBubble) {
-        // Soft accent halo establishes depth without changing the bubble's
-        // actual hit radius, geographic location or encoded value.
-        g.beginPath();
-        g.arc(x, y, pin.size + (active || over ? 5.5 : 3), 0, Math.PI * 2);
-        g.fillStyle = c.accent;
-        g.globalAlpha = (active || over ? 0.24 : 0.11) * alpha;
-        g.fill();
-        g.globalAlpha = 1;
-      }
+      // Soft accent halo establishes depth without changing the bubble's
+      // actual hit radius, geographic location or encoded value.
+      g.beginPath();
+      g.arc(x, y, pin.size + (active || over ? 5.5 : 3), 0, Math.PI * 2);
+      g.fillStyle = c.accent;
+      g.globalAlpha = (active || over ? 0.24 : 0.11) * alpha;
+      g.fill();
+      g.globalAlpha = 1;
       if (active || over) {
         g.beginPath();
         g.arc(x, y, pin.size + 5, 0, Math.PI * 2);
@@ -561,21 +717,19 @@ map bind=selected fit=pins cluster=true controls=true
       }
       g.beginPath();
       g.arc(x, y, pin.size, 0, Math.PI * 2);
-      g.globalAlpha = (isBubble ? visual.bubbleOpacity : 1) * alpha;
+      g.globalAlpha = visual.bubbleOpacity * alpha;
       g.fillStyle = c[pin.tone];
-      if (isBubble) {
-        g.shadowColor = c.shadow;
-        g.shadowBlur = active || over ? 10 : 4;
-        g.shadowOffsetY = 1;
-      }
+      g.shadowColor = c.shadow;
+      g.shadowBlur = active || over ? 10 : 4;
+      g.shadowOffsetY = 1;
       g.fill();
       g.shadowBlur = 0;
       g.shadowOffsetY = 0;
       g.globalAlpha = alpha;
-      g.lineWidth = isBubble ? 1.65 : 2;
-      g.strokeStyle = isBubble ? visual.bubbleOutline : c.surface;
+      g.lineWidth = 1.65;
+      g.strokeStyle = visual.bubbleOutline;
       g.stroke();
-      if (isBubble && pin.size >= 8) {
+      if (pin.size >= 8) {
         // A restrained top-left glint makes circles feel tactile in both modes.
         g.beginPath();
         g.arc(x - pin.size * 0.29, y - pin.size * 0.3, Math.min(3.5, pin.size * 0.19), 0, Math.PI * 2);
@@ -584,26 +738,14 @@ map bind=selected fit=pins cluster=true controls=true
         g.fill();
       }
       g.globalAlpha = 1;
-      const position = isBubble ? bubbleLabels.get(pin.id) : undefined;
-      if (isBubble && !position) return;
-      const lx = isBubble ? box.x + position!.x : x + pin.size + 4;
-      const ly = isBubble ? box.y + position!.y : y;
-      const label = position?.text ?? pin.label;
-      g.font = ctx.font(600, 12);
-      g.textAlign = "left";
-      g.textBaseline = "middle";
-      g.lineWidth = 3.5;
-      g.strokeStyle = visual.labelHalo;
-      g.strokeText(label, lx, ly);
-      g.fillStyle = visual.label;
-      g.fillText(label, lx, ly);
+      drawLabel(pin);
     };
 
     g.save();
     g.beginPath();
     g.rect(box.x, box.y, box.w, box.h);
     g.clip();
-    if (data.kind === "markers") paintContext(box, ctx, data);
+    if (markers) paintContext(box, ctx, data, taken);
     for (const group of data.groups) {
       const x = box.x + group.x, y = box.y + group.y;
       if (group.items.length > 1) {
@@ -691,6 +833,7 @@ map bind=selected fit=pins cluster=true controls=true
         drawBubbleLegend(g, box, theme, data.legendTitle, data.bubbles.min, data.bubbles.max);
       }
     }
+    if (attribution) paintAttribution(ctx, attribution);
     const pointer = ctx.pointer;
     if (typeof hover === "string" && pointer && !isControl(hover)) {
       let lines: string[];
@@ -698,7 +841,7 @@ map bind=selected fit=pins cluster=true controls=true
         const group = data.groups[Number(hover.slice("@map:cluster:".length))];
         if (!group || group.items.length < 2) return;
         lines = [group.items.length + " locations",
-          data.kind === "bubble" && data.view.zoom >= 128 ? "Click to separate" : "Click to zoom in"];
+          data.kind === "bubble" && data.view.zoom >= data.maxZoom ? "Click to separate" : "Click to zoom in"];
       } else {
         const pin = hoverId >= 0 ? data.pins[hoverId] : data.pins.find((item) => item.label === hover);
         const value = data.regions?.values.get(hover);
@@ -734,11 +877,16 @@ map bind=selected fit=pins cluster=true controls=true
       if (group.items.length === 1 && expanded.has(group.items[0]!.id)) continue;
       const dx = x - box.x - group.x, dy = y - box.y - group.y;
       const radius = group.items.length > 1 ? 20 : group.items[0]!.size + 4;
-      if (dx * dx + dy * dy <= radius * radius) {
+      const hit = group.items.length === 1 && data.kind === "markers"
+        ? inside(x - box.x, y - box.y, markerRect(group.x, group.y, marker(group.items[0]!.size), 3))
+        : dx * dx + dy * dy <= radius * radius;
+      if (hit) {
         return { detail: group.items.length > 1 ? "@map:cluster:" + i :
           data.kind === "bubble" ? "@map:bubble:" + group.items[0]!.id : group.items[0]!.label };
       }
     }
+    // Over streets, the country under the pointer isn't what anyone is pointing at.
+    if (data.drawn.tiles > 0) return {};
     const scale = data.scale * data.view.zoom;
     const country = countryAt((x - box.x - data.view.dx) / scale, (y - box.y - data.view.dy) / scale);
     return country ? { detail: country } : {};
@@ -754,7 +902,7 @@ map bind=selected fit=pins cluster=true controls=true
     const data = details(box);
     const factor = Math.exp(-Math.max(-600, Math.min(600, ctx.deltaY)) * 0.0015);
     data.runtime.spider = null;
-    data.runtime.view = zoomAt(data.runtime.view, factor, ctx.x - box.x, ctx.y - box.y, box.w, box.h);
+    data.runtime.view = zoomAt(data.runtime.view, factor, ctx.x - box.x, ctx.y - box.y, box.w, box.h, data.maxZoom, data.worldH);
     return true;
   },
   drag(ctx) {
@@ -774,7 +922,7 @@ map bind=selected fit=pins cluster=true controls=true
       if (!drag.moved && dx * dx + dy * dy <= 16) return false;
       drag.moved = true;
       runtime.spider = null;
-      runtime.view = panBy(drag.base, dx, dy, box.w, box.h);
+      runtime.view = panBy(drag.base, dx, dy, box.w, box.h, data.maxZoom, data.worldH);
       return true;
     }
     runtime.drag = null;

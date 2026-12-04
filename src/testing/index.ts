@@ -43,6 +43,8 @@ export interface RenderOptions {
   /** Passed to the engine, to test images (Node has no image loading of its own). */
   imageHosts?: string[];
   loadImage?: SayShapeOptions["loadImage"];
+  /** The engine's basemap option (tileBasemap from sayshape/map-tiles with a test loader): street maps. */
+  basemap?: SayShapeOptions["basemap"];
   /** The visible part of the canvas, for popup placement. Default: from the top, unbounded. */
   viewport?: { top: number; bottom: number };
   /** Today's date as YYYY-MM-DD, for date pickers. Default: the machine's local day. */
@@ -264,6 +266,7 @@ export function render(spec: string, opts: RenderOptions = {}): Rendered {
     ...(opts.look === false ? { look: false } : {}),
     ...(opts.context ? { context: opts.context } : {}),
     loadImage: opts.loadImage,
+    ...(opts.basemap ? { basemap: opts.basemap } : {}),
     onWarning: (m) => warnings.push(m),
     viewport: opts.viewport ? () => opts.viewport! : undefined,
     today: opts.today ? () => opts.today! : undefined,

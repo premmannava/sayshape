@@ -143,6 +143,7 @@ const COMPACT_SIZES: ThemeSizes = {
   emptyButton: 32,
   emptyPad: 12,
   plotMin: 144,
+  mapMin: 280,
 };
 
 /**

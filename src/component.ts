@@ -9,6 +9,7 @@ import { literal } from "./actions";
 import { ENTER_ROLES } from "./motion";
 import type { EditorSpec } from "./editor";
 import type { ImageState } from "./images";
+import type { Basemap, BasemapSession } from "./basemap";
 import type { Theme } from "./theme";
 import type { TextMeasurer } from "./text";
 import type { PopupSize, PopupState } from "./popup";
@@ -122,6 +123,8 @@ export interface LayoutContext {
    * for it bare (the engine's bareRootCard option): no frame and no padding.
    */
   bare?(node: SayShapeNode): boolean;
+  /** The host's street basemap (the engine's basemap option), for a map's zoom range. Missing: none. */
+  basemap?: Basemap;
 }
 
 /**
@@ -226,6 +229,8 @@ export interface PaintContext {
   image(src: string): ImageState;
   /** This element's view state (a scroll offset). Paint may correct it, e.g. to keep the focused part in view. */
   view(node: SayShapeNode): ElementView;
+  /** The host's street basemap, connected to this engine, for a map to draw under its pins. Missing: none. */
+  basemap?: BasemapSession;
 }
 
 export interface PressContext {

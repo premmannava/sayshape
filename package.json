@@ -39,6 +39,10 @@
       "types": "./dist/types/components/map/index.d.ts",
       "import": "./dist/map.js"
     },
+    "./map-tiles": {
+      "types": "./dist/types/components/map/tiles/index.d.ts",
+      "import": "./dist/map-tiles.js"
+    },
     "./scene": {
       "types": "./dist/types/components/scene/index.d.ts",
       "import": "./dist/scene.js"

@@ -6,6 +6,8 @@
  * theme and any custom accent immediately on the next paint.
  */
 import { isDarkTheme, type Theme } from "../../theme";
+import type { BasemapPalette } from "../../basemap";
+import { isForcedColors } from "../../scrim";
 import { mixedColor } from "./analytics";
 
 export interface MapVisual {
@@ -73,4 +75,46 @@ export function choroplethColor(theme: Theme, t: number): string {
   return v <= 0.5
     ? mixedColor(low, middle, 2 * v)
     : mixedColor(middle, high, 2 * (v - 0.5));
+}
+
+const palettes = new WeakMap<Theme, BasemapPalette>();
+
+/**
+ * Street basemap colors, all worked out from the theme: land is the theme's
+ * land, water a light wash of series2 (blue in the default themes) over the
+ * surface, parks a wash of good, roads the raised surface (lifted toward ink
+ * in dark themes) with a quiet edge, highways warmed with warnFill. A host's
+ * own tokens change every one. In a forced-colors mode only the person's
+ * system colors are used: everything in Canvas, roads and lines in GrayText
+ * or CanvasText, so streets read as outlines.
+ */
+export function basemapPalette(theme: Theme): BasemapPalette {
+  const cached = palettes.get(theme);
+  if (cached) return cached;
+  const c = theme.colors;
+  let palette: BasemapPalette;
+  if (isForcedColors(theme)) {
+    palette = {
+      water: c.surface, earth: c.surface, park: c.surface, building: c.surface, buildingLine: c.landHover,
+      road: c.surface, highway: c.surface, casing: c.landHover, path: c.landHover, rail: c.landHover, boundary: c.line,
+    };
+  } else {
+    const dark = isDarkTheme(theme);
+    const road = dark ? mixedColor(c.land, c.ink, 0.2) : c.raised;
+    palette = {
+      water: mixedColor(c.surface, c.series2, dark ? 0.24 : 0.2),
+      earth: c.land,
+      park: mixedColor(c.land, c.good, dark ? 0.2 : 0.18),
+      building: mixedColor(c.land, c.ink, dark ? 0.1 : 0.07),
+      buildingLine: mixedColor(c.land, c.ink, dark ? 0.18 : 0.14),
+      road,
+      highway: mixedColor(road, c.warnFill, dark ? 0.28 : 0.32),
+      casing: mixedColor(c.land, dark ? c.surface : c.ink, dark ? 0.55 : 0.16),
+      path: mixedColor(c.land, c.ink, dark ? 0.22 : 0.18),
+      rail: mixedColor(c.land, c.ink, 0.3),
+      boundary: mixedColor(c.land, c.muted, 0.7),
+    };
+  }
+  palettes.set(theme, palette);
+  return palette;
 }

@@ -35,6 +35,7 @@ The canvas fills its parent's width and grows to fit its content.
 | `animate` | `true` | Motion: new elements fade in, `enter=` entrances play ([Motion](language.md#motion)), values glide. `false`, or reduced motion (`reducedMotion`, else the system setting, which wins even over `true`), draws everything in its final state at once |
 | `imageHosts` | `[]` | Hosts images may load from besides your own site; `COMMON_IMAGE_HOSTS` is a ready-made list ([Images](#images)) |
 | `loadImage` | an `<img>` with CORS | Custom image loading, for tests, server rendering or signed URLs |
+| `basemap` | none | A street basemap for maps, `tileBasemap({ url, attribution, maxzoom })` from `sayshape/map-tiles` ([Street maps](#street-maps)) |
 | `onWarning` | `console.warn` | Receives problems found while running, like a blocked image |
 | `editor` | an `<input>` over the field | How text fields are typed into ([Typing](#typing)); `sayshape/testing` passes a fake one |
 | `today` | the device's local day | Today's date as `() => "YYYY-MM-DD"`, for date pickers; fix it in tests and screenshots |
@@ -64,7 +65,7 @@ The canvas fills its parent's width and grows to fit its content.
 | `go(screen)` / `back()` | Show another screen, or the previous one |
 | `screens` / `currentScreen` / `canGoBack` | The spec's screen names, the visible one, and whether `back()` can move |
 | `notify(text)` | Show a short message, as `notify:` does |
-| `imagesLoaded()` | A promise that resolves once every requested image has loaded or failed |
+| `imagesLoaded()` | A promise that resolves once every requested image (and, with a `basemap`, every map tile in view) has loaded or failed |
 | `picture({ pixelRatio?, background?, widen? })` | A promise of a new canvas with the screen as it is now (current state and screen), at 2× by default, on the theme's surface, without hover, focus, popups or messages. When a table scrolls sideways, the picture is drawn wider (up to 2,400 px) so every column shows; `widen: false` keeps the screen's width. Save it with `toBlob()` for a "Save image" button |
 | `copyText()` | The screen as plain text, for a "Copy text" button, since nothing on a canvas can be selected: headings and text as lines, fields as `Label: value`, checkboxes as `[x]`, and tables and chart data as tab-separated rows that paste into a spreadsheet as cells. Buttons are left out, and a password is never included |
 | `entranceOf(id)` | Where an element's entrance (`enter=`, or its turn under `stagger=true`) was in the last frame: `{ role, progress }`, progress 0 before it starts or while out of sight and 1 at rest; null without one. `sayshape/testing` has it as `ui.entrance(query)` |
@@ -177,6 +178,34 @@ const ui = new SayShape(canvas, {
 An image can also hold elements laid over the photo, with `shape=` and `zoom=slow` ([Pictures](language.md#pictures)); the engine draws the overlay that keeps them readable, so there is nothing to set up.
 
 Images load with CORS (`crossOrigin="anonymous"`), so their server must send `Access-Control-Allow-Origin` (most image CDNs do). `COMMON_IMAGE_HOSTS` (from `src/images.ts`) lists the sites models know image addresses on, each one serving its own files with CORS headers: pass it as `imageHosts` where a model writes the specs (the engine's own default stays none, and so does `languageGuide`'s). The MCP server and the website's chat page use it; `--image-hosts` replaces it there and `--no-image-hosts` allows none. The playground uses it too, and its "Trail gear" and "Gear finder" samples use real photos from there. The space for each image is kept from its `ratio=` while it loads, so the screen doesn't jump.
+
+## Street maps
+
+A `map` draws bundled country outlines and can zoom to about the size of a state. Give it a basemap and it zooms to street level and draws land, water, parks, roads, buildings and place names under its pins, from vector tiles (Mapbox Vector Tiles in the [Protomaps Basemap](https://docs.protomaps.com/basemaps/layers) layers) that your app chooses:
+
+```ts
+import { SayShape, coreComponents } from "sayshape";
+import { mapComponents } from "sayshape/map";
+import { tileBasemap } from "sayshape/map-tiles";
+
+const ui = new SayShape(canvas, {
+  components: [...coreComponents, ...mapComponents],
+  basemap: tileBasemap({
+    url: "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key=YOUR_KEY", // or your own tiles, or /tiles/{z}/{x}/{y}.mvt on your site
+    maxzoom: 15,                                   // the source's deepest zoom; closer views draw those tiles scaled up
+    attribution: "© OpenStreetMap contributors",   // drawn in the map's corner whenever tiles show
+  }),
+});
+```
+
+- `sayshape/map-tiles` is its own entry point (about 9 KB gzipped, no dependencies): apps that don't import it carry none of it.
+- SayShape ships no tile address and no key. Only the address you give is ever fetched, with whole-number `z`, `x` and `y` filled in. It must be absolute `http(s)://…` or a path on your own site (`/tiles/…`); protocol-relative addresses (`//host/…`) and ones with spaces or control characters are refused; a spec can only turn the basemap off (`map basemap=none`), never name an address. Tile requests tell the tile provider which area is being looked at; serve tiles from your own infrastructure where that matters.
+- Tiles are drawn from zoom 4 (`minzoom`); a world view makes no requests and looks as it does without a basemap. The map zooms to slippy zoom 18 (`maxViewZoom`), and `fit=pins` frames nearby pins down to zoom 16. Choropleth maps don't use the basemap.
+- Colors come from the theme (land, water, parks and roads are worked out from its tokens), in light, dark, host tokens and forced colors.
+- Tiles load with `fetch` and no cookies, so the tile host must send `Access-Control-Allow-Origin`, and a strict Content Security Policy must allow it in `connect-src`. Pass `load: (url, signal) => …` to fetch them yourself (signing, a cache, tests). A tile that fails, or doesn't answer within `timeoutMs`, leaves the bundled outlines showing there, and `onWarning` hears once which host failed (never the address). `imagesLoaded()` and `picture()` wait for an instance's own tiles, 20 seconds at most.
+- Options: `minzoom` (4), `maxViewZoom` (18), `cacheSize` (256 decoded tiles) and `cacheBytes` (about 64 MB; tiles on screen are kept past both), `timeoutMs` (15000), `maxRequests` (8 at once).
+- The credit is drawn whole, on more lines in a narrow map, never cut.
+- In tests, `render(spec, { components, basemap: tileBasemap({ url, attribution, load }) })` with a `load` that returns fixture tiles, then `await ui.sayshape.imagesLoaded()`.
 
 ## Keyboard
 
