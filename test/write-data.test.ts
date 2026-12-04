@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 import { parseActions } from "../src/actions";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { makeList, makeRecord, toData } from "../src/data";
 import { parse } from "../src/parser";
 import { getIn, placeOf, setIn, stateLocate } from "../src/paths";
@@ -14,7 +13,7 @@ import { Registry } from "../src/registry";
 import { render, type Rendered } from "../src/testing";
 import type { Value } from "../src/types";
 
-const ALL = [...coreComponents, ...mapComponents];
+const ALL = [...coreComponents];
 const registry = new Registry(ALL);
 const json = (v: unknown) => JSON.parse(JSON.stringify(v));
 const todos = `state todos=[{text: "Pack water", done: false}, {text: "Charge headlamp", done: true}, {text: "Snacks", done: false}]`;
@@ -67,7 +66,6 @@ describe("bind= inside each, for every component that binds", () => {
     ["accordion", `accordion "{r.name}" bind=r.v\n      text "Inside"`, "v", false, "press"],
     ["breadcrumb", `breadcrumb "Shop / Shoes / Socks" bind=r.v`, "v", "Socks", "press"],
     ["pagination", `pagination bind=r.v pages=3`, "v", 1, "last"],
-    ["map", `map bind=r.v`, "v", "", "country"],
     ["select", `select items=rows value=name bind=r.v`, "v", "", "pick"],
     ["date-picker", `date-picker bind=r.v`, "v", "", "pick"],
     ["table", `table items=rows key=name bind=r.v\n      table-column "Name" field=name`, "v", "", "press"],

@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { parse } from "../src/parser";
 import { ALWAYS_EXPOSED, PROFILES, resolveProfile } from "../src/profiles";
 import { COMPACT_EXAMPLE_ORDER, describeGuide, guideSections, languageGuide, pickList, WORKED_EXAMPLES, type GuideMode } from "../src/prompt";
 import { Registry } from "../src/registry";
 
-const all = new Registry([...coreComponents, ...mapComponents]);
+const all = new Registry([...coreComponents]);
 const playground = { imageHosts: ["images.unsplash.com"] };
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 const MODES: GuideMode[] = ["full", "compact"];
@@ -62,7 +61,6 @@ describe("profiles", () => {
     expect(resolveProfile(all, ["tabs"]).types).toContain("tab");
     expect(resolveProfile(all, ["list-item"]).types).toContain("list");
     expect(resolveProfile(all, ["list"]).types).toContain("list-item");
-    expect(resolveProfile(all, ["pin"]).types).toContain("map");
   });
 
   it("keeps the renderer's order, so the same profile always gives the same guide", () => {
@@ -73,7 +71,7 @@ describe("profiles", () => {
 
   it("explains a profile mistake instead of guessing", () => {
     expect(() => resolveProfile(all, "nope")).toThrow(/Unknown component profile "nope". Use one of: all, forms/);
-    expect(() => resolveProfile(new Registry(coreComponents), ["pin"])).toThrow(/includes "pin", which the renderer doesn't have/);
+    expect(() => resolveProfile(new Registry(coreComponents.filter((c) => c.type !== "tab")), ["tab"])).toThrow(/includes "tab", which the renderer doesn't have/);
   });
 
   it("is every element when left out or 'all'", () => {
@@ -215,7 +213,7 @@ describe("picks", () => {
 
   it("lists data picks first", () => {
     const list = pickList(all.all());
-    expect(list.split("\n")[0]).toMatch(/: (stat|chart|meter|table|compare|details|map) /);
+    expect(list.split("\n")[0]).toMatch(/: (stat|chart|meter|table|compare|details) /);
   });
 
   it("lists only the picks of elements a profile exposes", () => {

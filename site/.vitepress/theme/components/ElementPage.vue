@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { withBase } from "vitepress";
 import data from "../../../.generated/elements.json";
 import { useSayShape } from "../sayshape/useSayShape";
-import { toBase64Url, usesMap } from "../sayshape/runtime";
+import { toBase64Url } from "../sayshape/runtime";
 import { onHostEvents, type HostEvent } from "../sayshape/events";
 import { editLine, findElementLine, readProp, readText, TYPO, writeProp, writeText } from "../sayshape/specEdit";
 import type { Diagnostic } from "@sayshape/index";
@@ -73,7 +73,7 @@ const { sayshape, failed } = useSayShape(canvas, (l) => {
   problems.value = l.diagnostics;
   readState();
   return () => { offDiag(); offEvents(); offState(); };
-}, { lazy: root, map: usesMap(el.value.example), today: "2026-10-21" });
+}, { lazy: root, today: "2026-10-21" });
 
 watch(spec, (s) => { sayshape.value?.setSpec(s); readState(); });
 

@@ -172,7 +172,7 @@ export interface ThemeShapes {
 /**
  * The sizes of parts that aren't type, spacing or controls: list rows,
  * accordion headers, stat labels and pills, badges, field labels and text,
- * segmented controls, callouts, empty states, the shortest chart plot and pin map.
+ * segmented controls, callouts, empty states, the shortest chart plot.
  */
 export interface ThemeSizes {
   /** A list row's padding, across and down. */
@@ -207,8 +207,6 @@ export interface ThemeSizes {
   emptyPad: number;
   /** The shortest a chart's plot gets. */
   plotMin: number;
-  /** The shortest a map framed on its pins (fit=pins) gets, so a narrow canvas doesn't leave it a strip in the world's own shape; capped at nine tenths of its width. */
-  mapMin: number;
 }
 
 /** The sizes every theme has unless it says otherwise: the ones components drew with before these were tokens. */
@@ -233,7 +231,6 @@ export const DEFAULT_SIZES: Readonly<ThemeSizes> = Object.freeze({
   emptyButton: 36,
   emptyPad: 24,
   plotMin: 144,
-  mapMin: 320,
 });
 
 const sizesMade = new WeakMap<Theme, ThemeSizes>();

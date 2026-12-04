@@ -12,8 +12,6 @@ text "Top of the answer" style=title
 table items=rows
   table-column "Team" field=team
 ${cols.map((c) => `  table-column "${c} long header" field=${c.toLowerCase()} format=number`).join("\n")}
-map
-  pin "Phoenix" lat=33.4484 lon=-112.074
 scroll size=sm
 ${Array.from({ length: 40 }, (_, i) => `  text "Inner line ${i}"`).join("\n")}
 ${Array.from({ length: 80 }, (_, i) => `text "Filler line ${i}"`).join("\n")}
@@ -74,14 +72,6 @@ for (const touchText of [false, true]) {
       await swipe(page, p.x + 100, p.y, -200, 0);
       expect((await view(page, "table")).x ?? 0).toBeGreaterThan(40);
       expect(Math.abs((await scrollY(page)) - y0)).toBeLessThan(4);
-    });
-
-    test("a vertical swipe over a map scrolls the page", async ({ page }) => {
-      await open(page, touchText);
-      const p = await middle(page, "map");
-      const y0 = await scrollY(page);
-      await swipe(page, p.x, p.y, 0, -200);
-      expect(await scrollY(page)).toBeGreaterThan(y0 + 80);
     });
 
     test("an inner scroll region takes a swipe it can use, and the page gets one at its edge", async ({ page }) => {

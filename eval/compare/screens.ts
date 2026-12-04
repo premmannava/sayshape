@@ -11,7 +11,6 @@
  */
 import { JSDOM, VirtualConsole } from "jsdom";
 import { coreComponents } from "../../src/components";
-import { mapComponents } from "../../src/components/map";
 import { render, type Rendered } from "../../src/testing";
 
 export interface Screen {
@@ -32,7 +31,7 @@ const FIELD_TYPES = new Set(["input"]);
 
 /** A SayShape spec rendered by the real engine. Errors are its error-level diagnostics. */
 export function sayshapeScreen(spec: string): Screen {
-  const ui: Rendered = render(spec, { components: [...coreComponents, ...mapComponents], width: 600, today: "2026-11-04" });
+  const ui: Rendered = render(spec, { components: [...coreComponents], width: 600, today: "2026-11-04" });
   const errors = ui.diagnostics.filter((d) => d.severity === "error").map((d) => `line ${d.line}: ${d.message}`);
 
   // Text drawn inside a region, for regions with no text of their own (table headers, segmented options).

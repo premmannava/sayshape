@@ -57,7 +57,7 @@ describe("text outside ASCII on every output path", () => {
 
   it("widget file: the packed engine is ASCII outside a few regular expressions, and its blob: script says it's UTF-8", () => {
     // esbuild's ascii charset escapes everything but characters in regular expressions; the blob says UTF-8 for those.
-    for (const s of [engine.engine, engine.map]) {
+    for (const s of [engine.engine]) {
       const code = gunzipSync(Buffer.from(s.base64, "base64")).toString("utf8");
       expect(nonAscii(code)).toMatch(/^[€£¥’−]*$/u);
       expect(code).not.toMatch(/[—…▲▼★⋯]/u);

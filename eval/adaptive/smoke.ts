@@ -10,7 +10,6 @@
  * docs the model asks for, and how many calls it makes, is what's measured.
  */
 import { coreComponents } from "../../src/components";
-import { mapComponents } from "../../src/components/map";
 import { sceneComponents } from "../../src/components/scene";
 import { parse } from "../../src/parser";
 import { Registry } from "../../src/registry";
@@ -104,7 +103,7 @@ export function readStream(text: string): RunRecord {
 
 export interface Outcome { ok: boolean; notes: string[] }
 
-const ALL = new Registry([...coreComponents, ...mapComponents, ...sceneComponents]);
+const ALL = new Registry([...coreComponents, ...sceneComponents]);
 
 /** Whether what was shown does what the person asked, used as they would. */
 export function checkOutcome(id: SmokeRequest["id"], spec: string | undefined): Outcome {
@@ -114,7 +113,7 @@ export function checkOutcome(id: SmokeRequest["id"], spec: string | undefined): 
   const parsed = parse(spec.endsWith("\n") ? spec : spec + "\n", ALL, { presets: true, ...(behavior ? { behavior } : {}) });
   const errors = parsed.diagnostics.filter((d) => d.severity === "error");
   if (errors.length) notes.push(`errors: ${errors.map((e) => `line ${e.line}: ${e.message}`).join("; ")}`);
-  const ui = render(spec.endsWith("\n") ? spec : spec + "\n", { components: [...coreComponents, ...mapComponents, ...sceneComponents], presets: true, ...(behavior ? { behavior: true } : {}) });
+  const ui = render(spec.endsWith("\n") ? spec : spec + "\n", { components: [...coreComponents, ...sceneComponents], presets: true, ...(behavior ? { behavior: true } : {}) });
   if (id === "report") {
     const charts = ui.findAll("chart").filter((f) => f.box);
     const filters = ui.findAll({}).filter((f) => f.box && ["select", "segmented", "radio", "tabs"].includes(f.node.type));

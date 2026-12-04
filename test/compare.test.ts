@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { Registry } from "../src/registry";
 import { broken, reference } from "../eval/compare/reference";
 import { cleanHtml, codeStats, costOf, report, runCheck, runCompare, score, summarize, type Format } from "../eval/compare/run";
 import { parseCache } from "../scripts/model-env";
 import { tasks } from "../eval/compare/tasks";
 
-const registry = new Registry([...coreComponents, ...mapComponents]);
+const registry = new Registry([...coreComponents]);
 
 /** A model server that answers each request with the reference answer in the format its system prompt asks for. */
 function fakeModel(answer: (request: string, format: "sayshape" | "html") => string, usage: Record<string, unknown> = { prompt_tokens: 1000, completion_tokens: 200 }) {

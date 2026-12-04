@@ -61,13 +61,6 @@ card
   button "Add day" on=inc:days
   text "Read [the notes](https://example.com/notes) on how it was counted." rich=true
 `;
-const MAP = `card
-  text "Offices" style=title
-  map fit=pins
-    pin "London" lat=51.5 lon=-0.12
-    pin "Tokyo" lat=35.7 lon=139.7
-`;
-
 async function fileFor(spec, title) {
   const r = await client.callTool({ name: "show_interface", arguments: { spec, title } });
   const text = r.content?.[0]?.text ?? "";
@@ -75,10 +68,10 @@ async function fileFor(spec, title) {
   check(!!path && r.structuredContent === undefined && !/<\w+[ >]|```/.test(text), `${title}: the result names a file and carries no HTML`);
   return path ?? "";
 }
-const files = { chart: await fileFor(CHART, "Sales"), map: await fileFor(MAP, "Offices") };
+const files = { chart: await fileFor(CHART, "Sales") };
 const sizes = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, statSync(f).size]));
-console.log(`  file sizes: plain ${sizes.chart} bytes, with the map ${sizes.map} bytes`);
-check(sizes.chart < 1_000_000 && sizes.map < 1_000_000, "both files are under 1 MB");
+console.log(`  file size: ${sizes.chart} bytes`);
+check(sizes.chart < 1_000_000, "the file is under 1 MB");
 {
   const again = await client.callTool({ name: "show_interface", arguments: { spec: CHART.replace("Sales by month", "Sales by month!") } });
   check(/^(\/\S+\.html)$/m.test(again.content?.[0]?.text ?? ""), "another interface gets a file of its own");
@@ -238,16 +231,6 @@ try {
     const url = await opened;
     check(url === "https://example.com/notes", `a pressed link opens in a new tab (${url})`);
     check(problems.length === 0, `link: no errors${problems.length ? `: ${problems.join("; ")}` : ""}`);
-    await page.close();
-  }
-  // The map's own script, inside the file.
-  {
-    const { page, problems, requests } = await open(fragments.map, { width: 656 });
-    const p = await painted(page, rgb(LIGHT));
-    const blobs = await page.evaluate(() => [...document.scripts].filter((s) => s.src.startsWith("blob:")).length);
-    check(blobs === 2 && p.ink > 1500 && requests.length === 1, `a map unpacks the map script too and paints (${blobs} blob: scripts, ${p.ink} inked pixels)`);
-    check(problems.length === 0, `map: no errors${problems.length ? `: ${problems.join("; ")}` : ""}`);
-    await page.screenshot({ path: join(out, "widget-map.png"), fullPage: true });
     await page.close();
   }
   // The Muse adapter: a fake bridge on the page, a press of an emit: button, and the action in the bridge's state.

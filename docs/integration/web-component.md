@@ -45,7 +45,7 @@ Changing the spec keeps the state (a counter stays where it was) unless `reset-s
 | `theme` | `theme` | `"auto"`, `"light"` or `"dark"` (`"light"` and `"dark"` are SayShape's built-in themes). The property also takes a `Theme` object, or the host page's own tokens (see [Host tokens](#host-tokens)). Changing it calls `setTheme`; the engine is not recreated. |
 | `resetStateOnChange` | `reset-state-on-change` | Start from the spec's own state each time `spec` changes. |
 | `options` | none | Engine options (`animate`, `imageHosts`, `minHeight`, and so on). |
-| `components` | none | The components to register. Default: the core components. Pass `[...coreComponents, ...mapComponents]` for maps. |
+| `components` | none | The components to register. Default: the core components. Pass `[...coreComponents, ...sceneComponents]` for scenes. |
 | `engine` (read only) | none | The `SayShape` instance, or `null` before the element is connected and after it is removed. |
 
 `options` and `components` are read once, when the element connects. Set them before you add the element to the page. Changing them afterwards does nothing until the element is removed and added again (a remount).

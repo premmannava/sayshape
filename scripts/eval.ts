@@ -22,7 +22,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { languageGuide, type GuideMode, type GuideOptions } from "../src/prompt";
 import { Registry } from "../src/registry";
 import { cases } from "../eval/cases";
@@ -57,7 +56,7 @@ function variantsFromArgs(base: GuideOptions): Variant[] {
 
 async function main(): Promise<void> {
   const env = readModelEnv("development", resolve(__dirname, ".."));
-  const registry = new Registry([...coreComponents, ...mapComponents]);
+  const registry = new Registry([...coreComponents]);
   const repair = !process.argv.includes("--no-repair");
   const only = arg("only")?.split(",").map((s) => s.trim()).filter(Boolean);
   const list = only ? cases.filter((c) => only.includes(c.id) || only.includes(c.category)) : cases;

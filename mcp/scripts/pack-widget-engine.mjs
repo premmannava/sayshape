@@ -2,11 +2,11 @@
 //
 //   node scripts/pack-widget-engine.mjs [outDir]      writes <outDir>/widget-engine.json (default: ../dist)
 //
-// Two classic scripts, built from this repository's src/ (the same entries as the repository's
-// scripts/build-browser.mjs, with the slide elements added to the first): the engine, and the
-// map's outlines. Each is gzipped with Node's zlib and stored as base64, ready to go into a
-// fragment as it is; the fragment's loader unpacks it with DecompressionStream. The JSON also
-// carries a digest of each, so a file made by an older build is never mistaken for a new one.
+// One classic script, built from this repository's src/ (the same entry as the repository's
+// scripts/build-browser.mjs, with the slide elements added): the engine. It is gzipped with Node's
+// zlib and stored as base64, ready to go into a fragment as it is; the fragment's loader unpacks it
+// with DecompressionStream. The JSON also carries a digest of it, so a file made by an older build
+// is never mistaken for a new one.
 //
 // Part of `npm run build`. The tests and the browser check run it into a temporary folder.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -45,8 +45,7 @@ const pack = (code) => {
 };
 
 const engine = pack(await script("../src/widget-engine-entry.ts", "sayshape"));
-const map = pack(await script("../../src/components/map/browser.ts", "sayshapeMap"));
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "widget-engine.json"), JSON.stringify({ engine, map }));
+writeFileSync(join(outDir, "widget-engine.json"), JSON.stringify({ engine }));
 const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
-console.log(`widget-engine.json: engine ${kb(engine.bytes)} -> ${kb(engine.gzipBytes)} gzipped, map ${kb(map.bytes)} -> ${kb(map.gzipBytes)} gzipped`);
+console.log(`widget-engine.json: engine ${kb(engine.bytes)} -> ${kb(engine.gzipBytes)} gzipped`);

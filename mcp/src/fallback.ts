@@ -35,7 +35,7 @@ import { DEFAULT_PRESET, resolveTheme } from "../../playground/appearance/preset
  */
 export const PAGE_ENGINE_VERSION = "0.1.1";
 export const PAGE_CDN = "https://cdn.jsdelivr.net/npm";
-export const engineScriptUrl = (file: "sayshape.global.js" | "sayshape-map.global.js", version = PAGE_ENGINE_VERSION) =>
+export const engineScriptUrl = (file: "sayshape.global.js", version = PAGE_ENGINE_VERSION) =>
   `${PAGE_CDN}/sayshape@${version}/dist/${file}`;
 
 /**
@@ -50,11 +50,8 @@ export function scriptJson(value: unknown): string {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Does the spec use the map, which is a second script (it carries the world's outlines)? */
-export const usesMap = (spec: string) => /^[ \t]*map(?=[ \t]|$)/m.test(spec);
-
 /**
- * The color tokens the page sets for brand colors: the accent, the text on it, the map's highlight and the six
+ * The color tokens the page sets for brand colors: the accent, the text on it, the highlight and the six
  * chart series. Nothing else changes (resolveTheme changes nothing else for a color list either).
  */
 export const PAGE_COLOR_TOKENS = ["accent", "onAccent", "landHighlight", "series1", "series2", "series3", "series4", "series5", "series6"] as const;
@@ -104,7 +101,6 @@ export interface PageOptions {
  * works on a phone with no sideways scrolling.
  */
 export function fallbackPage({ spec, title, scenes = false, colors, imageHosts, version = PAGE_ENGINE_VERSION }: PageOptions): string {
-  const map = usesMap(spec);
   const brand = pageColors(colors);
   const light = lightTheme.colors;
   const dark = darkTheme.colors;
@@ -128,7 +124,7 @@ canvas { display: block; max-width: 100%; }
 <body>
 <main><canvas id="view" aria-label="An interface drawn by SayShape"></canvas><p id="note" hidden></p></main>
 <script src="${engineScriptUrl("sayshape.global.js", version)}"></script>
-${map ? `<script src="${engineScriptUrl("sayshape-map.global.js", version)}"></script>\n` : ""}<script>
+<script>
 (function () {
   var spec = ${scriptJson(spec)};
   var S = window.sayshape, root = document.documentElement;
@@ -139,7 +135,7 @@ ${map ? `<script src="${engineScriptUrl("sayshape-map.global.js", version)}"></s
     note.hidden = false;
     return;
   }
-  var components = S.coreComponents${scenes ? ".concat(S.sceneComponents)" : ""}${map ? ".concat(window.sayshapeMap ? window.sayshapeMap.mapComponents : [])" : ""};
+  var components = S.coreComponents${scenes ? ".concat(S.sceneComponents)" : ""};
   var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 ${brand ? `  // Brand colors: the server worked out the values for each mode; the engine only lays them over its own themes.
   var brand = ${scriptJson(brand)};

@@ -19,7 +19,6 @@ import { DEFAULT_PRESET, resolveTheme } from "../../playground/appearance/preset
 import { UI_CLIENT } from "./clients";
 
 const SPEC = 'state days=2\ncard\n  text "Weekend hike" style=title\n  stat label="Days" value={days}\n  button "Add day" on=inc:days\n';
-const MAP = 'card\n  map fit=pins\n    pin "London" lat=51.5 lon=-0.12\n';
 /** Model-written text that would end the script, open a comment or hide a template string if it went in as it is. */
 const HOSTILE = 'card\n  text "</script><script>window.injected = 1</script><!-- <SCRIPT> `${1+1}` \\u2028\u2028 </ScRiPt >" style=title\n  text "localStorage and sessionStorage and indexedDB"\n';
 
@@ -43,7 +42,6 @@ const STAND_IN: PackedEngine = {
   SayShape.prototype.notify = function (t) { w.__notes.push(t); };
   w.sayshape = { SayShape: SayShape, coreComponents: ["core"], sceneComponents: ["scene"] };
 })();`),
-  map: pack('window.sayshapeMap = { mapComponents: ["map"] };'),
 };
 
 const base = (extra: Partial<WidgetOptions> = {}): WidgetOptions => ({ spec: SPEC, engine: STAND_IN, ...extra });
@@ -133,22 +131,15 @@ describe("the widget fragment", () => {
     expect("injected" in r.g).toBe(false);
   });
 
-  it("is under 1 MB with the real engine, with and without the map", () => {
-    const sizes = { plain: Buffer.byteLength(widgetFragment({ spec: SPEC, engine: real })), map: Buffer.byteLength(widgetFragment({ spec: MAP, engine: real })) };
-    console.log(`widget file sizes: plain ${sizes.plain} bytes, with the map ${sizes.map} bytes`);
-    expect(sizes.plain).toBeLessThan(WIDGET_MAX_BYTES);
-    expect(sizes.map).toBeLessThan(WIDGET_MAX_BYTES);
-    expect(sizes.map).toBeGreaterThan(sizes.plain);
+  it("is under 1 MB with the real engine", () => {
+    const size = Buffer.byteLength(widgetFragment({ spec: SPEC, engine: real }));
+    console.log(`widget file size: ${size} bytes`);
+    expect(size).toBeLessThan(WIDGET_MAX_BYTES);
   });
 
-  it("includes the map's script only when the spec has a map", async () => {
-    const plain = widgetFragment(base());
-    const withMap = widgetFragment(base({ spec: MAP }));
-    expect(withMap.length - plain.length).toBeGreaterThan(STAND_IN.map.base64.length - 200);
-    expect(plain).not.toContain(STAND_IN.map.base64);
-    expect(withMap).toContain(STAND_IN.map.base64);
-    expect((await run(withMap)).g.__opts.components).toEqual(["core", "map"]);
-    expect((await run(plain)).g.__opts.components).toEqual(["core"]);
+  it("registers the core elements, and the scenes only when asked", async () => {
+    expect((await run(widgetFragment(base()))).g.__opts.components).toEqual(["core"]);
+    expect((await run(widgetFragment(base({ scenes: true })))).g.__opts.components).toEqual(["core", "scene"]);
   });
 
   it("starts the engine from a blob: script with the spec, in the order the page does", async () => {
@@ -264,10 +255,7 @@ describe("the inline fragment (--widget-inline)", () => {
     expect(r.note.hidden).toBe(true);
   });
 
-  it("carries the map's script only for a map, and the same settings and host hook", async () => {
-    const withMap = await run(widgetFragment(base({ inline: true, spec: MAP })));
-    expect(withMap.g.__opts.components).toEqual(["core", "map"]);
-    expect(widgetFragment(base({ inline: true }))).not.toContain("sayshapeMap = {");
+  it("carries the same settings and host hook", async () => {
     const r = await run(widgetFragment(base({ inline: true, scenes: true, behavior: true, imageHosts: ["a.example"], host: "function (ui, S, root) { window.__host = [ui === window.__ui, root.id]; }" })));
     expect(r.g.__opts.components).toEqual(["core", "scene"]);
     expect(r.g.__opts.behavior).toBe(true);
@@ -437,13 +425,11 @@ describe("the files", () => {
   });
 
   it("write nothing, and say why, when the file would pass 1 MB", async () => {
-    const big: PackedEngine = { ...STAND_IN, map: { ...STAND_IN.map, base64: "A".repeat(WIDGET_MAX_BYTES) } };
-    const r = await writeWidget(dir, { spec: MAP, engine: big });
+    const big: PackedEngine = { engine: { ...STAND_IN.engine, base64: "A".repeat(WIDGET_MAX_BYTES) } };
+    const r = await writeWidget(dir, { spec: SPEC, engine: big });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.reason).toMatch(/1 MB.*map/);
+    if (!r.ok) expect(r.reason).toMatch(/1 MB/);
     expect(await readdir(dir)).toEqual([]);
-    // The same engine without a map in the spec is fine.
-    expect((await writeWidget(dir, { spec: SPEC, engine: big })).ok).toBe(true);
   });
 
   it("say why when the folder can't be written", async () => {
@@ -592,8 +578,8 @@ beforeAll(async () => {
 afterAll(async () => { if (built) await rm(built, { recursive: true, force: true }); });
 
 describe("the real packed engine", () => {
-  it("unpacks to the engine and the map, with no browser storage names and nothing that runs strings as code", () => {
-    for (const script of [real.engine, real.map]) {
+  it("unpacks to the engine, with no browser storage names and nothing that runs strings as code", () => {
+    for (const script of [real.engine]) {
       const code = gunzipSync(Buffer.from(script.base64, "base64")).toString("utf8");
       expect(Buffer.byteLength(code)).toBe(script.bytes);
       expect(code).not.toMatch(/localStorage|sessionStorage|indexedDB|openDatabase|document\.cookie/);
@@ -605,7 +591,7 @@ describe("the real packed engine", () => {
 
   it("fits in an inline file under 1 MB, where its scripts run as written and define the engine", () => {
     const html = widgetFragment({ spec: SPEC, engine: real, inline: true });
-    console.log(`inline widget file sizes: plain ${Buffer.byteLength(html)} bytes, with the map ${Buffer.byteLength(widgetFragment({ spec: MAP, engine: real, inline: true }))} bytes`);
+    console.log(`inline widget file sizes: plain ${Buffer.byteLength(html)} bytes`);
     expect(Buffer.byteLength(html)).toBeLessThan(WIDGET_MAX_BYTES);
     expect(html).not.toMatch(/localStorage|sessionStorage|indexedDB|openDatabase/);
     // The engine's script, as it sits in the file (after the guards for </script and <!--), still runs.
@@ -619,14 +605,13 @@ describe("the real packed engine", () => {
 
   it("defines the globals the loader uses, when run as a plain script", () => {
     const ctx = createContext({});
-    for (const script of [real.engine, real.map]) runInContext(gunzipSync(Buffer.from(script.base64, "base64")).toString("utf8"), ctx);
+    runInContext(gunzipSync(Buffer.from(real.engine.base64, "base64")).toString("utf8"), ctx);
     const names = (expr: string) => runInContext(`${expr}.map(function (c) { return c.type; })`, ctx) as string[];
     expect(runInContext("typeof sayshape.SayShape", ctx)).toBe("function");
     expect(names("sayshape.sceneComponents")).toContain("scene");
     expect(names("sayshape.coreComponents")).toContain("card");
     // deck and slide come with the core list: no flag, no separate list.
     expect(names("sayshape.coreComponents")).toEqual(expect.arrayContaining(["deck", "slide"]));
-    expect(names("sayshapeMap.mapComponents")).toContain("map");
     expect(runInContext("typeof sayshape.lightTheme.colors.surface", ctx)).toBe("string");
   });
 });

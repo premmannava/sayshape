@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { cannotDrawViews, colorsNote, createServer, NO_EMIT, adaptiveStart, REPEAT_TEXT, setImageHosts } from "../src/server";
 import { McpResultStore } from "../src/mcp-results";
-import { engineScriptUrl, fallbackPage, fenced, NOTHING_SENT, PAGE_COLOR_TOKENS, PAGE_DATASETS_TEXT, PAGE_ENGINE_VERSION, PAGE_REPEAT_TEXT, PAGE_TEXT, pageColors, scriptJson, usesMap } from "../src/fallback";
+import { engineScriptUrl, fallbackPage, fenced, NOTHING_SENT, PAGE_COLOR_TOKENS, PAGE_DATASETS_TEXT, PAGE_ENGINE_VERSION, PAGE_REPEAT_TEXT, PAGE_TEXT, pageColors, scriptJson } from "../src/fallback";
 import { lightTheme, darkTheme, extendTheme, type Theme } from "../../src/theme";
 import { DEFAULT_PRESET, resolveTheme } from "../../playground/appearance/presets";
 import { parseViewArgs, type ViewOptions } from "../src/ui/view-options";
@@ -53,7 +53,6 @@ function runPage(html: string, root: { theme?: string; dark?: boolean } = {}) {
   const element = { textContent: "", hidden: true };
   const window = {
     sayshape: { SayShape, coreComponents: ["core"], sceneComponents: ["scene"], lightTheme, darkTheme, extendTheme },
-    sayshapeMap: { mapComponents: ["map"] },
     matchMedia: () => ({ matches: !!root.dark, addEventListener() {} }),
     open: (...args: unknown[]) => { drawn.opened.push(args); return null; },
   };
@@ -82,17 +81,14 @@ describe("the page for chat apps that can't draw views", () => {
     expect(page.length - GOOD.length).toBeLessThan(3_000);
   });
 
-  it("loads the engine from jsDelivr at one exact version, and the map's script only for a map", () => {
+  it("loads the engine from jsDelivr at one exact version, and nothing else", () => {
     expect(PAGE_ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     const plain = runPage(fallbackPage({ spec: GOOD }));
     expect(plain.external).toEqual([`https://cdn.jsdelivr.net/npm/sayshape@${PAGE_ENGINE_VERSION}/dist/sayshape.global.js`]);
     expect(plain.drawn.components).toEqual(["core"]);
-    const mapSpec = 'card\n  map fit=pins\n    pin "Tokyo" lat=35.7 lon=139.7\n';
-    expect(usesMap(mapSpec)).toBe(true);
-    expect(usesMap('card\n  text "map of the office"\n')).toBe(false);
-    const withMap = runPage(fallbackPage({ spec: mapSpec, scenes: true }));
-    expect(withMap.external).toEqual([engineScriptUrl("sayshape.global.js"), engineScriptUrl("sayshape-map.global.js")]);
-    expect(withMap.drawn.components).toEqual(["core", "scene", "map"]);
+    const withScenes = runPage(fallbackPage({ spec: GOOD, scenes: true }));
+    expect(withScenes.external).toEqual([engineScriptUrl("sayshape.global.js")]);
+    expect(withScenes.drawn.components).toEqual(["core", "scene"]);
   });
 
   it("parses, and hands the engine the spec exactly as written", () => {
@@ -267,7 +263,7 @@ describe("brand colors on the page", () => {
 
   it("is exactly the page without colors when there are none, or none usable", () => {
     const plain = readFileSync(new URL("./fixtures/main/fallback-page-plain.html", import.meta.url), "utf8");
-    const spec = 'state days=2\ncard\n  text "Weekend hike" style=title\n  stat label="Days" value={days}\n  button "Add day" on=inc:days\n  map fit=pins\n    pin "Tokyo" lat=35.7 lon=139.7\n';
+    const spec = 'state days=2\ncard\n  text "Weekend hike" style=title\n  stat label="Days" value={days}\n  button "Add day" on=inc:days\n';
     // Recorded from main before colors existed: byte for byte.
     expect(fallbackPage({ spec, title: "Hike", scenes: true })).toBe(plain);
     for (const colors of [undefined, null, [], ["red", "", "#12", "rgb(1,2,3)"]]) expect(fallbackPage({ spec, title: "Hike", scenes: true, colors })).toBe(plain);

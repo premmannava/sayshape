@@ -9,7 +9,6 @@ import { literal } from "./actions";
 import { ENTER_ROLES } from "./motion";
 import type { EditorSpec } from "./editor";
 import type { ImageState } from "./images";
-import type { Basemap, BasemapSession } from "./basemap";
 import type { Theme } from "./theme";
 import type { TextMeasurer } from "./text";
 import type { PopupSize, PopupState } from "./popup";
@@ -123,8 +122,6 @@ export interface LayoutContext {
    * for it bare (the engine's bareRootCard option): no frame and no padding.
    */
   bare?(node: SayShapeNode): boolean;
-  /** The host's street basemap (the engine's basemap option), for a map's zoom range. Missing: none. */
-  basemap?: Basemap;
 }
 
 /**
@@ -229,8 +226,6 @@ export interface PaintContext {
   image(src: string): ImageState;
   /** This element's view state (a scroll offset). Paint may correct it, e.g. to keep the focused part in view. */
   view(node: SayShapeNode): ElementView;
-  /** The host's street basemap, connected to this engine, for a map to draw under its pins. Missing: none. */
-  basemap?: BasemapSession;
 }
 
 export interface PressContext {
@@ -420,7 +415,7 @@ export interface ComponentDef {
   minWidth?(node: SayShapeNode, ctx: LayoutContext): number;
   /** Paint before children. */
   paint?(box: Box, ctx: PaintContext): void;
-  /** Paint after children (overlays, pins on a map...). */
+  /** Paint after children (overlays...). */
   paintOver?(box: Box, ctx: PaintContext): void;
   /**
    * The color this element paints under its children, when it isn't the theme's raised (a
@@ -504,10 +499,10 @@ export interface ComponentDef {
   /**
    * Follow the pointer while it's held down on this element (a slider's
    * thumb). An element with drag isn't pressed on release: drag gets an end
-   * phase instead. Return true to request layout recalculation (e.g. map panning).
+   * phase instead. Return true to request layout recalculation.
    */
   drag?(ctx: DragContext): void | boolean;
-  /** Wheel handler for Canvas-native views such as interactive maps. Return true to prevent page scrolling. */
+  /** Wheel handler for Canvas-native views that scroll or zoom. Return true to prevent page scrolling. */
   wheel?(ctx: WheelContext): boolean;
   /**
    * A key pressed while this element has focus, other than Tab. Return true

@@ -37,7 +37,6 @@
  */
 import { asksForFullGuide, cachedPrompt, generateSpec, ModelError, sumUsage, type GenerateOptions, type GenerateResult, type Phase } from "../../src/model";
 import { coreComponents } from "../../src/components";
-import { mapComponents } from "../../src/components/map";
 import { sceneComponents } from "../../src/components/scene";
 import { Registry } from "../../src/registry";
 import { answerGuide, answerRequest, checkAnswer, DATA, readQuestion } from "./answer";
@@ -141,7 +140,7 @@ const registry = new Registry(coreComponents);
  * Chat answers may also draw (scene: the model's own shapes, pressable and moving) and show a
  * world map. Spreadsheet answers keep to the core elements, and to their smaller guide.
  */
-export const chatRegistry = new Registry([...coreComponents, ...sceneComponents, ...mapComponents]);
+export const chatRegistry = new Registry([...coreComponents, ...sceneComponents]);
 /**
  * The system prompts, built once per worker instance, not per question: each is the same for every
  * visitor and every question (the guide and this page's lasting notes, nothing per request), so it

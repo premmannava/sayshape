@@ -15,7 +15,6 @@
  */
 import { assembleGuide, languageMap } from "../src/capabilities";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { sceneComponents } from "../src/components/scene";
 import { languageGuide } from "../src/prompt";
 import { Registry } from "../src/registry";
@@ -101,8 +100,8 @@ async function mcp(): Promise<string[]> {
 }
 
 function sdk(): string[] {
-  const reg = new Registry([...coreComponents, ...mapComponents]);
-  const withScenes = new Registry([...coreComponents, ...mapComponents, ...sceneComponents]);
+  const reg = new Registry([...coreComponents]);
+  const withScenes = new Registry([...coreComponents, ...sceneComponents]);
   const full = tokens(languageGuide(reg));
   const map = tokens(languageMap(reg, { presets: true }));
   const out = [

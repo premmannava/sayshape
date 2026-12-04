@@ -22,11 +22,6 @@
  *                    tells the model only its columns, size and a sample
  *   fetch_dataset    for the interface only (visibility: app): a dataset's rows
  *
- * With SAYSHAPE_PROTOMAPS_KEY set (main.ts), maps draw streets, and the
- * interface fetches them through the server so the key stays here:
- *
- *   fetch_tile       for the interface only (visibility: app): one street tile
- *
  * The model only ever sends text. The view (src/ui) parses and paints it, and
  * the only thing that leaves an interface is an emit: action, which the view
  * turns into a message in the conversation. So the client's iframe sandbox is
@@ -43,7 +38,6 @@ import { colorList } from "../../playground/appearance/color";
 import { parse } from "../../src/parser";
 import { Registry } from "../../src/registry";
 import { coreComponents } from "../../src/components";
-import { mapComponents } from "../../src/components/map";
 import { sceneComponents, reviewScenes } from "../../src/components/scene";
 import type { ComponentDef } from "../../src/component";
 import { elementGuide, elementIndex, guideSections, languageGuide, motionGuide, picturesGuide, pickList, PICKS_HEADING, PICKS_HEADING_SHORT } from "../../src/prompt";
@@ -63,7 +57,6 @@ import { fallbackPage, fenced, PAGE_DATASETS_TEXT, PAGE_REPEAT_TEXT, PAGE_TEXT, 
 import { PRESSES_SAVED, PRESSES_SAVED_RESULT, widgetFailedText, widgetFixLead, WIDGET_REPEAT_TEXT, widgetText, writeWidget } from "./widget-file";
 import { adapterSource, type WidgetHostName } from "./widget-hosts";
 import { loadPackedEngine, type PackedEngine } from "./widget-engine";
-import { fetchStreetTile, TILE_MAX_ZOOM, TileError, type StreetTiles } from "./tiles";
 
 export const VERSION = "0.7.0";
 export const UI_URI = "ui://sayshape/interface.html";
@@ -72,7 +65,7 @@ export const MAX_SPEC_CHARS = 20_000;
 /** How many problems go back to the model; the first few are what it needs to fix. */
 const MAX_REPORTED = 12;
 
-let components: ComponentDef[] = [...coreComponents, ...mapComponents];
+let components: ComponentDef[] = coreComponents;
 let registry = new Registry(components);
 let scenesOn = false;
 let behaviorOn = false;
@@ -98,7 +91,7 @@ export function setScenes(on: boolean): void {
 
 /** The elements the flags leave on, for the parser, the docs and the quick start. */
 function register(): void {
-  components = [...coreComponents, ...mapComponents, ...(scenesOn ? sceneComponents : [])];
+  components = [...coreComponents, ...(scenesOn ? sceneComponents : [])];
   registry = new Registry(components);
   sectionsCache.clear();
 }
@@ -558,11 +551,6 @@ export interface ServerOptions {
    * Without it, emit: is handled as before.
    */
   widgetHost?: { name: WidgetHostName; ignoreAppColors?: boolean };
-  /**
-   * Street tiles under every map (main.ts, from SAYSHAPE_PROTOMAPS_KEY): the view draws them, fetching each
-   * through fetch_tile, so the key never leaves the server. Without it, maps draw their plain outlines.
-   */
-  streets?: StreetTiles;
 }
 
 /** How long after a good interface the same spec again counts as a repeat, not a new request. */
@@ -922,38 +910,9 @@ export function createServer(opts: ServerOptions): McpServer {
     );
   }
 
-  if (opts.streets) {
-    const streets = opts.streets;
-    const coord = z.number().int().min(0).max(2 ** TILE_MAX_ZOOM - 1);
-    registerAppTool(
-      server,
-      "fetch_tile",
-      {
-        title: "Fetch a street map tile",
-        description: "Used by the SayShape interface to draw streets under maps. Not for the model.",
-        inputSchema: { z: z.number().int().min(0).max(TILE_MAX_ZOOM), x: coord, y: coord },
-        annotations: { readOnlyHint: true, openWorldHint: true },
-        // Only the interface may call it: tiles go to the screen, not into the conversation.
-        _meta: { ui: { resourceUri: UI_URI, visibility: ["app"] } },
-      },
-      async ({ z: zoom, x, y }) => {
-        try {
-          const bytes = await fetchStreetTile(streets, zoom, x, y);
-          return {
-            content: [{ type: "text", text: bytes ? `Tile ${zoom}/${x}/${y}, ${bytes.byteLength} bytes.` : `Tile ${zoom}/${x}/${y} is empty.` }],
-            structuredContent: { tile: bytes ? Buffer.from(bytes).toString("base64") : null },
-          };
-        } catch (e) {
-          return text(e instanceof TileError ? e.message : "Couldn't fetch the tile.", true);
-        }
-      },
-    );
-  }
-
   const csp = imageCsp(opts.view?.imageHosts ?? []);
   // With --adaptive-guides the view draws reports: the model is told it may write them.
-  // With street tiles the view draws them under maps: set here, with fetch_tile, so the two always agree.
-  const viewOpts: ViewOptions = { ...(opts.view ?? DEFAULT_VIEW_OPTIONS), ...(adaptiveOn ? { presets: true } : {}), ...(opts.streets ? { streets: true } : {}) };
+  const viewOpts: ViewOptions = { ...(opts.view ?? DEFAULT_VIEW_OPTIONS), ...(adaptiveOn ? { presets: true } : {}) };
   registerAppResource(server, "SayShape interface", UI_URI, { mimeType: RESOURCE_MIME_TYPE, description: "Draws a SayShape spec with the SayShape engine." }, async () => ({
     contents: [
       {

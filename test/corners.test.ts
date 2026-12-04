@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { barPath, continuousRectPath, roundRectPath, themedRectPath, traceThemedRect, CORNER_SMOOTHING } from "../src/corners";
 import { darkTheme, lightTheme, systemLightTheme, type Theme } from "../src/theme";
 import { render } from "../src/testing";
 import { FakeCanvas } from "../src/testing/canvas";
 
-const components = [...coreComponents, ...mapComponents];
+const components = [...coreComponents];
 
 const SCREENS = [
   `state name="" pick="a"\ncard\n  text "Hello" style=title\n  button "Save" variant=primary\n  button "Cancel"\n  input bind=name placeholder="Name"\n  select items=["a", "b", "c"] bind=pick\n  progress value=0.4\n  badge "New" tone=good\n  callout "Heads up" tone=warn\n`,
@@ -15,7 +14,6 @@ const SCREENS = [
   `state rows=[{m: "Jan", a: 3, b: 4}, {m: "Feb", a: 5, b: 2}]\nchart "Revenue" kind=stacked items=rows x=m y=a,b\n`,
   `state rows=[{step: "Revenue", amt: 480000}, {step: "Costs", amt: -190000}, {step: "Other", amt: 22000}]\nchart "Net" kind=waterfall items=rows x=step y=amt\n`,
   `skeleton lines=3\n`,
-  `map fit=pins controls=true\n  pin "Phoenix" lat=33.4484 lon=-112.074\n  pin "Tucson" lat=32.2226 lon=-110.9747\n`,
 ];
 
 const PATH_OPS = new Set(["beginPath", "moveTo", "lineTo", "arc", "arcTo", "bezierCurveTo", "quadraticCurveTo", "ellipse", "roundRect", "rect", "closePath"]);
@@ -251,5 +249,5 @@ describe("continuous corners", () => {
   });
 });
 
-const LIGHT_BEFORE = "a5116600c114dc65ac7fd624e496b23191aa48218b28b1e41e1812f8017fe365";
-const DARK_BEFORE = "a5116600c114dc65ac7fd624e496b23191aa48218b28b1e41e1812f8017fe365";
+const LIGHT_BEFORE = "3840c59d2cdded2d139456312a8597924b1664cbb64359981a13ef423b2bf690";
+const DARK_BEFORE = "3840c59d2cdded2d139456312a8597924b1664cbb64359981a13ef423b2bf690";

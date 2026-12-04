@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { Registry } from "../src/registry";
 import { cases } from "../eval/cases";
 import { report, runEval, summarize } from "../eval/run";
 
-const registry = new Registry([...coreComponents, ...mapComponents]);
+const registry = new Registry([...coreComponents]);
 
 /** Replies by request: each request text maps to the model's answers (first, then the fix). */
 function fakeModel(byRequest: (request: string, attempt: number) => string) {
@@ -24,9 +23,9 @@ function fakeModel(byRequest: (request: string, attempt: number) => string) {
 const config = { url: "http://model.test/v1", model: "fake" };
 
 describe("evaluation set", () => {
-  it("has 60 requests with unique ids, expecting only elements that exist", () => {
-    expect(cases).toHaveLength(60);
-    expect(new Set(cases.map((c) => c.id)).size).toBe(60);
+  it("has 59 requests with unique ids, expecting only elements that exist", () => {
+    expect(cases).toHaveLength(59);
+    expect(new Set(cases.map((c) => c.id)).size).toBe(59);
     for (const c of cases) for (const e of (c.expect ?? []).flat()) expect(registry.has(e), `${c.id}: ${e}`).toBe(true);
   });
 });

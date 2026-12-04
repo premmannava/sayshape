@@ -11,7 +11,7 @@ import type { Look } from "../../../examples/home";
 import { useSayShape } from "../sayshape/useSayShape";
 import { isSiteDark, type SayShape } from "../sayshape/runtime";
 
-const props = defineProps<{ spec: string; look: Look; label: string; map?: boolean; eager?: boolean }>();
+const props = defineProps<{ spec: string; look: Look; label: string; eager?: boolean }>();
 const emit = defineEmits<{ ready: [ui: SayShape]; action: [name: string, value: unknown]; change: [key: string] }>();
 
 const root = ref<HTMLElement | null>(null);
@@ -45,7 +45,7 @@ const { sayshape, failed } = useSayShape(canvas, (ui) => {
   ];
   emit("ready", ui);
   return () => offs.forEach((off) => off());
-}, { lazy: props.eager ? undefined : root, followSiteTheme: () => false, map: props.map, padding: "auto" });
+}, { lazy: props.eager ? undefined : root, followSiteTheme: () => false, padding: "auto" });
 
 watch(theme, () => { if (sayshape.value) applyTheme(sayshape.value); });
 watch(() => props.spec, (spec) => sayshape.value?.setSpec(spec, { resetState: true }));

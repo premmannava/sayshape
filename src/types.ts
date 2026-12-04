@@ -57,7 +57,7 @@ export interface Box extends Rect {
 /** A clickable or focusable region registered during paint. */
 export interface HitRegion {
   box: Box;
-  /** Extra detail for components with sub-regions (e.g. which country on a map). */
+  /** Extra detail for components with sub-regions (e.g. which tab). */
   detail?: unknown;
   focusable: boolean;
   /** Inside a scrolling element: the part of the screen it shows, and that element's box. The pointer only reaches the region inside it. */

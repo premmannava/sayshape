@@ -7,10 +7,9 @@ import { describe, expect, it } from "vitest";
 import { type Rendered } from "../src/testing";
 import { render } from "./teal";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { heroDrags, heroSpec, lookSpec, mortgageSpec, showcases } from "../site/examples/home";
 
-const components = [...coreComponents, ...mapComponents];
+const components = [...coreComponents];
 const show = (spec: string, width = 900) => render(spec, { width, components });
 const spec = (id: string) => showcases.find((s) => s.id === id)!.spec;
 const all = [["hero", heroSpec], ...showcases.map((s) => [s.id, s.spec]), ["mortgage", mortgageSpec], ["look", lookSpec]] as const;

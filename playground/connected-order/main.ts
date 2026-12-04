@@ -2,7 +2,6 @@
 import "@fontsource/instrument-sans/400.css";
 import "@fontsource/instrument-sans/600.css";
 import { coreComponents, SayShape } from "../../src/index";
-import { mapComponents } from "../../src/components/map";
 import { generateSpec } from "../../src/model";
 import { playgroundGuide } from "../model-guide";
 import { resultTimings, timingLines, type RunTiming } from "./timings";
@@ -12,7 +11,7 @@ declare const __SAYSHAPE_MODEL__: string;
 const configuredModel = typeof __SAYSHAPE_MODEL__ === "string" ? __SAYSHAPE_MODEL__.trim() : "";
 
 const sayshape = new SayShape(document.querySelector<HTMLCanvasElement>("#app")!, {
-  components: [...coreComponents, ...mapComponents], theme: "auto",
+  components: [...coreComponents], theme: "auto",
 });
 sayshape.setSpec('text "Your generated interface will appear here." tone=muted');
 const controls = new SayShape(document.querySelector<HTMLCanvasElement>("#generator")!, { components: coreComponents, theme: "auto" });

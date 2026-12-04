@@ -9,13 +9,12 @@
  * provider's usage report (npm run eval records them when the server sends them).
  */
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { languageGuide, guideSections, WORKED_EXAMPLES, type GuideOptions } from "../src/prompt";
 import { refineMessages, type RefineContext } from "../src/model/context";
 import type { ChatMessage } from "../src/model/stream";
 import { Registry } from "../src/registry";
 
-const all = new Registry([...coreComponents, ...mapComponents]);
+const all = new Registry([...coreComponents]);
 const est = (chars: number) => Math.round(chars / 4);
 
 const configs: Array<[string, GuideOptions]> = [

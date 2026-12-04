@@ -28,7 +28,7 @@ const REPORT = `report "Sales" data=sales filter=region
 state sales=[{month: "Jan", region: "West", amount: 1200}, {month: "Feb", region: "East", amount: 800}]
 `;
 const NONE = { base64: "", bytes: 0, gzipBytes: 0, digest: "x" };
-const STAND_IN: PackedEngine = { engine: NONE, map: NONE };
+const STAND_IN: PackedEngine = { engine: NONE };
 
 type Result = { content: Array<{ text: string }>; structuredContent?: Record<string, unknown> };
 /** A client that announced no MCP Apps: it can't draw views, so it gets the CDN page (or a widget file with --widget-dir). */
