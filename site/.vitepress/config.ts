@@ -122,7 +122,7 @@ export default defineConfig({
   themeConfig: {
     siteTitle: "SayShape",
     nav: [
-      // The live chat is linked from the home page ("Try it in your browser"), not the nav.
+      // The live chat is linked from the home page ("Try it now"), not the nav.
       { text: "Home", link: "/", activeMatch: "^/$" },
       { text: "Examples", link: "/examples/", activeMatch: "^/examples" },
       // Elements (the atlas and reference) and Status (limits) live in the docs sidebar.
