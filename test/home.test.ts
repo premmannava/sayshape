@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { type Rendered } from "../src/testing";
 import { render } from "./teal";
 import { coreComponents } from "../src/components";
-import { heroDrags, heroSpec, showcases } from "../site/examples/home";
+import { heroSteps, heroSpec, showcases } from "../site/examples/home";
 
 const components = [...coreComponents];
 const show = (spec: string, width = 900) => render(spec, { width, components });
@@ -63,46 +63,77 @@ describe("landing page demos", () => {
   });
 });
 
-describe("hero: launch budget planner", () => {
-  it("starts on budget with 797 signups", () => {
+describe("hero: splitting the dinner bill", () => {
+  /** Each person's share as the screen shows it, in cents, and the total, from the copied text. */
+  function shares(r: Rendered) {
+    const text = r.copyText();
+    const cents = (s: string) => Math.round(Number(s.replace(/[$,]/g, "")) * 100);
+    const each = [...text.matchAll(/^- (\w+), (\$[\d,.]+)$/gm)].map((m) => [m[1]!, cents(m[2]!)] as const);
+    const total = cents(/^Total: (\$[\d,.]+)$/m.exec(text)![1]!);
+    return { each: Object.fromEntries(each), sum: each.reduce((a, [, c]) => a + c, 0), total };
+  }
+
+  /** Flip the nth person's "Had drinks" switch by pressing it. */
+  function toggle(r: Rendered, index: number) {
+    const hit = r.hits.filter((h) => h.box.node.type === "switch")[index]!;
+    r.click(hit.box.x + hit.box.w / 2, hit.box.y + hit.box.h / 2);
+  }
+
+  it("starts at a 20% tip: food split five ways, drinks among the three who drank", () => {
     const r = show(heroSpec);
-    expect(r.copyText()).toContain("Projected signups: 797");
-    expect(r.copyText()).toContain("Cost per signup: $50.19");
-    expect(r.copyText()).toContain("Search brings the cheapest signups");
+    const s = shares(r);
+    // $132 / 5 = $26.40 food; $54 / 3 = $18 drinks; both plus 20%.
+    expect(s.each).toEqual({ Maya: 5328, Sam: 5328, Priya: 3168, Leo: 3168, Ana: 5328 });
+    expect(s.total).toBe(22320);
+    expect(s.sum).toBe(s.total);
+    expect(r.copyText()).toContain("Tip: $37.20");
   });
 
-  it("the cursor's drags go over budget, then back, and every number follows", () => {
+  it("the shares always add up to the bill plus tip, to the cent", () => {
+    const r = show(heroSpec, 340);
+    for (const tip of [15, 17, 18, 19, 23, 25]) {
+      r.set("tip", tip);
+      for (const flip of [3, 0, 1, 4, 2]) {
+        toggle(r, flip);
+        const s = shares(r);
+        expect(s.total, `tip ${tip}`).toBe(Math.round(18600 * (1 + tip / 100)));
+        expect(s.sum, `tip ${tip}, after flipping ${flip}`).toBe(s.total);
+      }
+    }
+  });
+
+  it("with nobody drinking, the drinks split five ways like the food", () => {
+    const r = show(heroSpec);
+    for (const i of [0, 1, 4]) toggle(r, i);
+    const s = shares(r);
+    expect(new Set(Object.values(s.each))).toEqual(new Set([4464]));
+    expect(s.sum).toBe(s.total);
+  });
+
+  it("the cursor's steps: tip down to 18%, then Leo had a drink", () => {
     for (const width of [340, 960]) {
       const r = show(heroSpec, width);
-      slideTo(r, heroDrags[0].bind, heroDrags[0].to);
-      expect(r.state.search).toBe(22000);
-      expect(r.copyText()).toContain("Over budget by $6,000.00");
-      expect(r.copyText()).toContain("Projected signups: 947");
-      slideTo(r, heroDrags[1].bind, heroDrags[1].to);
-      expect(r.state.creators).toBe(4000);
-      expect(r.copyText()).not.toContain("Over budget");
-      // 22000 / 40 + 14000 / 55 + 4000 / 70 = 861.6
-      expect(r.copyText()).toContain("Projected signups: 862");
-      expect(r.copyText()).toContain("Cost per signup: $46.40");
-      expect(r.copyText()).toContain("Search ads\t$22,000");
+      const [slide, flip] = heroSteps;
+      slideTo(r, slide.bind, slide.to);
+      expect(r.state.tip).toBe(18);
+      toggle(r, flip.index);
+      const s = shares(r);
+      // $26.40 + $54 / 4 = $39.90 for each drinker, $26.40 for Priya, all plus 18%.
+      expect(s.each.Leo).toBe(4708);
+      expect(s.each.Priya).toBe(3115);
+      expect(s.total).toBe(21948);
+      expect(s.sum).toBe(s.total);
       r.destroy();
     }
   });
 
-  it("the arrow keys move a slider as well as dragging does", () => {
+  it("the arrow keys move the tip as well as dragging does", () => {
     const r = show(heroSpec);
-    r.press({ type: "slider", text: /Search ads/ });
-    const before = r.state.search as number;
+    r.press({ type: "slider", text: /Tip/ });
     r.key("ArrowRight");
-    expect(r.state.search).toBe(before + 1000);
+    expect(r.state.tip).toBe(21);
     r.key("End");
-    expect(r.state.search).toBe(30000);
-  });
-
-  it("“Share the plan” sends a named action the page can answer", () => {
-    const r = show(heroSpec);
-    r.press({ type: "button", text: /Share the plan/ });
-    expect(r.emitted).toEqual([{ name: "share", value: undefined }]);
+    expect(r.state.tip).toBe(25);
   });
 });
 

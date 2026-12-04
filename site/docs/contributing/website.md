@@ -52,7 +52,7 @@ The engine needs a canvas, fonts and `window`, so every demo creates its instanc
 
 ## The landing page's demo
 
-The landing page's demos are saved specs in `site/examples/home.ts`, all drawn by the real engine: the hero streams its answer the way a model's response arrives, then drags two sliders through the engine's own pointer handling; the four example answers in the gallery run their specs live. `test/home.test.ts` checks that every spec parses and streams cleanly at phone and desktop widths and that its controls and numbers work. No model runs on the landing page.
+The landing page's demos are saved specs in `site/examples/home.ts`, all drawn by the real engine: the hero streams its answer the way a model's response arrives, then moves the tip slider and flips a switch through the engine's own pointer handling; the four example answers in the gallery run their specs live. `test/home.test.ts` checks that every spec parses and streams cleanly at phone and desktop widths and that its controls and numbers work. No model runs on the landing page.
 
 ## The chat page
 

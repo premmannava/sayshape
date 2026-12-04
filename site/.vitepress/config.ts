@@ -126,9 +126,8 @@ export default defineConfig({
       { text: "Playground", link: "/playground", activeMatch: "^/playground" },
       { text: "Examples", link: "/examples/", activeMatch: "^/examples" },
       // Elements (the atlas and reference) and Status (limits) live in the docs sidebar.
-      { text: "Docs", link: "/docs/", activeMatch: "^/docs/(?!integration/mcp)" },
-      // Setting it up in the AI you already use: the one install command, then every other way. Docs is the rest.
-      { text: "Install", link: "/docs/integration/mcp#install", activeMatch: "^/docs/integration/mcp" },
+      // Setting it up (docs/integration/mcp) is in the docs too, and linked from the home page.
+      { text: "Docs", link: "/docs/", activeMatch: "^/docs/" },
     ],
     socialLinks: [{ icon: "github", link: REPO, ariaLabel: "SayShape on GitHub" }],
     sidebar: { "/docs/": docsSidebar },

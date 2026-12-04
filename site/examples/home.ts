@@ -1,6 +1,6 @@
 /**
  * The specs the landing page plays and renders with the real engine: the
- * hero's launch planner, which streams in line by line, and the four
+ * hero's dinner bill split, which streams in line by line, and the four
  * example answers in the gallery below it.
  *
  * They are saved answers, written the way a model would write them; no model
@@ -20,31 +20,34 @@ export interface Look {
 
 // ---------------------------------------------------------------- hero
 
-export const heroAsk = "We have $40k to launch our app. How should we split it across channels?";
+export const heroAsk = "Dinner was $186 for 5 of us, and two of us didn't drink. What does everyone owe?";
 
-export const heroSpec = `state search=16000 social=14000 creators=10000
-derive spent={search + social + creators}
-derive signups={round(search / 40 + social / 55 + creators / 70)}
-derive split=[{channel: "Search ads", amount: search}, {channel: "Social ads", amount: social}, {channel: "Creators", amount: creators}]
-text "App launch · $40,000 budget" style=title
-grid min=140
-  stat label="Projected signups" value={number(signups)}
-  stat label="Cost per signup" value={signups ? money(spent / signups) : "–"}
-progress value={min(spent, 40000)} max=40000 label="Budget used: \${number(spent)} of $40,000" show=percent
-grid min=280
-  column
-    slider "Search ads: \${number(search)}" bind=search min=0 max=30000 step=1000
-    slider "Social ads: \${number(social)}" bind=social min=0 max=30000 step=1000
-    slider "Creators: \${number(creators)}" bind=creators min=0 max=30000 step=1000
-    callout "Over budget by {money(spent - 40000)}" detail="Lower a channel to get back to $40,000" tone=bad icon=true if={spent > 40000}
-    callout "Search brings the cheapest signups" detail="About $40 each, against $55 for social and $70 for creators" tone=info icon=true if={spent <= 40000}
-  chart "Where the money goes" kind=bar items=split x=channel y=amount format=money
-button "Share the plan" on=emit:share`;
+/**
+ * Food ($132) splits five ways; drinks ($54) split among whoever had them
+ * (everyone, if nobody did). Shares are rounded to cents and the first
+ * person takes the leftover cent, so they always add up to the total.
+ */
+export const heroSpec = `state tip=20 people=[{name: "Maya", drinks: true}, {name: "Sam", drinks: true}, {name: "Priya", drinks: false}, {name: "Leo", drinks: false}, {name: "Ana", drinks: true}]
+derive drinkers={count(people, 'drinks', true)}
+derive total={round(186 * (1 + tip / 100), 2)}
+derive raw={extend(people, 'p', {owes: round((drinkers ? 132 / 5 + (p.drinks ? 54 / drinkers : 0) : 186 / 5) * (1 + tip / 100), 2)})}
+derive split={extend(raw, 'p', {owes: p.name == "Maya" ? round(p.owes + total - sum(raw, 'owes'), 2) : p.owes})}
+text "Dinner for five" style=title
+text "$132 of food split five ways, and $54 of drinks split between whoever had them." style=caption tone=muted
+slider "Tip: {tip}%" bind=tip min=15 max=25 step=1
+list
+  each items=people as=p
+    list-item "{p.name}" trailing="{money(find(split, 'name', p.name).owes)}"
+      switch "Had drinks" bind=p.drinks
+grid min=120
+  stat label="Bill" value="$186.00"
+  stat label="Tip" value={money(total - 186)}
+  stat label="Total" value={money(total)}`;
 
-/** The two drags the hero's cursor makes: Search up past the budget, then Creators down to fit it again. */
-export const heroDrags = [
-  { bind: "search", to: 22000 },
-  { bind: "creators", to: 4000 },
+/** What the hero's cursor does once the answer is drawn: the tip down to 18%, then Leo had a drink after all. */
+export const heroSteps = [
+  { kind: "slide", bind: "tip", to: 18 },
+  { kind: "toggle", index: 3 },
 ] as const;
 
 // ---------------------------------------------------------------- showcases
