@@ -19,7 +19,7 @@
  * or CLI help (Claude's custom connectors article, ChatGPT's developer mode
  * article, Antigravity's MCP docs, `claude mcp add --help`, `codex mcp add`).
  */
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { withBase } from "vitepress";
 import HomeHero from "./HomeHero.vue";
 import HomeShowcases from "./HomeShowcases.vue";
@@ -43,53 +43,6 @@ function onMortgageChange(key: string) {
   if (now - lastMortgage > 500) mortgageChanges.value++;
   lastMortgage = now;
 }
-
-// ---------------------------------------------------------------- measured results
-// Medians of the seven recordings the compare page plays
-// (site/public/compare/anthropic_claude-sonnet-5.5): tokens are estimated as
-// characters ÷ 4; time is until each answer finished. The headline ratios come
-// from the unrounded medians (1,299 / 171 tokens; 13.18 s / 2.43 s).
-const numbers = [
-  { headline: 7.6, what: "fewer output tokens than HTML", note: "Median estimated output tokens per screen, across 7 recorded tasks", unit: "", digits: 0, accent: true, rows: [["SayShape", 171], ["A2UI", 628], ["HTML", 1299]] as const },
-  { headline: 5.4, what: "faster for the model to finish writing", note: "Median time until the model's output was complete, across the same 7 tasks", unit: " s", digits: 1, accent: false, rows: [["SayShape", 2.4], ["HTML", 13.2], ["A2UI", 17.2]] as const },
-];
-// The numbers count up once, when they scroll into view. They start at their
-// final values, so the built page (and reduced motion) shows the real numbers.
-const progress = ref(1);
-const numbersEl = ref<HTMLElement | null>(null);
-let observer: IntersectionObserver | null = null;
-let frame = 0;
-const ease = (t: number) => 1 - (1 - t) ** 3;
-const fmt = (n: number, d: number) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-const counted = computed(() =>
-  numbers.map((n) => {
-    const k = ease(progress.value);
-    const max = Math.max(...n.rows.map((r) => r[1]));
-    return {
-      ...n,
-      shown: `${fmt(n.headline * k, 1)}×`,
-      bars: n.rows.map(([name, v]) => ({ name, mine: name === "SayShape", value: `${fmt(v, n.digits)}${n.unit}`, width: `${Math.max(1.5, (v / max) * 100 * k)}%` })),
-    };
-  }),
-);
-const still = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-onMounted(() => {
-  if (!numbersEl.value || typeof IntersectionObserver === "undefined" || still()) return;
-  progress.value = 0;
-  observer = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    observer?.disconnect();
-    observer = null;
-    const start = performance.now();
-    const step = (now: number) => {
-      progress.value = Math.min(1, (now - start) / 1400);
-      if (progress.value < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-  }, { threshold: 0.25 });
-  observer.observe(numbersEl.value);
-});
-onBeforeUnmount(() => { observer?.disconnect(); cancelAnimationFrame(frame); });
 
 // ---------------------------------------------------------------- integrations
 
@@ -205,29 +158,6 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
             <span v-if="mortgageChanges === 0">Drag a slider or pick a term. The payment updates on the screen.</span>
             <span v-else><strong>{{ mortgageChanges }} {{ mortgageChanges === 1 ? "change" : "changes" }}</strong> · 0 new AI messages</span>
           </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4 · Measured results -->
-    <section id="measured" class="band" aria-labelledby="numbers-title">
-      <div class="wrap">
-        <div class="head"><h2 id="numbers-title">Less to generate. <em>More to interact with.</em></h2></div>
-        <div ref="numbersEl" class="numbers">
-          <article v-for="n in counted" :key="n.what" class="number">
-            <p class="big"><span class="ratio" :class="{ accent: n.accent }">{{ n.shown }}</span><span class="what">{{ n.what }}</span></p>
-            <div class="bars">
-              <div v-for="b in n.bars" :key="b.name" class="bar" :class="{ mine: b.mine }">
-                <span class="bar-name">{{ b.name }}</span><span class="bar-value">{{ b.value }}</span>
-                <span class="bar-track"><span class="bar-fill" :style="{ width: b.width }"></span></span>
-              </div>
-            </div>
-            <p class="note">{{ n.note }}</p>
-          </article>
-        </div>
-        <div class="method">
-          <p>A limited recorded comparison: 7 tasks, each answered by Claude Sonnet 5.5 in SayShape, HTML and A2UI (November 2026). It measures the model's output only, not drawing time or your app's speed, and results vary by task and model.</p>
-          <p class="method-links"><a :href="href('/compare')">Watch the recordings →</a><a :href="href('/docs/architecture/limitations#measured-results')">How it was measured →</a></p>
         </div>
       </div>
     </section>
@@ -377,25 +307,6 @@ h1 { margin: 0; font-size: clamp(50px, 7vw, 104px); line-height: 0.95; letter-sp
 .counter svg { flex: none; color: var(--vp-c-brand-1) }
 .counter strong { color: var(--vp-c-text-1) }
 
-/* 4 · Numbers */
-.numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
-.number { padding: clamp(22px, 3vw, 34px); border: 1px solid var(--vp-c-divider); border-radius: 22px; background: var(--vp-c-bg) }
-.big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 }
-.ratio { font-family: var(--sayshape-display); font-weight: 600; font-size: clamp(60px, 7vw, 96px); line-height: 0.9; color: var(--vp-c-text-1); font-variant-numeric: tabular-nums }
-.ratio.accent { color: var(--ss-coral) }
-.what { max-width: 18ch; font-size: 17px; font-weight: 600; line-height: 1.3 }
-.bars { display: flex; flex-direction: column; gap: 12px; margin-top: 26px }
-.bar { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; font-size: 14px; color: var(--vp-c-text-2) }
-.bar.mine { color: var(--vp-c-text-1); font-weight: 600 }
-.bar-track { grid-column: 1 / -1; height: 12px; border-radius: 999px; background: var(--vp-c-bg-alt); overflow: hidden }
-.bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--ss-bar) }
-.bar.mine .bar-fill { background: var(--vp-c-text-1) }
-.number:first-child .bar.mine .bar-fill { background: var(--ss-coral) }
-.note { margin: 14px 0 0; font-size: 13px; color: var(--vp-c-text-2) }
-.method { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 16px; padding: 14px 18px; border: 1px solid var(--vp-c-divider); border-radius: 14px; font-size: 14px; line-height: 1.5; color: var(--vp-c-text-2) }
-.method p { margin: 0; flex: 1 1 420px }
-.method-links { display: flex; flex-wrap: wrap; gap: 6px 18px; flex: 0 1 auto !important; font-weight: 600 }
-
 /* 5 · Integrations */
 .paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
 .path { display: flex; flex-direction: column; gap: 16px; padding: clamp(22px, 3vw, 32px); border: 1px solid var(--vp-c-divider); border-radius: 24px; background: var(--ss-card) }
@@ -449,7 +360,7 @@ h1 { margin: 0; font-size: clamp(50px, 7vw, 104px); line-height: 0.95; letter-sp
   .control { grid-template-columns: minmax(0, 1fr) }
 }
 @media (max-width: 860px) {
-  .numbers, .paths { grid-template-columns: minmax(0, 1fr) }
+  .paths { grid-template-columns: minmax(0, 1fr) }
   .pillars { grid-template-columns: minmax(0, 1fr); gap: 18px }
 }
 /* Phone */
@@ -463,9 +374,6 @@ h1 { margin: 0; font-size: clamp(50px, 7vw, 104px); line-height: 0.95; letter-sp
   .after { padding: 10px; border-radius: 18px }
   .after-head { margin: 4px 4px 10px }
   .after-live { border-radius: 12px }
-  .number { padding: 18px }
-  .ratio { font-size: 52px }
-  .numbers { gap: 12px }
       .closing { border-radius: 22px }
   .closing .cta .btn { flex: 1 1 auto; justify-content: center }
 }

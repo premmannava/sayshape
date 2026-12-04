@@ -125,7 +125,6 @@ export default defineConfig({
       { text: "Chat", link: "/chat", activeMatch: "^/chat" },
       { text: "Playground", link: "/playground", activeMatch: "^/playground" },
       { text: "Examples", link: "/examples/", activeMatch: "^/examples" },
-      { text: "Compare", link: "/compare", activeMatch: "^/compare" },
       // Elements (the atlas and reference) and Status (limits) live in the docs sidebar.
       { text: "Docs", link: "/docs/", activeMatch: "^/docs/(?!integration/mcp)" },
       // Setting it up in the AI you already use: the same page the homepage's "Set up SayShape" opens.
@@ -147,8 +146,6 @@ export default defineConfig({
       md.use(sayShapeLivePlugin);
     },
   },
-  // A2UI's renderer is made of custom elements (a2ui-surface and the basic catalog's), drawn by the compare page.
-  vue: { template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith("a2ui-") } } },
   vite: {
     resolve: {
       alias: { "@sayshape": here("../../src") },
