@@ -59,7 +59,7 @@ export interface WidgetOptions {
   /** --scene, --behavior: the experimental elements the engine registers. */
   scenes?: boolean;
   behavior?: boolean;
-  /** --adaptive-guides: report blocks expand into ordinary elements (the engine's presets). */
+  /** Adaptive guides: report blocks expand into ordinary elements (the engine's presets). */
   presets?: boolean;
   /** False with --no-select-text: the engine adds no text layer. Absent means on. */
   selectText?: boolean;

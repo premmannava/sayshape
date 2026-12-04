@@ -2,14 +2,13 @@
  * Capability guides (src/capabilities.ts): the map, the assembler, what each
  * host offers, and the screens written from them working when used. Everything
  * here is deterministic: no model runs. Whether a model picks the right
- * capabilities on its own is for a live run (scripts/adaptive-smoke.ts).
+ * capabilities on its own needs a live model run, which this test doesn't do.
  */
 import { describe, expect, it } from "vitest";
 import { assembleGuide, availableCapabilities, CAPABILITIES, capabilityElements, languageMap, problemsText, sceneElements } from "../src/capabilities";
 import { CATEGORIES, type ComponentDef } from "../src/component";
 import { coreComponents } from "../src/components";
 import { sceneComponents } from "../src/components/scene";
-import { slideComponents } from "../src/components/slides";
 import { parse } from "../src/parser";
 import { languageGuide, WORKED_EXAMPLES } from "../src/prompt";
 import { Registry } from "../src/registry";
@@ -23,7 +22,7 @@ const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents];
 const names = (r: Registry) => r.all().map((c) => c.type);
 
 describe("coverage: no registered element can be missed", () => {
-  for (const [label, reg] of [["core", core], ["core + scene", everything], ["slides alone", new Registry([...coreComponents.filter((c) => c.type !== "deck" && c.type !== "slide"), ...slideComponents])]] as const) {
+  for (const [label, reg] of [["core", core], ["core + scene", everything], ["slides alone", new Registry([...coreComponents.filter((c) => c.type !== "deck" && c.type !== "slide"), ...coreComponents.filter((c) => c.type === "deck" || c.type === "slide")])]] as const) {
     it(`${label}: every element is in a capability, and named in the map`, () => {
       const reachable = new Set(CAPABILITIES.flatMap((c) => capabilityElements(reg, c.name)));
       const map = languageMap(reg, { presets: true, behavior: true });

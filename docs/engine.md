@@ -149,7 +149,7 @@ The playground's behavior samples (`?behavior=1`, and `&scene=1` for the last tw
 
 ## Slides
 
-`deck` and `slide` are ordinary elements, in `coreComponents` like `carousel` or `dialog`, with no flag to turn on ([the language](language.md#slide-decks)). `sayshape/slides` exports the same two as `slideComponents`, for hosts that import them on their own; registering them twice does no harm, since a registry keeps one definition per type.
+`deck` and `slide` are ordinary elements, in `coreComponents` like `carousel` or `dialog`, with no flag to turn on and no separate entry point ([the language](language.md#slide-decks)). Import them from `sayshape` with the rest of `coreComponents`.
 
 A slide is the first element whose height doesn't come from what's in it, and the first that draws its children at a size of its own. Two optional hooks on `ComponentDef` make that possible, and any element may use them:
 
@@ -158,7 +158,7 @@ A slide is the first element whose height doesn't come from what's in it, and th
 
 Both hooks are free for every other element: the engine does nothing extra when they're missing.
 
-**The theme's slide tokens.** `Theme.slide` holds `space`, `radius`, `text` and `control` (the same shapes as the theme's own, but larger, because a slide is laid out 960 px wide and then scaled), and `heading`, the size of the opening slide's title (`cover`) and of every other slide's (`slide`). A theme without `slide` isn't broken: `slideTokens(theme)` (from `sayshape/slides`) scales the theme's own tokens up by 1.6 (headings 2.0 and 1.36 times the display size). `lightTheme` and `darkTheme` (which share the base tokens: body 24, display 52) and the Studio themes (display 54) all set their own; the website's Themes page lists them. Inside a slide the theme also carries `zoom` (how much larger than the screen's its type is), which elements with sizes of their own, such as a stat's figure, scale by; hosts never set it.
+**The theme's slide tokens.** `Theme.slide` holds `space`, `radius`, `text` and `control` (the same shapes as the theme's own, but larger, because a slide is laid out 960 px wide and then scaled), and `heading`, the size of the opening slide's title (`cover`) and of every other slide's (`slide`). A theme without `slide` isn't broken: the engine scales the theme's own tokens up by 1.6 (headings 2.0 and 1.36 times the display size). `lightTheme` and `darkTheme` (which share the base tokens: body 24, display 52) and the Studio themes (display 54) all set their own; the website's Themes page lists them. Inside a slide the theme also carries `zoom` (how much larger than the screen's its type is), which elements with sizes of their own, such as a stat's figure, scale by; hosts never set it.
 
 **Host options for decks.** `theme.deck` is for hosts: `logo` is an image address (from the page's origin or `imageHosts`) drawn small at the bottom left of every slide, and `square: true` draws slides without their rounded frame, for pictures that fill a page. To save a deck as pages, `picture({ width, state, frame, theme })` draws a copy of the screen at another width, with other state (`{ page: 3 }`) and cut down to the first element `frame` accepts, in another theme: the MCP view saves a PDF or a PowerPoint file this way, a picture of each slide. The options are described in the comment on `picture()` in `src/engine.ts`.
 

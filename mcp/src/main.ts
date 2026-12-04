@@ -2,6 +2,8 @@
 /**
  * Runs the SayShape MCP server.
  *
+ *   sayshape-mcp install         add the server to the AI apps on this computer (install.ts); uninstall
+ *                                takes it out again
  *   sayshape-mcp                 stdio, for Claude Desktop, Claude Code, VS Code, Goose…
  *   sayshape-mcp --data file.db  also let the model query a SQLite database (read-only)
  *   sayshape-mcp --theme-picker  show a theme selector above interfaces (off by default)
@@ -19,10 +21,8 @@
  *   sayshape-mcp --select-touch    let a long press on a touch screen select a word (off by default for now)
  *   sayshape-mcp --scene         experimental: let models paint pictures and animations (off by default)
  *   sayshape-mcp --logo https://cdn.example.com/logo.png   a logo in the corner of every slide of a deck
- *                                (slide decks need no flag; --slides is accepted and does nothing)
+ *                                (slide decks need no flag)
  *   sayshape-mcp --behavior      experimental: rules that tick and, with --scene, shapes people drag (off by default)
- *   sayshape-mcp --adaptive-guides  does nothing: models always get a small map of SayShape up front (reports
- *                                writable at once) and one sayshape_docs call for the rest; kept so existing setups start
  *   sayshape-mcp --image-hosts cdn.example.com,*.images.example.com
  *                                the only hosts images may load from (https only; left out, the sites
  *                                models know image addresses on, COMMON_IMAGE_HOSTS in src/images.ts)
@@ -56,6 +56,8 @@
  */
 import { access, mkdir, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
+import { homedir } from "node:os";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { basename, resolve } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -67,6 +69,7 @@ import { McpResultStore } from "./mcp-results";
 import { createHttp, dataRefusal, listen, parseHttpArgs, startupLine } from "./http";
 import { loadPackedEngine } from "./widget-engine";
 import { WIDGET_HOST_NAMES, isWidgetHost, widgetHostRefusal, type WidgetHostName } from "./widget-hosts";
+import { runInstaller, systemContext } from "./install";
 
 // dist/server.js and dist/ui.html sit side by side.
 const UI_PATH = fileURLToPath(new URL("./ui.html", import.meta.url));
@@ -87,14 +90,34 @@ function logClient(server: McpServer): McpServer {
   return server;
 }
 
+/** `install` and `uninstall` set the server up in the apps on this computer instead of running it. */
+async function installer(mode: "install" | "uninstall", args: string[]): Promise<void> {
+  const tty = process.stdin.isTTY === true && process.stdout.isTTY === true;
+  let rl: ReturnType<typeof createInterface> | undefined;
+  const ask = tty ? (q: string) => (rl ??= createInterface({ input: process.stdin, output: process.stdout })).question(q) : undefined;
+  try {
+    process.exitCode = await runInstaller(mode, args, systemContext(homedir(), ask));
+  } finally {
+    rl?.close();
+  }
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args[0] === "install" || args[0] === "uninstall") return installer(args[0], args.slice(1));
   if (args.includes("--help") || args.includes("-h")) {
     console.error([
+      "Usage: sayshape-mcp install [app] [--yes]   add SayShape to the AI apps on this computer (Claude Desktop,",
+      "                                            Claude Code, Codex, Cursor, VS Code, Antigravity); asks first",
+      "       sayshape-mcp uninstall [app] [--yes] take it out again",
+      "       sayshape-mcp install --help          more on both",
+      "",
+      "Run with no command, it is the MCP server itself, on stdio (what the apps start):",
+      "",
       "Usage: sayshape-mcp [--data database.db] [--mcp-result result.json ...]",
       "                    [--http [port] [--host address] [--rate-limit n] [--trust-proxy [hops]] [--allow-public-data]]",
       "                    [--theme-picker] [--theme teal|purple|blue|neutral|studio|system] [--accent color | --colors list]",
-      "                    [--no-model-colors] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--scene] [--behavior] [--layout-first] [--adaptive-guides] [--logo <https url>]",
+      "                    [--no-model-colors] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--scene] [--behavior] [--layout-first] [--logo <https url>]",
       "                    [--image-hosts host1,host2,... | --no-image-hosts] [--widget-dir folder [--widget-inline] [--widget-host name]]",
       "",
       "  --widget-dir <folder>  for chat apps that can't draw interfaces but can show a widget made from a file:",
@@ -132,11 +155,8 @@ async function main(): Promise<void> {
       "  --select-touch    let a long press on a touch screen select a word, with the phone's own handles (off by default until checked on real phones)",
       "  --scene          experimental: scenes, pictures and animations the model paints (off by default)",
       "  --logo <url>     an https image drawn small in the corner of every slide of a deck (its host is allowed like --image-hosts)",
-      "  --slides         does nothing: slide decks (deck, slide) are always on; kept so existing setups still start",
       "  --behavior       experimental: rules that tick (timers, simulations) and, with --scene, dragging (off by default)",
       "  --layout-first   tell models to write the layout first and the data last, so an interface draws while it is written (off by default)",
-      "  --adaptive-guides  does nothing: models always get a small map of SayShape up front, with reports writable at once,",
-      "                   and one sayshape_docs call for the rest; kept so existing setups still start",
       "  --image-hosts    the only hosts images may load from, comma-separated; *.example.com allows its subdomains",
       "                   (https only, and the host must send CORS headers; left out, images load from the",
       "                   well-known sites models know addresses on, such as upload.wikimedia.org and images.unsplash.com)",

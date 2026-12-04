@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "../src/component";
 import { coreComponents } from "../src/components";
 import { sceneComponents } from "../src/components/scene";
-import { slideComponents } from "../src/components/slides";
 import { deviceComponents } from "../src/components/device";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
@@ -19,7 +18,6 @@ import type { Box } from "../src/types";
 import { exampleSpec as exampleOf } from "./examples";
 import { textOverflows } from "./overflow";
 
-// deck and slide are in coreComponents; the slides entry point lists the same two.
 const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents, ...deviceComponents];
 
 /**
@@ -29,7 +27,7 @@ const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents, ...deviceCom
  */
 const SCENE_TYPES = new Set(sceneComponents.map((c) => c.type));
 /** Slides draw a slide, and everything on it, scaled to fit (childTransform), which the text check can't follow either. */
-const SLIDE_TYPES = new Set(slideComponents.map((c) => c.type));
+const SLIDE_TYPES = new Set(["deck", "slide"]);
 /** A device draws its screen, and everything on it, scaled to fit (childTransform) too. */
 const DEVICE_TYPES = new Set(deviceComponents.map((c) => c.type));
 const registry = new Registry(ALL);

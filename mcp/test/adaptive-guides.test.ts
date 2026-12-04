@@ -1,13 +1,11 @@
 /**
- * Adaptive guides, on by default (--adaptive-guides is still accepted and does
- * nothing): show_interface's description carries the map of the language (with
+ * Adaptive guides, on by default: show_interface's description carries the map of the language (with
  * the report syntax, where reports are drawn) in place of the quick start, and
  * sayshape_docs answers every capability and element asked for in one guide.
  * setAdaptiveGuides(false) still gives what the server said before.
  *
  * Sizes here are characters of what tools/list advertises (descriptions and
- * input schemas together); token counts come from `npm run adaptive:size` in
- * the repository root, which counts the same text with a tokenizer.
+ * input schemas together).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
