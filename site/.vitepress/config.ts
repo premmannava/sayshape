@@ -13,7 +13,7 @@ const REPO = "https://github.com/premmannava/sayshape";
 const BASE = process.env.SITE_BASE ?? "/sayshape/";
 const SITE_URL = `https://premmannava.github.io${BASE}`;
 const TITLE = "SayShape";
-const DESCRIPTION = "A UI language for AI models to write, and a canvas engine that renders it: parser, layout, painting, state and input of its own.";
+const DESCRIPTION = "SayShape is an open-source generative UI library: your AI answers with interactive screens people can use, instead of text. Free and MIT licensed.";
 
 
 /** A page's own address, written the way the sitemap writes it: an index page as its folder, any other as .html. */

@@ -3,7 +3,7 @@ layout: page
 pageClass: landing
 title: Let your AI show, not tell
 titleTemplate: SayShape
-description: SayShape lets the AI you already use answer with an interface you can work with, drawn on the screen as the model writes it. Open source.
+description: Some answers are easier to see than to read. SayShape is an open-source generative UI library that lets your AI answer with screens you can use. Free and MIT licensed.
 ---
 
 <Landing />
