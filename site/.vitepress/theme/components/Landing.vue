@@ -59,6 +59,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
           </div>
           <p id="install-note" class="note">Finds Claude, Cursor, VS Code, Claude Code and Codex on your computer and sets them up. Needs Node.js 20+.</p>
           <p class="quiet">On Claude on the web or ChatGPT, add <code class="addr">{{ PUBLIC_MCP }}</code> as a custom connector. <a :href="href('/docs/integration/mcp')">Setup for every app</a></p>
+          <p class="try"><a :href="href('/chat')">Try it in your browser, no install needed →</a></p>
         </div>
       </div>
       <HomeHero class="hero-demo" />
@@ -118,6 +119,7 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 .install { margin-top: 40px }
 .note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--vp-c-text-2) }
 .quiet { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--vp-c-text-2) }
+.try { margin: 20px 0 0; font-size: 15px; font-weight: 500 }
 .addr { padding: 0; background: none; font: 13px var(--vp-font-family-mono); color: var(--vp-c-text-1); overflow-wrap: anywhere }
 
 .cmd { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 56px; padding: 6px 6px 6px 20px; border-radius: 12px; background: var(--ss-code-bg) }

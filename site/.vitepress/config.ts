@@ -122,7 +122,8 @@ export default defineConfig({
   themeConfig: {
     siteTitle: "SayShape",
     nav: [
-      { text: "Chat", link: "/chat", activeMatch: "^/chat" },
+      // The live chat is linked from the home page ("Try it in your browser"), not the nav.
+      { text: "Home", link: "/", activeMatch: "^/$" },
       { text: "Examples", link: "/examples/", activeMatch: "^/examples" },
       // Elements (the atlas and reference) and Status (limits) live in the docs sidebar.
       // Setting it up (docs/integration/mcp) is in the docs too, and linked from the home page.
