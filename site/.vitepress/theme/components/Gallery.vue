@@ -11,7 +11,7 @@ import { highlightSpec } from "../sayshape/highlight";
 import type { HostEvent } from "../sayshape/events";
 import ExampleLive from "./ExampleLive.vue";
 
-const CATEGORIES: Category[] = ["Money", "Shopping", "Dashboards", "Plans"];
+const CATEGORIES: Category[] = ["Everyday", "Money", "Shopping", "Dashboards", "Plans"];
 const filter = ref<Category | "All">("All");
 const shown = computed(() => examples.filter((e) => filter.value === "All" || e.category === filter.value));
 

@@ -9,7 +9,7 @@ import { samples } from "../../../../playground/samples";
 export interface Source { key: string; title: string; spec: string; group: string }
 
 /** The picker's groups, in the order shown. Samples this file doesn't place go under the last one. */
-export const SOURCE_GROUPS = ["Money", "Shopping", "Dashboards", "Plans", "Single elements", "More"] as const;
+export const SOURCE_GROUPS = ["Everyday", "Money", "Shopping", "Dashboards", "Plans", "Single elements", "More"] as const;
 const OTHER = "More";
 
 /** Where each development sample goes. Gallery examples carry their own category. */

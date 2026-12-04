@@ -11,7 +11,7 @@
  * example (playground/connected-order/monthly-budget.sayshape).
  */
 
-export type Category = "Money" | "Shopping" | "Dashboards" | "Plans";
+export type Category = "Everyday" | "Money" | "Shopping" | "Dashboards" | "Plans";
 
 export interface Example {
   id: string;
@@ -24,6 +24,122 @@ export interface Example {
   simulated?: string;
   spec: string;
 }
+
+const cafe: Example = {
+  id: "cafe-order",
+  title: "Café order",
+  prompt: "Let me pick a drink at the café and order it",
+  category: "Everyday",
+  simulated: "Ordering shows a message. Nothing is sent.",
+  spec: `state drink="Flat white" size="Medium" milk="Oat" cups=1
+derive base={drink == 'Espresso' ? 3 : drink == 'Flat white' ? 4.25 : drink == 'Iced latte' ? 5 : 4.5}
+derive bump={size == 'Small' ? -0.5 : size == 'Large' ? 0.75 : 0}
+derive total={(base + bump + (milk == 'Oat' ? 0.6 : 0)) * cups}
+image "Two lattes with leaf art on a café table" src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=70&auto=format&fit=crop" ratio=16:9
+  text "Corner Café" style=title
+  text "Pick a drink, then make it yours"
+text "Today's drinks" weight=semibold
+grid min=150 gap=12
+  image "A small cup of espresso on a saucer" src="https://images.unsplash.com/photo-1572286258217-40142c1c6a70?w=800&q=70&auto=format&fit=crop" ratio=4:3
+    text "Espresso" weight=semibold
+    button "{drink == 'Espresso' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Espresso'"
+  image "A flat white with leaf art" src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=70&auto=format&fit=crop" ratio=4:3
+    text "Flat white" weight=semibold
+    button "{drink == 'Flat white' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Flat white'"
+  image "An iced latte in a tall glass" src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=800&q=70&auto=format&fit=crop" ratio=4:3
+    text "Iced latte" weight=semibold
+    button "{drink == 'Iced latte' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Iced latte'"
+  image "A cup of black filter coffee from above" src="https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=70&auto=format&fit=crop" ratio=4:3
+    text "Filter coffee" weight=semibold
+    button "{drink == 'Filter coffee' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Filter coffee'"
+card
+  text "{drink}" style=title
+  segmented bind=size options="Small,Medium,Large"
+  select "Milk" items={['Whole', 'Oat', 'None']} bind=milk
+  stepper "Cups" bind=cups min=1 max=6
+  stat label="Total" value={money(total)} tone=accent
+  button "Order {plural(cups, 'cup')}" on="emit:order:{drink};notify:'Sent to the counter'"`,
+};
+
+const brew: Example = {
+  id: "brew-guide",
+  title: "Brew guide",
+  prompt: "Help me choose how to brew coffee at home",
+  category: "Everyday",
+  spec: `state method="Pour over"
+derive grind={method == 'Espresso' ? 'Fine' : method == 'Pour over' ? 'Medium' : 'Coarse'}
+derive ratio={method == 'Espresso' ? '1 : 2' : method == 'Pour over' ? '1 : 16' : '1 : 12'}
+derive time={method == 'Espresso' ? '30 seconds' : method == 'Pour over' ? '3 minutes' : '4 minutes'}
+derive taste={method == 'Espresso' ? 'Small, strong and syrupy' : method == 'Pour over' ? 'Clean and bright' : 'Full and rich'}
+text "How do you like to brew?" style=title
+segmented bind=method options="Espresso,Pour over,French press"
+image "Ground coffee in an espresso portafilter" src="https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'Espresso'}
+  text "Espresso" style=title
+  text "{taste}"
+image "A barista pouring hot water over coffee in a filter" src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'Pour over'}
+  text "Pour over" style=title
+  text "{taste}"
+image "A French press on a café table by a window" src="https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'French press'}
+  text "French press" style=title
+  text "{taste}"
+card
+  details
+    detail "Grind" value="{grind}"
+    detail "Coffee to water" value="{ratio}"
+    detail "Brew time" value="{time}"
+  text "Fresh beans, ground just before brewing, taste best." tone=muted icon=info`,
+};
+
+const recipe: Example = {
+  id: "avocado-toast",
+  title: "Weekend recipe",
+  prompt: "A breakfast recipe I can scale for guests, with a checklist",
+  category: "Everyday",
+  spec: `state servings=2
+state items=[{id: 1, name: "eggs", per: 1, unit: "", have: false}, {id: 2, name: "ripe avocados", per: 0.5, unit: "", have: true}, {id: 3, name: "slices of sourdough", per: 1, unit: "", have: false}, {id: 4, name: "baby spinach", per: 30, unit: "g", have: true}, {id: 5, name: "lemon juice", per: 0.5, unit: "tbsp", have: false}]
+image "Toast topped with avocado, halved soft eggs and spinach" src="https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=800&q=70&auto=format&fit=crop" ratio=16:9
+  text "Avocado toast with soft eggs" style=title
+  text "15 minutes · serves {servings}"
+stepper "Servings" bind=servings min=1 max=12
+text "Ingredients" weight=semibold
+each items=items as=i key={i.id}
+  check "{round(i.per * servings, 1)}{i.unit == '' ? '' : ' ' + i.unit} {i.name}" bind=i.have
+text "{count(items, 'have')} of {len(items)} ingredients ready" tone=muted
+list
+  list-item "1  Boil the eggs for 6 minutes, then cool them in cold water."
+  list-item "2  Toast the bread and mash the avocado with lemon juice."
+  list-item "3  Pile on the spinach, add the halved eggs and a pinch of salt."`,
+};
+
+const weekend: Example = {
+  id: "weekend-away",
+  title: "Weekend away",
+  prompt: "Help me pick a place to stay for a weekend away",
+  category: "Everyday",
+  simulated: "Reserving shows a message. Nothing is booked.",
+  spec: `state stay="Lakeside lodge" nights=2
+derive rate={stay == 'Lakeside lodge' ? 180 : stay == 'Pool villa' ? 240 : 150}
+derive total={rate * nights}
+text "Where to this weekend?" style=title
+grid min=200 gap=12
+  image "A wooden lodge with a pool and loungers at dusk" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&q=70&auto=format&fit=crop" ratio=4:3
+    text "Lakeside lodge" weight=semibold
+    text "\$180 a night"
+    button "{stay == 'Lakeside lodge' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Lakeside lodge'"
+  image "A pool villa among palm trees" src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=70&auto=format&fit=crop" ratio=4:3
+    text "Pool villa" weight=semibold
+    text "\$240 a night"
+    button "{stay == 'Pool villa' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Pool villa'"
+  image "A turquoise mountain lake with a small wooden boat" src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=800&q=70&auto=format&fit=crop" ratio=4:3
+    text "Mountain cabin" weight=semibold
+    text "\$150 a night"
+    button "{stay == 'Mountain cabin' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Mountain cabin'"
+card
+  text "{stay}" style=title
+  stepper "Nights" bind=nights min=1 max=7
+  stat label="{plural(nights, 'night')} in total" value={money(total)} tone=accent
+  button "Reserve" on="emit:reserve:{stay};notify:'Demo only: nothing was booked'"`,
+};
 
 const tip: Example = {
   id: "tip-calculator",
@@ -170,7 +286,7 @@ screen name=cart title="Your cart"
 
 const coffee: Example = {
   id: "coffee-order",
-  title: "Coffee order",
+  title: "Custom coffee",
   prompt: "Let me order a flat white my way",
   category: "Money",
   simulated: "Ordering shows a message. Nothing is sent.",
@@ -179,7 +295,7 @@ derive base={size == 'Small' ? 3.5 : size == 'Medium' ? 4.25 : 5}
 derive extras={(shots - 1) * 0.75 + (milk == 'Oat' || milk == 'Almond' ? 0.6 : 0) + (sweet ? 0.5 : 0)}
 derive total={(base + extras) * cups}
 card
-  text "Flat white" style=title
+  text "Build your coffee" style=title
   text "Single-origin espresso, steamed milk" tone=muted
   segmented bind=size options="Small,Medium,Large"
   select "Milk" items={['Whole', 'Oat', 'Almond', 'None']} bind=milk
@@ -534,6 +650,6 @@ deck bind=page footer="Northwind Outfitters"
       step "Launch the winter line" time="Jan" status=upcoming`,
 };
 
-export const examples: readonly Example[] = [tip, sales, pipeline, funds, costs, funding, cabin, org, claimFlow, launch, trip, laptop, cinema, coffee, grocery, tracking, budget, configurator, booking, storeOrders, quarterlyReview];
+export const examples: readonly Example[] = [cafe, brew, recipe, weekend, tip, sales, pipeline, funds, costs, funding, cabin, org, claimFlow, launch, trip, laptop, cinema, coffee, grocery, tracking, budget, configurator, booking, storeOrders, quarterlyReview];
 
 export const exampleById = (id: string): Example | undefined => examples.find((e) => e.id === id);

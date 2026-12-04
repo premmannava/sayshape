@@ -18,7 +18,7 @@ const { sayshape, failed } = useSayShape(canvas, (l) => {
   const off = onHostEvents(l, (e) => emit("event", e));
   l.setSpec(props.example.spec);
   return off;
-}, { lazy: props.eager ? undefined : root, today: "2026-10-21" });
+}, { lazy: props.eager ? undefined : root, today: "2026-10-21", images: true });
 
 defineExpose({ reset: () => sayshape.value?.setSpec(props.example.spec, { resetState: true }) });
 </script>
