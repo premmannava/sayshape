@@ -164,7 +164,7 @@ export interface SayShapeOptions {
    */
   selectTouch?: boolean;
   /**
-   * Experimental, opt-in behavior (docs/plans/behavior.md): `every` rules that
+   * Experimental, opt-in behavior: `every` rules that
    * change state on an interval, and dragging in scenes. Default off: the
    * language is exactly what it was.
    */

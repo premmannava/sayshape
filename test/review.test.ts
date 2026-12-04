@@ -5,7 +5,7 @@ import { sceneComponents } from "../src/components/scene";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { NESTED_CARD, reviewLayout } from "../src/review";
-import { reference } from "../eval/compare/reference";
+import reference from "./fixtures/reference-specs.json";
 import { examples } from "../site/examples/catalog";
 import { samples } from "../playground/samples";
 import { sceneSamples } from "../playground/scene-samples";
@@ -59,7 +59,7 @@ card
   it("finds no nested cards in the repo's own examples", () => {
     const specs: Array<[string, string]> = [
       ...coreComponents.concat(mapComponents, sceneComponents).filter((d) => d.example).map((d): [string, string] => [`component ${d.type}`, d.example!]),
-      ...Object.entries(reference).map(([k, v]): [string, string] => [`reference ${k}`, v.sayshape]),
+      ...Object.entries(reference).map(([k, v]): [string, string] => [`reference ${k}`, v]),
       ...examples.map((e): [string, string] => [`site ${e.id}`, e.spec]),
       ...Object.entries({ ...samples, ...sceneSamples, ...slideSamples, ...behaviorSamples, ...behaviorSceneSamples }).map(([k, s]): [string, string] => [`playground ${k}`, s.spec]),
     ];

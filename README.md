@@ -21,7 +21,6 @@ Nothing the model writes is ever run as code.</p>
 <p align="center">
   <b><a href="https://premmannava.github.io/sayshape/playground">Playground</a></b> ·
   <b><a href="https://premmannava.github.io/sayshape/examples/">Examples</a></b> ·
-  <b><a href="https://premmannava.github.io/sayshape/compare">Watch the formats race</a></b> ·
   <b><a href="https://premmannava.github.io/sayshape/docs/">Docs</a></b> ·
   <b><a href="https://premmannava.github.io/sayshape/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
 </p>

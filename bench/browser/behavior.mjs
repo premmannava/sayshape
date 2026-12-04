@@ -1,5 +1,5 @@
 /**
- * Rules ticking in a real browser (docs/plans/behavior.md): for a small
+ * Rules ticking in a real browser: for a small
  * screen and screens of about 1,000 and 5,000 elements, a rule every 16, 33
  * and 50 ms, measured over a few seconds each: ticks a second actually run,
  * frame intervals, and the engine's own work per frame (everything in

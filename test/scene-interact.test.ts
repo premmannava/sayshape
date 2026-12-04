@@ -634,7 +634,7 @@ scene "Moving" w=400 h=100 duration=2 loop=false
   });
 });
 
-/** Found by running real models' scenes through the drawing check (docs/plans/interactive-scenes-validation.md). */
+/** Found by running real models' scenes through the drawing check. */
 describe("drawing check: what real answers showed", () => {
   const review = (spec: string) => reviewScenes(parse(spec, on)).map((d) => `${d.line}: ${d.message}`);
 

@@ -11,7 +11,6 @@
  * This file holds the limits and the timing (RuleRunner). Parsing is in
  * parser.ts (parseRuleLine); running actions, and what a tick may not write,
  * is the engine's (it owns the state and knows what the person is holding).
- * Plan: docs/plans/behavior.md.
  */
 import type { Action } from "./actions";
 import { evaluate, type Scope } from "./expr";

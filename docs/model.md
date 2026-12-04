@@ -89,23 +89,6 @@ Conversation A: the person names colors once, asks for three more interfaces wit
 
 The server's text is never changed. `--note-variant`, `--description-variant`, `--note-text` and `--description-text` swap the colors argument's description or the note at the end of a result in what the model sees, so two wordings can be compared on the same models. Each conversation stops at a cap (model requests per message, per conversation, and tokens per conversation: `--max-turn-requests`, `--max-requests`, `--max-tokens`) and says so in the report. `SAYSHAPE_MODEL_URL` must be set (a real run never quietly goes to a local server); `SAYSHAPE_API_KEY` and `SAYSHAPE_PROMPT_CACHE` work as for the other evaluations, a model on another endpoint takes `--endpoint <model>=<url>` and `--key-env <model>=<VARIABLE>`, and it needs the MCP server's packages (`npm install --prefix mcp`). Results go to `eval/results/colors-<date>/`: `report.md`, `results.json`, `tools.json` (the tools as the model saw them) and every conversation in full under `transcripts/`; no key is written.
 
-## Compare it with HTML
-
-`npm run compare` asks each model for the same 30 requests twice, once in SayShape and once as an HTML fragment (markup, CSS and JavaScript, with Chart.js allowed for charts), and judges both the same way: by what's on screen and what happens when it's used.
-
-```bash
-npm run compare                                           # the model from .env.local, every request once
-npm run compare -- --models openai/gpt-4.1,qwen/qwen3-32b # several models on the same server
-npm run compare -- --runs 3                               # each request three times per model and format
-npm run compare -- --only dashboard,s1                    # some categories or request ids
-npm run compare -- --guide compact                        # SayShape's compact guide
-npm run compare -- --cache 1h                             # mark the guide for prompt caching
-```
-
-The requests (`eval/compare/tasks.ts`) cover KPIs, charts, tables, forms, calculators, dashboards, maps and two security cases, where data that looks like HTML must stay text. Every figure a check looks for is in the request. SayShape answers are rendered by the real engine and HTML answers run in jsdom; checks type into fields, press things by their visible text and read the visible text, so they mean the same for both. `eval/compare/reference.ts` holds a working answer to every request in both formats, and the tests check that each passes every check.
-
-Every answer is a first try with no repair. The report gives, per model and format: how many answers worked, checks passed, input and output tokens as the server reported them, time to the first token and in total, cost (looked up for OpenRouter models), code size, and for HTML the patterns that cost safety or theming: HTML inserted as strings, code built from strings, external scripts and fixed colors. It's written to `eval/compare/results/<date>/` with every answer.
-
 ## In your own app
 
 `sayshape/model` does what the playground does: it streams a spec from an OpenAI-compatible endpoint, removes thinking and code fences, checks the result with SayShape's parser, and asks once for a fix.
@@ -331,7 +314,7 @@ result.usage.cacheWriteTokens;  // input tokens written to it, usually on the fi
 - The cache only pays when requests keep coming before it expires. Don't add anything that changes per request (a date, a user's name) before or inside the guide: put it in the request.
 - `cachedTokens` and `cacheWriteTokens` are read from whichever fields the server uses (`prompt_tokens_details`, or Anthropic's `cache_read_input_tokens` and `cache_creation_input_tokens`), and stay `undefined` when it reports neither.
 
-`npm run eval` and `npm run compare` turn it on with `SAYSHAPE_PROMPT_CACHE=1` (or `1h`) in `.env.local`; `npm run compare -- --cache 1h` overrides that for one run, and the report shows how much input came from the cache and prices cache reads and writes at the model's own rates.
+`npm run eval` turns it on with `SAYSHAPE_PROMPT_CACHE=1` (or `1h`) in `.env.local`, and the report shows how much input came from the cache and prices cache reads and writes at the model's own rates.
 
 Putting the guide first and the request last means requests with the same guide options share a prefix, which servers with prefix caching (vLLM, llama.cpp, many hosted APIs) can reuse. That's the server's doing: SayShape builds the same text each time, but doesn't cache anything itself.
 

@@ -5,8 +5,8 @@
  *
  *   npm run build && npm run readme:hero
  *
- * Nothing in it is staged. The answers and their timings are a recording made
- * by scripts/record.ts (site/public/compare/, the same file the website's
+ * Nothing in it is staged. The answers and their timings are a recording kept
+ * in site/public/compare/ (the same file the website's
  * /compare page replays), SayShape is drawn by the engine in dist/, and the
  * HTML answer runs in a sandboxed iframe as its markup arrives. It needs the
  * network once, for fonts and for whatever scripts the HTML answer loads.
