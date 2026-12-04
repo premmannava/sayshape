@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "../../src/testing";
+import { lightTheme } from "../../src/theme";
 import { needsToolbarRow } from "../src/ui/toolbar-room";
 import { toolbarWidth } from "../src/ui/theme-selection";
 
@@ -7,8 +8,9 @@ const BAR = { w: toolbarWidth({ picker: false, copy: true, save: true, theme: "t
 // Letters 7px wide: enough to tell a short title from a long line.
 const measure = (t: string): number => t.length * 7;
 
+// Teal by name: the fake 7 px letters were chosen against its 14 px text, where they wrap the same lines.
 function needs(spec: string, width = 400): boolean {
-  const r = render(spec, { width, bareRootCard: true });
+  const r = render(spec, { width, bareRootCard: true, theme: lightTheme });
   return needsToolbarRow(r.sayshape.boxes, width, BAR, measure);
 }
 

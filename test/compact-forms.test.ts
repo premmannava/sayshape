@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AccessibleNode } from "../src/a11y/semantics";
 import { ICON_TAP } from "../src/components/input";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 import type { Box } from "../src/types";
 import { textOverflows } from "./overflow";

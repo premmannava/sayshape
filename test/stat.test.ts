@@ -8,7 +8,7 @@ import { changeDirection, SPARK_H, stat } from "../src/components/content";
 import type { PaintContext } from "../src/component";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme } from "../src/theme";
 import type { Box } from "../src/types";
 

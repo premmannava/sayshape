@@ -24,7 +24,7 @@ import { tidySpec } from "../../../src/model/clean";
 import { eventDelivery, imageName, nextChunk, outcomeOf } from "./messages";
 import { firstFamily, type ReadVar } from "./host-theme";
 import { needsToolbarRow } from "./toolbar-room";
-import { COPY_ACTION, DECK_ACTION, DEFAULT_PRESET, PRESENT_ACTION, interfaceTheme, isPresetId, MOTION_ACTION, SAVE_ACTION, TOOLBAR_PADDING, toolbarSpec, toolbarWidth, themeForPreset, type Tools } from "./theme-selection";
+import { COPY_ACTION, DECK_ACTION, DEFAULT_PRESET, PRESENT_ACTION, interfaceTheme, isPresetId, MOTION_ACTION, SAVE_ACTION, TOOLBAR_PADDING, toolbarSpec, toolbarTheme, toolbarWidth, themeForPreset, type Tools } from "./theme-selection";
 import { browserClipboard, writeClipboard } from "./clipboard";
 import { toolButton } from "./tool-button";
 import { deflated, fromDataUrl, pdfOf, pptxOf, rgbOf, toBase64, type SlidePicture } from "./deck-file";
@@ -187,7 +187,7 @@ function paintTheme(theme: Theme): void {
   canvas.style.backgroundColor = background;
   bar.style.backgroundColor = background;
   sayshape?.setTheme(faceTheme(theme));
-  themePicker?.setTheme(theme);
+  themePicker?.setTheme(toolbarTheme(theme));
 }
 
 /**
@@ -631,7 +631,7 @@ function buildToolbar(deck: boolean): void {
   bar.hidden = false;
   themePicker = new SayShape(themeCanvas, {
     components: [...coreComponents, toolButton],
-    theme: themeFor(app.getHostContext()),
+    theme: toolbarTheme(themeFor(app.getHostContext())),
     width: toolbarWidth(tools),
     padding: TOOLBAR_PADDING,
     imageHosts: [],

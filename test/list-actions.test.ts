@@ -4,7 +4,7 @@
  * under the title, so a row with a remove button stays one line.
  */
 import { describe, expect, it } from "vitest";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 
 const ITEMS = `state items=[{id: 1, name: "Groceries", cat: "Food", amount: 142}, {id: 2, name: "Gas", cat: "Travel", amount: 58}, {id: 3, name: "Dinner out", cat: "Food", amount: 86}]`;

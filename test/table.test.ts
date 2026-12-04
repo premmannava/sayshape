@@ -4,7 +4,8 @@ import { cellText, EMPTY_CELL, fitColumns, keyOf, MAX_CELL_LINES, MAX_TABLE_COLU
 import { toData } from "../src/data";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
-import { monoWidth, render, type Rendered } from "../src/testing";
+import { monoWidth, type Rendered } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme } from "../src/theme";
 import type { Value } from "../src/types";
 

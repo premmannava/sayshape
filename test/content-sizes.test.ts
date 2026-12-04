@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
 import type { ChartGeometry } from "../src/components/chart-kit";
 import { plotHeight } from "../src/components/chart-kit";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { DEFAULT_SIZES, lightTheme, sizesOf } from "../src/theme";
 import { exampleSpec } from "./examples";
 import { textOverflows } from "./overflow";

@@ -22,9 +22,9 @@ describe("the chat look in the MCP view", () => {
     expect(parseViewArgs([])).not.toHaveProperty("chatLook");
     const off = parseViewArgs(["--no-chat-look"]);
     expect(off.chatLook).toBe(false);
-    expect(encodeViewOptions({ ...DEFAULT_VIEW_OPTIONS, chatLook: false })).toBe("picker=0&theme=teal&save=1&copy=1&chat=0");
-    expect(decodeViewOptions("picker=0&theme=teal&save=1&copy=1&chat=0").chatLook).toBe(false);
-    expect(decodeViewOptions("picker=0&theme=teal&save=1&copy=1")).not.toHaveProperty("chatLook");
+    expect(encodeViewOptions({ ...DEFAULT_VIEW_OPTIONS, chatLook: false })).toBe("picker=0&theme=system&save=1&copy=1&chat=0");
+    expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1&chat=0").chatLook).toBe(false);
+    expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1")).not.toHaveProperty("chatLook");
   });
 
   it("keeps text readable (AA) on chat apps' own pages, in every preset, light and dark", () => {

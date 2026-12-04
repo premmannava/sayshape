@@ -6,7 +6,7 @@ import { layoutBubbleLabels } from "../src/components/map/labels";
 import { MAX_ZOOM, worldView, zoomAt } from "../src/components/map/viewport";
 import stateLines from "../src/components/map/states.json";
 import { lightTheme } from "../src/theme";
-import { render } from "../src/testing";
+import { render } from "./teal";
 
 const components = [...coreComponents, ...mapComponents];
 const sameCoords = `state selected="" locations=[{name:"Mesa school",lat:33.4152,lon:-111.8315,budget:1000},{name:"Mesa clinic",lat:33.4152,lon:-111.8315,budget:250},{name:"Phoenix library",lat:33.4484,lon:-112.074,budget:100}]

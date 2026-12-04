@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scroll, scrollHeight } from "../../src/components/scroll";
-import { render } from "../../src/testing";
+import { render } from "../teal";
 import { lightTheme } from "../../src/theme";
 
 const ROWS = Array.from({ length: 30 }, (_, i) => `{id: ${i}, name: "Row ${i}"}`).join(", ");

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp, h, nextTick, reactive, shallowRef, type App } from "vue";
-import { SayShape, darkTheme, lightTheme } from "../src/index";
+import { SayShape, systemDarkTheme, systemLightTheme } from "../src/index";
 import { createRecordingContext, ensurePath2D } from "../src/testing/canvas";
 import SayShapeVue, { SayShape as Named, type ThemeInput } from "../src/vue";
 
@@ -161,11 +161,11 @@ describe("sayshape/vue", () => {
   it("switches theme without recreating the engine", async () => {
     const m = mountVue({ spec: 'text "Hi"', theme: "light" });
     const engine = m.engine();
-    expect(engine.theme).toBe(lightTheme);
+    expect(engine.theme).toBe(systemLightTheme);
     const setTheme = vi.spyOn(engine, "setTheme");
     m.props.theme = "dark";
     await nextTick();
-    expect(setTheme).toHaveBeenCalledWith(darkTheme);
+    expect(setTheme).toHaveBeenCalledWith(systemDarkTheme);
     expect(m.engine()).toBe(engine);
     expect(m.root.querySelectorAll("canvas")).toHaveLength(1);
   });

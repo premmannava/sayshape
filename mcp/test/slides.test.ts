@@ -60,7 +60,7 @@ describe("slide decks in the MCP server", () => {
     expect(encodeViewOptions(parseViewArgs(["--slides"]))).toBe(encodeViewOptions(parseViewArgs([])));
     expect(encodeViewOptions(parseViewArgs([]))).not.toMatch(/slides/);
     // An old tag that still says slides=1 reads the same as one without it.
-    expect(decodeViewOptions("picker=0&theme=teal&slides=1")).toEqual(decodeViewOptions("picker=0&theme=teal"));
+    expect(decodeViewOptions("picker=0&theme=system&slides=1")).toEqual(decodeViewOptions("picker=0&theme=system"));
   });
 
   it("take a logo without --slides", () => {

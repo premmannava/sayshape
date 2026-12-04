@@ -3,8 +3,8 @@ import { controlFor, isHostTokens, seriesFromAccent, themeFromTokens, type HostT
 import { applyLook } from "../src/look";
 import { resolveThemeInput } from "../src/element/sync";
 import { contrastRatio } from "../src/scrim";
-import { darkTheme, lightTheme, type Theme } from "../src/theme";
-import { render } from "../src/testing";
+import { darkTheme, lightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
+import { render } from "./teal";
 
 /** A renewals portal's own tokens, as an Angular host would pass them to <say-shape [theme]>. */
 const PORTAL: HostTokens = {
@@ -38,12 +38,13 @@ describe("host tokens become a theme", () => {
     expect(t.radius).toEqual({ sm: 3, md: 4, lg: 5 });
     expect(t.font.family).toBe("'Source Sans 3', Arial, sans-serif");
     expect(t.text.body).toBe(15);
-    expect(t.text.title).toBe(Math.round(Math.round(20 * 15 / 14) * 18 / 20));
-    expect(t.control).toEqual({ height: 32, small: 23 });
+    expect(t.text.title).toBe(Math.round(Math.round(systemLightTheme.text.title * 15 / systemLightTheme.text.body) * 18 / 20));
+    // The compact scale over the system theme's 44 px controls.
+    expect(t.control).toEqual({ height: 35, small: 25 });
     expect(t.scale).toBe("compact");
-    // Everything not given stays SayShape's light theme, compact.
-    expect(t.colors.good).toBe(lightTheme.colors.good);
-    expect(t.space).toEqual(applyLook(lightTheme, { density: "chat" }).space);
+    // Everything not given stays SayShape's default (system) light theme, compact.
+    expect(t.colors.good).toBe(systemLightTheme.colors.good);
+    expect(t.space).toEqual(applyLook(systemLightTheme, { density: "chat" }).space);
   });
 
   it("keeps text at AA and chart colors at 3:1 against the background", () => {
@@ -70,23 +71,23 @@ describe("host tokens become a theme", () => {
     const t = themeFromTokens({ ...PORTAL, series: ["#123456", "#654321"] });
     expect(t.colors.series1).toBe("#123456");
     expect(t.colors.series2).toBe("#654321");
-    expect(t.colors.series3).toBe(lightTheme.colors.series3);
+    expect(t.colors.series3).toBe(systemLightTheme.colors.series3);
   });
 
   it("reads light or dark from the background, and follows a switch", () => {
     const dark = themeFromTokens({ background: "#1e1f22", text: "#e8e8e8", accent: "#7aa2ff" });
-    expect(dark.colors.good).toBe(darkTheme.colors.good);
+    expect(dark.colors.good).toBe(systemDarkTheme.colors.good);
     expect(contrastRatio(dark.colors.ink, dark.colors.surface)!).toBeGreaterThanOrEqual(4.5);
-    expect(themeFromTokens({ dark: true }).colors.surface).toBe(darkTheme.colors.surface);
+    expect(themeFromTokens({ dark: true }).colors.surface).toBe(systemDarkTheme.colors.surface);
   });
 
   it("ignores values that aren't plain colors, lengths or font stacks", () => {
     const t = themeFromTokens({ background: "var(--x)", text: "url(x)", accent: "#00695c80", radius: Number.NaN, fontFamily: "x; font: url(evil)", fontSize: 400 });
-    expect(t.colors.surface).toBe(lightTheme.colors.surface);
-    expect(t.colors.ink).toBe(lightTheme.colors.ink);
-    expect(t.colors.accent).toBe(lightTheme.colors.accent);
-    expect(t.radius).toEqual(applyLook(lightTheme, { density: "chat" }).radius);
-    expect(t.font.family).toBe(lightTheme.font.family);
+    expect(t.colors.surface).toBe(systemLightTheme.colors.surface);
+    expect(t.colors.ink).toBe(systemLightTheme.colors.ink);
+    expect(t.colors.accent).toBe(systemLightTheme.colors.accent);
+    expect(t.radius).toEqual(applyLook(systemLightTheme, { density: "chat" }).radius);
+    expect(t.font.family).toBe(systemLightTheme.font.family);
     expect(t.text.body).toBe(20); // clamped to 20 px
   });
 
@@ -96,7 +97,7 @@ describe("host tokens become a theme", () => {
     const t = resolveThemeInput(PORTAL);
     expect(t).not.toBe("auto");
     expect((t as Theme).colors.accent).toBe("#00695c");
-    expect(resolveThemeInput("dark")).toBe(darkTheme);
+    expect(resolveThemeInput("dark")).toBe(systemDarkTheme);
   });
 
   it("draws an interface in the host's font and colors", () => {

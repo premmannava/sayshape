@@ -8,7 +8,8 @@
 import { describe, expect, it } from "vitest";
 import { BARS_ACROSS_WIDTH, hbarRows, MAX_ACROSS_HEIGHT, inTimeOrder, MAX_HBAR_HEIGHT, type ChartGeometry } from "../src/components/chart";
 import { toData } from "../src/data";
-import { render, type Rendered } from "../src/testing";
+import { type Rendered } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 
 const PHONE = 360, DESKTOP = 1000;

@@ -9,7 +9,7 @@ import type { ChartGeometry } from "../src/components/chart";
 import { traceLine } from "../src/components/chart-kit";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
-import { render } from "../src/testing";
+import { render } from "./teal";
 
 const registry = new Registry(coreComponents);
 const RETURNS = `[{year: "2019", r: 12}, {year: "2020", r: -40}, {year: "2021", r: 25}, {year: "2022", r: -8}, {year: "2023", r: 18}]`;

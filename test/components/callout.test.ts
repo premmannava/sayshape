@@ -4,7 +4,7 @@ import { callout } from "../../src/components/callout";
 import type { PaintContext } from "../../src/component";
 import { parse } from "../../src/parser";
 import { Registry } from "../../src/registry";
-import { render } from "../../src/testing";
+import { render } from "../teal";
 import { darkTheme, lightTheme } from "../../src/theme";
 
 // The contract tests (test/contract.test.ts) already check the definition,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme, type Theme } from "../src/theme";
 import { toData } from "../src/data";
 import type { ChartGeometry } from "../src/components/chart";

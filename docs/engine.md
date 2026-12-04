@@ -273,7 +273,7 @@ To find a bug, first decide which stage it's in:
 
 ## Theming
 
-Components never use literal colors or sizes. They read design tokens from the theme: `colors`, `space`, `radius`, `font`, `text` sizes and `control` height. SayShape ships `lightTheme` and `darkTheme`, and with `theme: "auto"` it follows the page's light or dark mode.
+Components never use literal colors or sizes. They read design tokens from the theme: `colors`, `space`, `radius`, `font`, `text` sizes and `control` height. The default is the system theme below, and with `theme: "auto"` it follows the page's light or dark mode; the wrappers' `"light"` and `"dark"`, host tokens and the test renderer start from it too (`defaultTheme(dark)`). The earlier Teal look is still exported as `lightTheme` and `darkTheme`: pass one to keep it.
 
 **The system theme.** `systemLightTheme` and `systemDarkTheme` give the look of Apple's own interfaces:
 
@@ -321,7 +321,7 @@ To match the page around the interface, `themeFromTokens({ background, surface, 
 
 The playground's **Appearance** button opens a small panel for previewing the current screen in another style, and copying the setup into your app. It only changes the playground's theme, through `ui.setTheme`: the spec, state, selections and any open list or calendar stay as they are, and no model is asked again.
 
-- **Style:** Teal (SayShape's default), Purple, Blue or Neutral, each with matching light and dark colors. Neutral is grey, with firmer field and divider lines so controls stand out. Studio and System (Apple-style) switch to those themes whole, with their own font, corners and shapes.
+- **Style:** System (Apple-style, SayShape's default), Teal, Purple, Blue or Neutral, each with matching light and dark colors. Neutral is grey, with firmer field and divider lines so controls stand out. Studio and System switch to those themes whole, with their own font, corners and shapes.
 - **Mode:** Light, Dark, or System, which follows the operating system as it changes. The page around the canvas follows too.
 - **Accent color:** a color picker and a hex field (`#rgb` or `#rrggbb`; half-typed or invalid values aren't applied). SayShape uses the accent as text and strokes and as the fill behind button labels, so a color that's too close to the background is darkened (light mode) or lightened (dark mode) just enough to reach 4.5:1 contrast, and the panel says what it shows instead. The color you asked for is kept, so each mode adjusts it on its own. The label color on the accent is picked automatically. **Reset color** goes back to the style's accent; **Reset appearance** goes back to SayShape's default.
 - **Copy theme code** copies TypeScript that recreates what you see with `extendTheme`, `lightTheme`, `darkTheme` and `ui.setTheme`, using the colors actually shown (after any adjustment). For Light or Dark it sets one theme; for System it exports both and a `followSystemAppearance(ui)` function that returns a cleanup. If the clipboard isn't available, the code appears in a box to copy by hand.

@@ -48,6 +48,7 @@ export interface CreateOptions {
 
 export interface SayShapeModules {
   SayShape: typeof import("@sayshape/index").SayShape;
+  /** The theme demos draw with in the site's light and dark modes: SayShape's default (the system theme). */
   lightTheme: Theme;
   darkTheme: Theme;
   parse: typeof import("@sayshape/index").parse;
@@ -61,7 +62,7 @@ let sceneMod: Promise<typeof import("@sayshape/components/scene/index")> | null 
 export async function sayShapeModules(): Promise<SayShapeModules> {
   core ??= import("@sayshape/index");
   const m = await core;
-  return { SayShape: m.SayShape, lightTheme: m.lightTheme, darkTheme: m.darkTheme, parse: m.parse, Registry: m.Registry };
+  return { SayShape: m.SayShape, lightTheme: m.defaultTheme(false), darkTheme: m.defaultTheme(true), parse: m.parse, Registry: m.Registry };
 }
 
 export async function createSayShape(canvas: HTMLCanvasElement, opts: CreateOptions = {}): Promise<SayShape> {
@@ -73,7 +74,7 @@ export async function createSayShape(canvas: HTMLCanvasElement, opts: CreateOpti
   return new m.SayShape(canvas, {
     components,
     // The site shell decides light or dark; see watchSiteTheme.
-    theme: isSiteDark() ? m.darkTheme : m.lightTheme,
+    theme: m.defaultTheme(isSiteDark()),
     // Only the site's own origin, since the examples ship no remote images; the chat page adds the common hosts.
     imageHosts: opts.images ? [...m.COMMON_IMAGE_HOSTS] : [],
     onWarning: opts.onWarning ?? (() => {}),
