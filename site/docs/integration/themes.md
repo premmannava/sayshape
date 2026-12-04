@@ -53,7 +53,7 @@ ui.setTheme(brand);
 
 ## Trying styles
 
-The [playground](/playground) can preview a spec in four color styles and in light or dark, and copies the TypeScript to recreate a style with `extendTheme`. Styles change colors only; they're a playground feature, not part of the language, so models still can't choose colors.
+The development playground (`npm run dev`) can preview a spec in four color styles and in light or dark, and copies the TypeScript to recreate a style with `extendTheme`. Styles change colors only; they're a playground feature, not part of the language, so models still can't choose colors.
 
 ## Brand colors {#brand-colors}
 

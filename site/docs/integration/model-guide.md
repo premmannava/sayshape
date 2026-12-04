@@ -56,7 +56,7 @@ The app's own context comes last, so the part that's the same for every app stay
 
 ## The compact guide
 
-This is `languageGuide(registry, { mode: "compact" })` with every component registered, as generated for this site. The [playground](/playground) has a **Copy model guide** button with the playground's version, for trying SayShape in any chat assistant.
+This is `languageGuide(registry, { mode: "compact" })` with every component registered, as generated for this site. The development playground (`npm run dev`) has a **Copy model guide** button with its own version, for trying SayShape in any chat assistant.
 
 ::: details Show the compact guide
 <!--@include: ../../.generated/guide-compact.md-->

@@ -8,7 +8,7 @@ description: Generating SayShape specs with a model. The development playground'
 SayShape doesn't include a model. It works with any server that speaks the OpenAI chat completions format: LM Studio, Ollama, vLLM or llama.cpp on your own machine, or hosted APIs such as DeepSeek, OpenAI and OpenRouter.
 
 ::: info Generating on this website
-The website runs no model: its demos replay saved specs, and the playground runs saved and edited specs. To answer questions about spreadsheets from a hosted site without exposing an API key, `worker/` in the repository has a small proxy (a Cloudflare Worker) that holds the key, calls one fixed model and only ever receives the question, the column names and three sample rows.
+The website runs no model: its demos replay saved specs. To answer questions about spreadsheets from a hosted site without exposing an API key, `worker/` in the repository has a small proxy (a Cloudflare Worker) that holds the key, calls one fixed model and only ever receives the question, the column names and three sample rows.
 :::
 
 ## Try it locally
@@ -33,7 +33,7 @@ The repository also has a general-purpose demo at `/playground/connected-order/i
 
 ## In your own app
 
-`sayshape/model` does what the playground does: it streams a spec from an OpenAI-compatible endpoint, removes thinking and code fences, checks the result with SayShape's parser, and asks once for a fix if there are problems.
+`sayshape/model` does what the development playground does: it streams a spec from an OpenAI-compatible endpoint, removes thinking and code fences, checks the result with SayShape's parser, and asks once for a fix if there are problems.
 
 ```ts
 import { generateSpec } from "sayshape/model";

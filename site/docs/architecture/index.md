@@ -26,7 +26,7 @@ description: SayShape's architecture. Parser, layout, painter, state, actions, p
 
 ## Staged rendering
 
-The engine tracks which stage is out of date: `parse`, `layout` or `paint`. A spec edit re-parses; a state change re-lays out; hovering or a focus ring only repaints. Frames are scheduled with `requestAnimationFrame`, and the `render` event reports how long each stage took. The playground shows those timings for the current spec.
+The engine tracks which stage is out of date: `parse`, `layout` or `paint`. A spec edit re-parses; a state change re-lays out; hovering or a focus ring only repaints. Frames are scheduled with `requestAnimationFrame`, and the `render` event reports how long each stage took. The development playground (`npm run dev`) shows those timings for the current spec.
 
 ## Components
 
@@ -42,7 +42,7 @@ A `select` shows its options, and a `date-picker` its calendar, in a popup the e
 
 ## Debugging
 
-Browser developer tools can't see inside a canvas, so SayShape has its own. All of them are in the [playground](/playground), and available from code:
+Browser developer tools can't see inside a canvas, so SayShape has its own. All of them are in the development playground (`npm run dev`), and available from code:
 
 | Tool | How | What it shows |
 |---|---|---|

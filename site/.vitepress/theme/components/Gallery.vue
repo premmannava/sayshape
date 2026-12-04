@@ -5,7 +5,6 @@
  * shows it large with its spec. #id links open that example.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import { withBase } from "vitepress";
 import { examples, exampleById, type Category, type Example } from "../../../examples/catalog";
 import { highlightSpec } from "../sayshape/highlight";
 import type { HostEvent } from "../sayshape/events";
@@ -104,7 +103,6 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", fromHash));
           </div>
         </div>
         <footer class="g-view-foot">
-          <a class="sayshape-btn primary" :href="withBase(`/playground.html?example=${open.id}`)">Remix in playground →</a>
           <span v-if="events.length" class="g-event" aria-live="polite">{{ events[0]!.text }}</span>
           <span v-else-if="open.simulated" class="g-event">{{ open.simulated }}</span>
         </footer>

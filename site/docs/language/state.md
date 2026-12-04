@@ -40,7 +40,7 @@ A `state` line sets a **starting** value. What happens to it later depends on wh
 | Your app set the value with `ui.state.set` | A declaration never replaces it |
 | `ui.setSpec(text, { resetState: true })` | Everything starts over |
 
-This is what the playground's **Reset state** button does: it keeps the spec and starts its state over.
+This is what the development playground's **Reset state** button does: it keeps the spec and starts its state over.
 
 ## The visible screen
 

@@ -61,4 +61,4 @@ SayShape is an **early prototype, version 0.1**: the engine, the language, 66 el
 - [Local setup](./getting-started/setup): clone, install and run the development playground.
 - [Your first interface](./getting-started/first-interface): render a spec in your own page.
 - [From spec to pixels](./getting-started/pipeline): what happens to each line.
-- The [playground](/playground) and [examples](/examples/), to try specs without installing anything.
+- The [examples](/examples/), to try specs without installing anything.

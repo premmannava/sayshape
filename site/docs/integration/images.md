@@ -31,4 +31,4 @@ Tell the model which hosts work with the guide's `imageHosts` option ([The model
 
 ## On this site
 
-The chat page allows the common hosts (`COMMON_IMAGE_HOSTS`), so an answer written there can show an image from one of them; each of those sites sees the visitor's IP address when it does. The examples allow none and use no photographs, so nothing in them loads images from elsewhere. The development playground in the repository allows `images.unsplash.com` for two of its samples; those samples are left out of the public playground.
+The chat page allows the common hosts (`COMMON_IMAGE_HOSTS`), so an answer written there can show an image from one of them; each of those sites sees the visitor's IP address when it does. The examples allow none and use no photographs, so nothing in them loads images from elsewhere. The development playground in the repository allows `images.unsplash.com` for two of its samples.

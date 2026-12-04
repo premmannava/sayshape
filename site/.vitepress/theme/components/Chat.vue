@@ -282,7 +282,6 @@ const GROUPS: ReadonlyArray<{ id: Exclude<SuggestionGroup, "drawing">; name: str
 const shownGroup = ref<Exclude<SuggestionGroup, "drawing">>("personal");
 const shownName = computed(() => GROUPS.find((g) => g.id === shownGroup.value)!.name);
 
-const playground = withBase("/playground");
 const privacy = withBase("/privacy#the-chat-page");
 const examples = withBase("/examples/");
 </script>
@@ -338,7 +337,7 @@ const examples = withBase("/examples/");
         <!-- When the last question was refused for this reason, its answer already says so. -->
         <p v-if="last?.failure !== blocked">{{ blocked.message }}</p>
         <p v-if="blocked.kind === 'unconfigured'" class="chat-dev">Building the site yourself? Set <code>VITE_SAYSHAPE_MODEL_ENDPOINT</code> to the model proxy; see <code>worker/README.md</code>.</p>
-        <p v-else><a :href="playground">Open the playground</a> or <a :href="examples">see the examples</a>.</p>
+        <p v-else><a :href="examples">See the examples</a>.</p>
       </div>
       <div v-else-if="full" class="chat-notice" role="status">
         <p>That's {{ MAX_ANSWERS }} answers, as long as demo chats go. Start a new chat to keep asking.</p>
@@ -396,7 +395,7 @@ const examples = withBase("/examples/");
 }
 .chat :focus-visible { outline-color: var(--chat-focus) }
 
-/* ---------------------------------------------------------------- header: as quiet as the playground's */
+/* ---------------------------------------------------------------- header: as quiet as possible */
 .chat-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding-bottom: 14px; border-bottom: 1px solid var(--vp-c-divider) }
 .chat-title { flex: 1 1 360px }
 .chat-title h1 { margin: 0; font: 600 clamp(26px, 2.6vw, 34px)/1.1 var(--sayshape-display); letter-spacing: -0.02em }

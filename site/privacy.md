@@ -29,7 +29,7 @@ This is the server at `https://mcp.sayshape.workers.dev/mcp` that Claude, ChatGP
 
 The website is static files on GitHub Pages. SayShape sets no cookies and runs no analytics. The only thing it stores in your browser is your choice on the chat page's "Help improve SayShape" switch, if you turn it on. GitHub keeps its own records of visits, as any host does. On the chat page, an answer can include an image from a list of well-known image sites; when it does, your browser requests it from that site, which sees your IP address. The rest of the site loads no images from other sites.
 
-**Playground and examples.** These run in your browser. What you type in the playground isn't sent anywhere.
+**Examples.** These run in your browser. Nothing you do in them is sent anywhere.
 
 **The chat page.** This is the one page that sends what you type to a model. Your question, your follow-ups and the current interface's spec go to SayShape's model proxy, which passes them to the model provider (currently DeepSeek) to write the answer. The proxy:
 

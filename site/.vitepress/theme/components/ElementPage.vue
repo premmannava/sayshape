@@ -9,7 +9,6 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { withBase } from "vitepress";
 import data from "../../../.generated/elements.json";
 import { useSayShape } from "../sayshape/useSayShape";
-import { toBase64Url } from "../sayshape/runtime";
 import { onHostEvents, type HostEvent } from "../sayshape/events";
 import { editLine, findElementLine, readProp, readText, TYPO, writeProp, writeText } from "../sayshape/specEdit";
 import type { Diagnostic } from "@sayshape/index";
@@ -79,7 +78,6 @@ watch(spec, (s) => { sayshape.value?.setSpec(s); readState(); });
 
 /** Room for every line as it wraps at about 56 characters, so the whole spec shows without scrolling. */
 const rows = computed(() => Math.min(18, spec.value.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 56)), 0) + 1));
-const playgroundHref = computed(() => withBase("/playground.html") + "#spec=" + toBase64Url(spec.value));
 const copied = ref("");
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
 async function copy(what: "spec" | "guide") {
@@ -128,7 +126,7 @@ const defaultLabel = (p: Prop) => (p.required ? "required" : p.default === null 
           <p v-else class="ep-ok">No problems. The parser accepted every line.</p>
         </div>
         <div class="ep-result">
-          <div class="ep-bar"><span class="ss-eyebrow">Result · try it</span><a class="sayshape-btn-text" :href="playgroundHref">Open in playground</a></div>
+          <div class="ep-bar"><span class="ss-eyebrow">Result · try it</span></div>
           <div class="sayshape-stage">
             <!-- Examples that load a photo point at a file this site doesn't ship, so they aren't drawn here. -->
             <div v-if="el.live" class="sayshape-canvas-wrap"><canvas ref="canvas" :aria-label="`Live ${el.type} example, drawn on a canvas`"></canvas></div>

@@ -222,8 +222,8 @@ export interface Failure {
 
 const COPY: Record<FailureKind, Omit<Failure, "kind">> = {
   unconfigured: { message: "Live answers aren't set up on this copy of the site.", retry: false, blocksChat: true },
-  off: { message: "Live answers are switched off right now. The playground and examples still work.", retry: false, blocksChat: true },
-  daily: { message: "Today's free answers are used up. Come back tomorrow, or try the playground.", retry: false, blocksChat: true },
+  off: { message: "Live answers are switched off right now. The examples still work.", retry: false, blocksChat: true },
+  daily: { message: "Today's free answers are used up. Come back tomorrow, or try the examples.", retry: false, blocksChat: true },
   rate: { message: "That's a lot of questions at once. Wait a minute, then try again.", retry: true, blocksChat: false },
   check: { message: "The check that you're a person didn't pass. Reload the page and try again.", retry: false, blocksChat: false },
   restart: { message: "This chat can't go on from here. Start a new chat to keep asking.", retry: false, blocksChat: false },
