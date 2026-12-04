@@ -7,12 +7,12 @@ import { describe, expect, it } from "vitest";
 import { type Rendered } from "../src/testing";
 import { render } from "./teal";
 import { coreComponents } from "../src/components";
-import { heroDrags, heroSpec, lookSpec, mortgageSpec, showcases } from "../site/examples/home";
+import { heroDrags, heroSpec, showcases } from "../site/examples/home";
 
 const components = [...coreComponents];
 const show = (spec: string, width = 900) => render(spec, { width, components });
 const spec = (id: string) => showcases.find((s) => s.id === id)!.spec;
-const all = [["hero", heroSpec], ...showcases.map((s) => [s.id, s.spec]), ["mortgage", mortgageSpec], ["look", lookSpec]] as const;
+const all = [["hero", heroSpec], ...showcases.map((s) => [s.id, s.spec])] as const;
 
 /** Drag a slider's handle to a value through the real pointer path, the way the hero's cursor does. */
 function slideTo(r: Rendered, bind: string, value: number) {
@@ -108,7 +108,7 @@ describe("hero: launch budget planner", () => {
 
 describe("every demo button", () => {
   it("sends a named action, so the page can show what happened", () => {
-    const specs = [heroSpec, ...showcases.map((s) => s.spec), mortgageSpec, lookSpec];
+    const specs = [heroSpec, ...showcases.map((s) => s.spec)];
     for (const s of specs) {
       for (const line of s.split("\n").filter((l) => l.trim().startsWith("button "))) {
         expect(line, line).toMatch(/on=emit:\w+/);
@@ -170,42 +170,5 @@ describe("showcases", () => {
     expect(r.copyText()).toContain("Out for delivery, current");
     r.press({ type: "button", text: /Email the delayed customers/ });
     expect(r.emitted).toEqual([{ name: "email", value: undefined }]);
-  });
-});
-
-describe("mortgage calculator", () => {
-  /** The standard amortized monthly payment, worked out independently of the spec. */
-  const payment = (p: number, ratePct: number, years: number) => {
-    const r = ratePct / 100 / 12, n = years * 12;
-    return (p * r * (1 + r) ** n) / ((1 + r) ** n - 1);
-  };
-
-  it("starts at the standard payment for $300,000 at 6.5% over 30 years", () => {
-    const r = show(mortgageSpec);
-    expect(money(payment(300000, 6.5, 30))).toBe("$1,896.20");
-    expect(r.text()).toContain("$1,896.20 a month");
-    expect(r.copyText()).toContain("Taxes, insurance and fees aren't included");
-  });
-
-  it("each control updates the payment on the spot", () => {
-    const r = show(mortgageSpec, 340);
-    slideTo(r, "amount", 400000);
-    expect(r.state.amount).toBe(400000);
-    expect(r.text()).toContain(`${money(payment(400000, 6.5, 30))} a month`);
-    slideTo(r, "rate", 6.3);
-    expect(r.state.rate).toBe(6.3);
-    r.key("ArrowLeft");
-    expect(r.state.rate).toBe(6.2);
-    r.key("ArrowRight");
-    choose(r, "15 years");
-    expect(r.text()).toContain(`${money(payment(400000, 6.3, 15))} a month`);
-  });
-});
-
-describe("the look demo", () => {
-  it("its button sends a named action and nothing else", () => {
-    const r = show(lookSpec);
-    r.press({ type: "button" });
-    expect(r.emitted).toEqual([{ name: "book", value: undefined }]);
   });
 });

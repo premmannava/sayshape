@@ -1,7 +1,7 @@
 /**
- * The specs the landing page plays and renders with the real engine:
- * the hero's launch planner, the four "one question" showcases, the
- * mortgage calculator and the small card the theme switcher redraws.
+ * The specs the landing page plays and renders with the real engine: the
+ * hero's launch planner, which streams in line by line, and the four
+ * example answers in the gallery below it.
  *
  * They are saved answers, written the way a model would write them; no model
  * runs on the site. test/home.test.ts checks that each one parses with no
@@ -26,7 +26,6 @@ export const heroSpec = `state search=16000 social=14000 creators=10000
 derive spent={search + social + creators}
 derive signups={round(search / 40 + social / 55 + creators / 70)}
 derive split=[{channel: "Search ads", amount: search}, {channel: "Social ads", amount: social}, {channel: "Creators", amount: creators}]
-derive ramp=[{week: "W1", signups: round(signups * 0.06)}, {week: "W2", signups: round(signups * 0.15)}, {week: "W3", signups: round(signups * 0.28)}, {week: "W4", signups: round(signups * 0.42)}, {week: "W5", signups: round(signups * 0.57)}, {week: "W6", signups: round(signups * 0.72)}, {week: "W7", signups: round(signups * 0.87)}, {week: "W8", signups: signups}]
 text "App launch · $40,000 budget" style=title
 grid min=140
   meter "Budget used" kind=ring value={spent / 40000} max=1 bands="1.005" good=down format=percent
@@ -40,11 +39,6 @@ grid min=280
     callout "Over budget by {money(spent - 40000)}" detail="Lower a channel to get back to $40,000" tone=bad icon=true if={spent > 40000}
     callout "Search brings the cheapest signups" detail="About $40 each, against $55 for social and $70 for creators" tone=info icon=true if={spent <= 40000}
   chart "Where the money goes" kind=donut items=split x=channel y=amount format=money
-chart "Signups over 8 weeks" kind=area items=ramp x=week y=signups
-timeline
-  step "Week 1: search ads live" status=current
-  step "Week 3: creator videos" status=upcoming
-  step "Week 6: retarget visitors" status=upcoming
 button "Share the plan" on=emit:share`;
 
 /** The two drags the hero's cursor makes: Search up past the budget, then Creators down to fit it again. */
@@ -57,23 +51,20 @@ export const heroDrags = [
 
 export interface Showcase {
   id: string;
-  /** What kind of answer it is, as a short label on its tab. */
+  /** A short name for its tab. */
   kind: string;
   /** The question a person asked. */
   ask: string;
   look: Look;
-  /** The look's name, as shown above the screen. */
-  lookName: string;
   spec: string;
 }
 
 export const showcases: Showcase[] = [
   {
     id: "insurance",
-    kind: "Compare",
+    kind: "Insurance plans",
     ask: "Compare these three insurance plans and help me pick one.",
     look: { preset: "blue" },
-    lookName: "Blue",
     spec: `state year="Medium" plans=[{plan: "Bronze", premium: 289, deductible: 6500, visit: 60, network: "Narrow"}, {plan: "Silver", premium: 412, deductible: 2000, visit: 30, network: "Broad"}, {plan: "Gold", premium: 498, deductible: 750, visit: 15, network: "Broad"}]
 derive claim={year == "Low" ? 0 : year == "Medium" ? 4000 : 15000}
 derive visits={year == "Low" ? 3 : year == "Medium" ? 8 : 15}
@@ -93,10 +84,9 @@ button "Choose {best.plan}" on=emit:choose`,
   },
   {
     id: "latency",
-    kind: "Analyze",
+    kind: "Slow API",
     ask: "Why are our API response times getting worse?",
     look: { preset: "studio", scheme: "dark" },
-    lookName: "Studio, dark",
     spec: `state range="7 days" week=[{day: "Nov 3", p95: 212, target: 300, errors: 4}, {day: "Nov 4", p95: 220, target: 300, errors: 5}, {day: "Nov 5", p95: 208, target: 300, errors: 4}, {day: "Nov 6", p95: 231, target: 300, errors: 6}, {day: "Nov 7", p95: 452, target: 300, errors: 21}, {day: "Nov 8", p95: 476, target: 300, errors: 24}, {day: "Nov 9", p95: 318, target: 300, errors: 12}] month=[{day: "Oct 13", p95: 205, target: 300, errors: 4}, {day: "Oct 20", p95: 214, target: 300, errors: 5}, {day: "Oct 27", p95: 209, target: 300, errors: 4}, {day: "Nov 3", p95: 302, target: 300, errors: 11}] byEndpoint=[{endpoint: "/checkout", day: "Nov 6", p95: 240}, {endpoint: "/checkout", day: "Nov 7", p95: 690}, {endpoint: "/checkout", day: "Nov 8", p95: 720}, {endpoint: "/search", day: "Nov 6", p95: 180}, {endpoint: "/search", day: "Nov 7", p95: 210}, {endpoint: "/search", day: "Nov 8", p95: 205}, {endpoint: "/login", day: "Nov 6", p95: 120}, {endpoint: "/login", day: "Nov 7", p95: 130}, {endpoint: "/login", day: "Nov 8", p95: 125}]
 derive shown={range == "7 days" ? week : month}
 segmented bind=range options="7 days,30 days"
@@ -112,10 +102,9 @@ grid min=260
   },
   {
     id: "trip",
-    kind: "Plan",
+    kind: "Weekend trip",
     ask: "Plan a weekend in Sedona for four people.",
     look: { preset: "purple" },
-    lookName: "Purple",
     spec: `state nights=2 people=4 day="sat" stops=[{name: "Pink jeep tour, Sedona", cost: 95, on: true}, {name: "Jerome ghost town", cost: 0, on: true}, {name: "Lowell Observatory, Flagstaff", cost: 30, on: true}, {name: "Grand Canyon South Rim", cost: 0, on: false}]
 derive extras={sum(filter(stops, 'on', true), 'cost') * people}
 derive hotel={nights * 245}
@@ -148,10 +137,9 @@ grid min=280
   },
   {
     id: "orders",
-    kind: "Operate",
+    kind: "Late orders",
     ask: "Show our open orders and help me find delayed shipments.",
     look: { preset: "neutral" },
-    lookName: "Neutral",
     spec: `state show="All" sel="A-1047" orders=[{id: "A-1042", customer: "Northwind", city: "Denver", due: "Nov 6", status: "Delayed", stage: 2}, {id: "A-1043", customer: "Bluebird Co", city: "Austin", due: "Nov 9", status: "On time", stage: 3}, {id: "A-1047", customer: "Kestrel", city: "Chicago", due: "Nov 5", status: "Delayed", stage: 2}, {id: "A-1051", customer: "Harbor & Pine", city: "Seattle", due: "Nov 11", status: "On time", stage: 1}, {id: "A-1052", customer: "Larkspur", city: "Atlanta", due: "Nov 7", status: "Delayed", stage: 3}, {id: "A-1055", customer: "Juniper Labs", city: "Phoenix", due: "Nov 12", status: "On time", stage: 1}]
 derive shown={show == "All" ? orders : filter(orders, 'status', show)}
 derive o={find(orders, 'id', sel)}
@@ -175,51 +163,4 @@ grid min=280
       list-item "{s.id} · {s.customer}" detail="{s.city} · due {s.due}" on=set:sel:{s.id}
         badge "{s.status}" tone={s.status == "Delayed" ? "bad" : "good"}`,
   },
-];
-
-// ---------------------------------------------------------------- answers you can do something with
-
-/** A standard fixed-rate amortized payment: principal and interest only. */
-export const mortgageSpec = `state amount=300000 rate=6.5 term="30 years"
-derive years={term == "15 years" ? 15 : term == "20 years" ? 20 : 30}
-derive r={rate / 100 / 12}
-derive n={years * 12}
-derive payment={amount * r * pow(1 + r, n) / (pow(1 + r, n) - 1)}
-derive interest={payment * n - amount}
-derive parts=[{part: "Loan", amount: amount}, {part: "Interest", amount: round(interest)}]
-text "{money(payment)} a month" style=display
-text "Principal and interest on a fixed-rate loan. Taxes, insurance and fees aren't included." style=caption tone=muted
-grid min=260
-  column
-    slider "Loan amount: \${number(amount)}" bind=amount min=100000 max=1000000 step=10000
-    slider "Interest rate: {fixed(rate, 1)}%" bind=rate min=3 max=9 step=0.1
-    segmented label="Term" bind=term options="15 years,20 years,30 years"
-    grid min=140
-      stat label="Total interest" value={money(interest)}
-      stat label="Total paid" value={money(payment * n)}
-  chart "Loan and interest" kind=donut items=parts x=part y=amount format=money`;
-
-export const mortgageLook: Look = { preset: "neutral", accent: "#B45309" };
-
-// ---------------------------------------------------------------- your app stays in control
-
-/**
- * One small spec the theme switcher redraws in each look, and in a color the
- * visitor picks: the chart and the button take it, though the
- * spec names no color. Its button sends an action to the page.
- */
-export const lookSpec = `state guests=2 nights=[{night: "Fri", price: 170}, {night: "Sat", price: 190}, {night: "Sun", price: 150}]
-card
-  text "Cabin weekend" style=title
-  stepper "Guests" bind=guests min=1 max=6
-  stat label="Total for three nights" value={money(guests * sum(nights, 'price'))}
-  chart "Price per guest, per night" kind=bar items=nights x=night y=price format=money
-  button "Book it" on=emit:book`;
-
-export const lookChoices: { name: string; look: Look }[] = [
-  { name: "Teal", look: { preset: "teal" } },
-  { name: "Purple", look: { preset: "purple" } },
-  { name: "Blue", look: { preset: "blue" } },
-  { name: "Neutral", look: { preset: "neutral" } },
-  { name: "Studio", look: { preset: "studio" } },
 ];
