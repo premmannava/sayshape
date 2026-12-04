@@ -1165,7 +1165,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
           const h = ctx.tween(box.node, `bar:${i}:${k}`, full.h, 440) * grow;
           if (h <= 0.25) return;
           const b = { x: full.x, y: up ? full.y + full.h - h : full.y, w: full.w, h };
-          barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(7, b.w / 2, b.h), up);
+          barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(7, b.w / 2, b.h), up, ctx.theme.shapes?.corners);
           const hover = ctx.tween(box.node, `bar:highlight:${i}:${k}`,
             hot?.kind === "slot" && hot.index === i ? 1 : 0, 165);
           const fill = d.highlight && !d.highlight.includes(i) ? mutedBar(theme, colorOf(k)) : colorOf(k);

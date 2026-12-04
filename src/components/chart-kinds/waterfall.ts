@@ -188,7 +188,7 @@ export const waterfall: ChartKindDef = {
       const h = ctx.tween(box.node, `waterfall:${i}`, full.h, 440) * grow;
       if (h <= 0.25) return;
       const b = { x: full.x, y: up ? full.y + full.h - h : full.y, w: full.w, h };
-      barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(5, b.w / 2, b.h), up);
+      barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(5, b.w / 2, b.h), up, ctx.theme.shapes?.corners);
       const over = !!hot && hot.x - ox >= full.x && hot.x - ox <= full.x + full.w && hot.y - oy >= full.y && hot.y - oy <= full.y + full.h;
       paintPremiumBar(ctx, { x: ox + b.x, y: oy + b.y, w: b.w, h: b.h }, color, up ? "up" : "down", ctx.tween(box.node, `waterfall:hover:${i}`, over ? 1 : 0, 165));
       if (bar.label) {

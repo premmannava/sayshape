@@ -1,4 +1,4 @@
-export { SayShape, roundRectPath, CHAT_PADDING, type SayShapeOptions, type SayShapeEvents, type Metrics } from "./engine";
+export { SayShape, roundRectPath, continuousRectPath, CHAT_PADDING, type SayShapeOptions, type SayShapeEvents, type Metrics } from "./engine";
 export { parse, tokenizeLine, MAX_DEPTH, type ParseOptions, type ParseResult, type LookLine } from "./parser";
 export { evaluate, interpolate, formatValue, checkSyntax, identifiers, type EvalResult, type Scope } from "./expr";
 export { parseActions, runActions, type Action } from "./actions";

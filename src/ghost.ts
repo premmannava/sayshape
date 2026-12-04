@@ -7,6 +7,7 @@
  * are a still tint.
  */
 import type { PaintContext } from "./component";
+import { continuousCorners, traceContinuousRect } from "./corners";
 
 /** One pass of the highlight, then a pause while it's off to the right. */
 const SWEEP_MS = 1600;
@@ -30,9 +31,10 @@ export interface Shapes {
   g: CanvasRenderingContext2D;
 }
 
-function shapes(g: CanvasRenderingContext2D): Shapes {
+function shapes(g: CanvasRenderingContext2D, continuous: boolean): Shapes {
   const rect = (x: number, y: number, w: number, h: number, r: number) => {
     if (w <= 0 || h <= 0) return;
+    if (continuous) { traceContinuousRect(g, x, y, w, h, r); return; }
     const rr = Math.max(0, Math.min(r, w / 2, h / 2));
     g.moveTo(x + rr, y);
     g.arcTo(x + w, y, x + w, y + h, rr);
@@ -59,7 +61,7 @@ export function paintGhost(ctx: PaintContext, bounds: Bounds, draw: (s: Shapes) 
   const alpha = g.globalAlpha;
   g.save();
   g.beginPath();
-  draw(shapes(g));
+  draw(shapes(g, continuousCorners(theme)));
   g.fillStyle = color;
   g.globalAlpha = alpha * (ctx.motion ? 0.55 : 1);
   g.fill();

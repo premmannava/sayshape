@@ -9,6 +9,7 @@
  * changing state re-lays out, hovering only repaints.
  */
 import { GlassCache } from "./glass";
+import { themedRectPath } from "./corners";
 import { parseActions, runActions } from "./actions";
 import { MAX_RULE_LIST, realClock, RULE_OPS, RuleRunner, type Clock, type RuleDef } from "./behavior";
 import { RULE_FUNCTIONS } from "./math";
@@ -1164,7 +1165,7 @@ export class SayShape {
         return r;
       },
       font: (w, s) => fontString(w, s, theme.font.family),
-      roundRect: (x, y, w, h, r) => roundRectPath(g, x, y, w, h, r),
+      roundRect: (x, y, w, h, r) => themedRectPath(g, theme, x, y, w, h, r),
       addHit: (laid, o = {}) => {
         const focusable = o.focusable ?? true;
         const clip = this.clips[this.clips.length - 1];
@@ -1537,7 +1538,7 @@ export class SayShape {
     const y = Math.max(8, this.visibleBottom() - h - 16);
     g.save();
     g.globalAlpha = alpha;
-    roundRectPath(g, x, y, w, h, t.radius.md);
+    themedRectPath(g, this.theme, x, y, w, h, t.radius.md);
     g.fillStyle = t.colors.ink;
     g.fill();
     g.fillStyle = t.colors.surface;
@@ -1559,13 +1560,13 @@ export class SayShape {
     // A crisp ring with a soft halo outside it: clear on any surface without looking heavy.
     g.save();
     g.strokeStyle = this.theme.colors.focus;
-    roundRectPath(g, b.x - 3.5, b.y - 3.5, b.w + 7, b.h + 7, this.theme.radius.md + 3.5);
+    themedRectPath(g, this.theme, b.x - 3.5, b.y - 3.5, b.w + 7, b.h + 7, this.theme.radius.md + 3.5);
     g.globalAlpha = 0.22;
     g.lineWidth = 4;
     g.stroke();
     g.globalAlpha = 1;
     g.lineWidth = 1.75;
-    roundRectPath(g, b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5, this.theme.radius.md + 2.5);
+    themedRectPath(g, this.theme, b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5, this.theme.radius.md + 2.5);
     g.stroke();
     g.restore();
   }
@@ -1808,7 +1809,7 @@ export class SayShape {
     this.hits = [];
     g.save();
     // The panel floats: a raised surface with a wide soft shadow, then its content clipped to it.
-    roundRectPath(g, a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1, t.radius.md);
+    themedRectPath(g, this.theme, a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1, t.radius.md);
     g.save();
     g.shadowColor = t.colors.shadow;
     g.shadowBlur = 24;
@@ -1829,7 +1830,7 @@ export class SayShape {
     g.strokeStyle = t.colors.line;
     g.lineWidth = 1;
     g.stroke();
-    roundRectPath(g, a.x, a.y, a.w, a.h, t.radius.md);
+    themedRectPath(g, this.theme, a.x, a.y, a.w, a.h, t.radius.md);
     g.clip();
     def.paint(p.owner.box, a, ctx, p.state);
     g.restore();
@@ -3209,16 +3210,7 @@ const TOAST_FADE = 180;
 /** The state name that holds the visible screen. */
 export const SCREEN_KEY = "screen";
 
-export function roundRectPath(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  g.beginPath();
-  g.moveTo(x + rr, y);
-  g.arcTo(x + w, y, x + w, y + h, rr);
-  g.arcTo(x + w, y + h, x, y + h, rr);
-  g.arcTo(x, y + h, x, y, rr);
-  g.arcTo(x, y, x + w, y, rr);
-  g.closePath();
-}
+export { roundRectPath, continuousRectPath } from "./corners";
 
 /** The overlap of two rectangles (empty, not negative, when they don't meet). */
 function inRect(p: { x: number; y: number }, r: Rect): boolean {

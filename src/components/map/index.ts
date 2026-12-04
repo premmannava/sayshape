@@ -20,7 +20,8 @@ import { stateBoundaryPaths } from "./states";
 import { lakes, placeLabels, placeNames, rivers, scaleBar, type Rect } from "./layers";
 import { mapVisual, choroplethColor, basemapPalette } from "./visual";
 import { isList } from "../../data";
-import { sizesOf } from "../../theme";
+import { sizesOf, type Theme } from "../../theme";
+import { traceThemedRect } from "../../corners";
 import { wrapText } from "../../text";
 import { constrain, fitPins, MAX_ZOOM, PLAIN_FIT, panBy, streetFit, viewZoomFor, worldView, zoomAt, type FitRange, type Viewport } from "./viewport";
 
@@ -799,12 +800,12 @@ map bind=selected fit=pins cluster=true controls=true
       g.shadowBlur = 9;
       g.shadowOffsetY = 2;
       g.beginPath();
-      g.roundRect(box.x + box.w - 39, box.y + 4, 35, 106, 9);
+      traceThemedRect(g, theme, box.x + box.w - 39, box.y + 4, 35, 106, 9);
       g.fillStyle = c.raised;
       g.fill();
       g.restore();
       g.beginPath();
-      g.roundRect(box.x + box.w - 39, box.y + 4, 35, 106, 9);
+      traceThemedRect(g, theme, box.x + box.w - 39, box.y + 4, 35, 106, 9);
       g.strokeStyle = c.line;
       g.globalAlpha = 0.7;
       g.lineWidth = 0.8;
@@ -814,7 +815,7 @@ map bind=selected fit=pins cluster=true controls=true
         const rect = controlRect(box, i);
         if (hover === CONTROLS[i]) {
           g.beginPath();
-          g.roundRect(rect.x, rect.y, rect.w, rect.h, 6);
+          traceThemedRect(g, theme, rect.x, rect.y, rect.w, rect.h, 6);
           g.fillStyle = c.landHighlight;
           g.fill();
         }
@@ -853,7 +854,7 @@ map bind=selected fit=pins cluster=true controls=true
         }
       }
       tooltip(g, lines.slice(0, 5), pointer.x, pointer.y, box, ctx.font(600, 12),
-        ctx.font(400, 11), visual.tooltip, c.ink, visual.tooltipBorder, c.accent, c.shadow);
+        ctx.font(400, 11), visual.tooltip, c.ink, visual.tooltipBorder, c.accent, c.shadow, theme);
     }
   },
   hitTest(box, x, y) {
@@ -958,7 +959,7 @@ export const pin: ComponentDef = {
 function tooltip(
   g: CanvasRenderingContext2D, lines: string[], px: number, py: number, box: Box,
   titleFont: string, bodyFont: string, background: string, foreground: string, border: string,
-  accent: string, shadow: string,
+  accent: string, shadow: string, theme: Theme,
 ): void {
   if (!lines.length) return;
   g.save();
@@ -973,7 +974,7 @@ function tooltip(
   g.shadowBlur = 13;
   g.shadowOffsetY = 3;
   g.beginPath();
-  g.roundRect(x, y, width, height, 9);
+  traceThemedRect(g, theme, x, y, width, height, 9);
   g.fillStyle = background;
   g.fill();
   g.shadowBlur = 0;
@@ -982,7 +983,7 @@ function tooltip(
   g.strokeStyle = border;
   g.stroke();
   g.beginPath();
-  g.roundRect(x + 7, y + 9, 3, height - 18, 1.5);
+  traceThemedRect(g, theme, x + 7, y + 9, 3, height - 18, 1.5);
   g.fillStyle = accent;
   g.fill();
   g.fillStyle = foreground;
