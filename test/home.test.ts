@@ -11,7 +11,6 @@ import { heroSteps, heroSpec, showcases } from "../site/examples/home";
 
 const components = [...coreComponents];
 const show = (spec: string, width = 900) => render(spec, { width, components });
-const spec = (id: string) => showcases.find((s) => s.id === id)!.spec;
 const all = [["hero", heroSpec], ...showcases.map((s) => [s.id, s.spec])] as const;
 
 /** Drag a slider's handle to a value through the real pointer path, the way the hero's cursor does. */
@@ -55,9 +54,9 @@ describe("landing page demos", () => {
     });
   }
 
-  it("four showcases with different looks and different element mixes", () => {
-    expect(showcases.map((s) => s.id)).toEqual(["insurance", "latency", "trip", "orders"]);
-    expect(new Set(showcases.map((s) => s.look.preset)).size).toBe(4);
+  it("four showcases in the default look, each a different mix of elements", () => {
+    expect(showcases.map((s) => s.id)).toEqual(["weekend-away", "cafe-order", "order-tracking", "sales-this-week"]);
+    expect(showcases.every((s) => s.look.preset === "system")).toBe(true);
     const kinds = showcases.map((s) => new Set(s.spec.split("\n").map((l) => l.trim().split(/\s/)[0])));
     for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) expect(kinds[i]).not.toEqual(kinds[j]);
   });
@@ -138,68 +137,12 @@ describe("hero: splitting the dinner bill", () => {
 });
 
 describe("every demo button", () => {
-  it("sends a named action, so the page can show what happened", () => {
+  it("does something: changes the answer or sends a named action", () => {
     const specs = [heroSpec, ...showcases.map((s) => s.spec)];
     for (const s of specs) {
       for (const line of s.split("\n").filter((l) => l.trim().startsWith("button "))) {
-        expect(line, line).toMatch(/on=emit:\w+/);
+        expect(line, line).toMatch(/on=("[^"]+"|\S+)/);
       }
     }
-  });
-});
-
-describe("showcases", () => {
-  it("insurance: the recommendation follows how much care you expect", () => {
-    const r = show(spec("insurance"));
-    expect(r.copyText()).toContain("Gold costs least in a medium year");
-    expect(r.copyText()).toContain("$6,846.00 for the year");
-    choose(r, "Low");
-    expect(r.copyText()).toContain("Bronze costs least in a low year");
-    expect(r.copyText()).toContain("$3,648.00 for the year");
-    choose(r, "High");
-    expect(r.copyText()).toContain("Gold costs least in a high year");
-    expect(r.copyText()).toContain("$6,951.00 for the year");
-    r.press({ type: "button" });
-    expect(r.emitted).toEqual([{ name: "choose", value: undefined }]);
-  });
-
-  it("latency: the range switch changes the charts", () => {
-    const r = show(spec("latency"));
-    expect(r.copyText()).toContain("Nov 8\t476\t300");
-    choose(r, "30 days");
-    expect(r.state.range).toBe("30 days");
-    expect(r.copyText()).toContain("Oct 13\t205\t300");
-    expect(r.copyText()).not.toContain("Nov 8\t476");
-  });
-
-  it("trip: nights, people and activities change the totals", () => {
-    const r = show(spec("trip"));
-    // 2 × $245 hotel + 2 × 4 × $60 food + 4 × ($95 jeep tour + $30 observatory)
-    expect(r.copyText()).toContain("Trip total: $1,470.00");
-    expect(r.copyText()).toContain("Per person: $367.50");
-    r.press({ type: "check", text: /Lowell Observatory/ });
-    expect(r.copyText()).toContain(`Trip total: ${money(1470 - 4 * 30)}`);
-    r.press({ type: "check", text: /Lowell Observatory/ });
-    r.set("people", 2);
-    expect(r.copyText()).toContain(`Trip total: ${money(490 + 2 * 2 * 60 + 2 * (95 + 30))}`);
-    const sunday = r.hits.find((h) => h.box.node.type === "tabs" && h.detail === "sun")!;
-    r.click(sunday.box.x + sunday.box.w / 2, sunday.box.y + sunday.box.h / 2);
-    expect(r.state.day).toBe("sun");
-    expect(r.copyText()).toContain("Lowell Observatory, Flagstaff");
-  });
-
-  it("orders: the filter narrows the list, and a row shows its order", () => {
-    const r = show(spec("orders"));
-    expect(r.copyText()).toContain("Open orders: 6");
-    expect(r.copyText()).toContain("Delayed: 3");
-    expect(r.copyText()).toContain("On time: 50%");
-    choose(r, "Delayed");
-    expect(r.findAll("list-item").filter((f) => f.box).length).toBe(3);
-    r.press({ type: "list-item", text: /A-1052/ });
-    expect(r.state.sel).toBe("A-1052");
-    expect(r.copyText()).toContain("Status: Delayed");
-    expect(r.copyText()).toContain("Out for delivery, current");
-    r.press({ type: "button", text: /Email the delayed customers/ });
-    expect(r.emitted).toEqual([{ name: "email", value: undefined }]);
   });
 });

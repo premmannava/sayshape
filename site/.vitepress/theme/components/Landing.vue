@@ -11,13 +11,13 @@
  * (PUBLIC_MCP, deploy/cloud-run/Dockerfile; docs/integration/mcp has it too).
  * The engine, not the MCP server, is the part with no dependencies.
  */
-import { onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
+import { prefersReducedMotion } from "../sayshape/runtime";
 import HomeHero from "./HomeHero.vue";
 import HomeShowcases from "./HomeShowcases.vue";
 
 const href = (p: string) => withBase(p);
-const REPO = "https://github.com/premmannava/sayshape";
 const INSTALL = "npx -y sayshape-mcp install";
 const LIB = "npm install sayshape";
 const PUBLIC_MCP = "https://mcp.sayshape.workers.dev/mcp";
@@ -44,14 +44,34 @@ async function copy(id: string, text: string) {
   copiedTimer = window.setTimeout(() => { copied.value = ""; }, 1800);
 }
 onBeforeUnmount(() => clearTimeout(copiedTimer));
+
+// Scroll reveals: each .reveal fades up once, the first time it comes into view.
+// Hidden only once this script runs (the .reveals class), so without JavaScript
+// or with reduced motion everything simply shows.
+const home = ref<HTMLElement | null>(null);
+let revealer: IntersectionObserver | null = null;
+onMounted(() => {
+  const el = home.value;
+  if (!el || prefersReducedMotion() || typeof IntersectionObserver === "undefined") return;
+  revealer = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("in");
+      revealer?.unobserve(e.target);
+    }
+  }, { rootMargin: "0px 0px -10% 0px" });
+  el.querySelectorAll(".reveal").forEach((r) => revealer!.observe(r));
+  el.classList.add("reveals");
+});
+onBeforeUnmount(() => revealer?.disconnect());
 </script>
 
 <template>
-  <div class="home">
+  <div ref="home" class="home">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
         <h1 id="hero-title">Let your AI show, not&nbsp;tell.</h1>
-        <p class="lede">SayShape lets the AI you already use answer with an interface you can work with, drawn on the screen as the model writes it.</p>
+        <p class="lede">Some answers are easier to see than to read. SayShape lets your AI show you.</p>
         <div class="install">
           <div class="cmd" role="group" aria-label="Install command" aria-describedby="install-note">
             <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
@@ -59,26 +79,47 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
           </div>
           <p id="install-note" class="note">Finds Claude, Cursor, VS Code, Claude Code and Codex on your computer and sets them up. Needs Node.js 20+.</p>
           <p class="quiet">On Claude on the web or ChatGPT, add <code class="addr">{{ PUBLIC_MCP }}</code> as a custom connector. <a :href="href('/docs/integration/mcp')">Setup for every app</a></p>
+          <a class="try" :href="href('/chat')">Try it now</a>
         </div>
       </div>
       <HomeHero class="hero-demo" />
     </section>
 
+    <section class="why" aria-label="Why SayShape">
+      <ul class="cards">
+        <li class="card reveal" style="--i: 0">
+          <h2>Answers you can use</h2>
+          <p>Slide, tap and change things, and the answer updates without asking again.</p>
+        </li>
+        <li class="card reveal" style="--i: 1">
+          <h2>Free and open</h2>
+          <p>No new account or API key. Your AI does the writing. MIT licensed.</p>
+        </li>
+        <li class="card reveal" style="--i: 2">
+          <h2>Safe by design</h2>
+          <p>An answer can only describe a screen. It can never run code on your computer.</p>
+        </li>
+        <li class="card reveal" style="--i: 3">
+          <h2>Nothing stored</h2>
+          <p>No accounts, no cookies, no tracking. SayShape keeps nothing you send. <a :href="href('/privacy')">Privacy</a></p>
+        </li>
+      </ul>
+    </section>
+
     <section class="section" aria-labelledby="examples-title">
-      <div class="section-head">
-        <h2 id="examples-title">A different question gets a different screen.</h2>
-        <p>Each answer is a few dozen lines the model wrote and SayShape drew. Change a value and the screen works it out on its own, without asking the model again.</p>
+      <div class="section-head reveal">
+        <h2 id="examples-title">What your AI could show you.</h2>
       </div>
       <HomeShowcases />
     </section>
 
     <section class="section dev" aria-labelledby="dev-title">
-      <div class="dev-text">
+      <div class="dev-text reveal">
         <h2 id="dev-title">Build it into your own app.</h2>
         <p>The engine is one npm package with no dependencies. Pass it your model’s stream and it draws each line as it arrives, then hands your code the actions people take. A spec can’t run code, so a model can’t either.</p>
         <p><a class="more" :href="href('/docs/integration/embedding')">Read the embedding guide</a></p>
       </div>
-      <div class="code">
+      <div class="code reveal" style="--i: 1">
         <div class="code-row">
           <pre tabindex="0" role="region" aria-label="Install the engine"><code>{{ LIB }}</code></pre>
           <button type="button" class="cmd-copy" :aria-label="copied === 'lib' ? 'Copied' : 'Copy the npm command'" @click="copy('lib', LIB)">{{ copied === "lib" ? "Copied" : "Copy" }}</button>
@@ -91,12 +132,11 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
     </section>
 
     <section class="section closing" aria-labelledby="close-title">
-      <h2 id="close-title">Give your AI a way to show you.</h2>
-      <div class="cmd" role="group" aria-labelledby="close-title">
+      <h2 id="close-title" class="reveal">Give your AI a way to show you.</h2>
+      <div class="cmd reveal" style="--i: 1" role="group" aria-labelledby="close-title">
         <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
         <button type="button" class="cmd-copy" :aria-label="copied === 'close' ? 'Copied' : 'Copy the install command'" @click="copy('close', INSTALL)">{{ copied === "close" ? "Copied" : "Copy" }}</button>
       </div>
-      <p class="quiet"><a :href="REPO">Read the source on GitHub</a>, or <a :href="href('/chat')">try it with a live model</a>.</p>
     </section>
   </div>
 </template>
@@ -118,7 +158,10 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 .install { margin-top: 40px }
 .note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--vp-c-text-2) }
 .quiet { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--vp-c-text-2) }
-.addr { padding: 0; background: none; font: 13px var(--vp-font-family-mono); color: var(--vp-c-text-1); overflow-wrap: anywhere }
+.try { display: inline-flex; align-items: center; min-height: 48px; margin-top: 28px; padding: 0 26px; border-radius: 10px; background: #0066cc; color: #fff; font-size: 16px; font-weight: 600; text-decoration: none }
+/* The light theme's blue in both modes: dark mode's lighter brand blue is under 4.5:1 behind white text. */
+.try:hover { background: #0055b3 }
+.try:focus-visible { outline-offset: 3px }.addr { padding: 0; background: none; font: 13px var(--vp-font-family-mono); color: var(--vp-c-text-1); overflow-wrap: anywhere }
 
 .cmd { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 56px; padding: 6px 6px 6px 20px; border-radius: 12px; background: var(--ss-code-bg) }
 /* The prompt is drawn, not part of the text, so selecting or copying the command leaves it out. */
@@ -129,6 +172,11 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 .cmd-copy:focus-visible { outline: 2px solid #9fc5ff; outline-offset: 2px }
 
 /* Sections */
+.why { padding-top: clamp(72px, 9vw, 128px) }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none }
+.card { padding: 24px; border: 1px solid var(--vp-c-divider); border-radius: 14px; background: var(--vp-c-bg-soft) }
+.card h2 { margin: 0; font-size: 17px; line-height: 1.3; letter-spacing: -0.01em }
+.card p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--vp-c-text-2) }
 .section { padding-top: clamp(96px, 12vw, 168px) }
 .section-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px clamp(40px, 5vw, 80px); align-items: end; margin-bottom: 40px }
 .section-head p, .dev-text p { margin: 0; max-width: 52ch; font-size: 17px; line-height: 1.6; color: var(--vp-c-text-2) }
@@ -157,6 +205,7 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
   .hero-text { position: static }
   .lede { max-width: 40ch }
   .hero-demo { margin-top: 8px }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @media (max-width: 560px) {
   /* The live answer starts within the first screen on a phone. */
@@ -166,11 +215,29 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
   .install { margin-top: 24px }
   .quiet { margin-top: 10px; font-size: 13px }
   .section-head { margin-bottom: 28px }
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .card { padding: 20px }
   .section-head p, .dev-text p { font-size: 16px }
   .cmd { padding-left: 16px; gap: 8px }
   .cmd code, .prompt { font-size: 14px }
   .code-row pre { padding: 16px 16px 16px 16px }
   .code-row:first-child pre { padding-right: 96px }
   .code-row.snippet pre { padding-top: 60px; font-size: 12.5px }
+}
+
+/* Load-in: the hero's text arrives in order. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+.hero-text > *, .install > * { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both }
+.hero-text > :nth-child(2) { animation-delay: 0.08s }
+.install > :nth-child(1) { animation-delay: 0.16s }
+.install > :nth-child(2) { animation-delay: 0.22s }
+.install > :nth-child(3) { animation-delay: 0.28s }
+.install > :nth-child(4) { animation-delay: 0.34s }
+.hero-text > .install { animation: none }
+/* Scroll reveals (see the script): hidden until seen, then they rise in, cards one after another. */
+.reveals .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--i, 0) * 80ms) }
+.reveals .reveal.in { opacity: 1; transform: none }
+@media (prefers-reduced-motion: reduce) {
+  .hero-text > *, .install > * { animation: none }
 }
 </style>

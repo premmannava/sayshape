@@ -54,7 +54,7 @@ async function onKey(e: KeyboardEvent, i: number) {
 
     <div id="gx-panel" class="gx-panel" role="tabpanel" :aria-labelledby="`gx-tab-${current.id}`">
       <p class="gx-ask"><span>{{ current.ask }}</span></p>
-      <LiveDemo class="gx-live" :spec="current.spec" :look="current.look" :label="`The answer to “${current.ask}”, drawn by SayShape`" />
+      <LiveDemo class="gx-live" stream :spec="current.spec" :look="current.look" :label="`The answer to “${current.ask}”, drawn by SayShape`" />
     </div>
   </div>
 </template>
@@ -70,7 +70,6 @@ async function onKey(e: KeyboardEvent, i: number) {
 
 .gx-ask { display: flex; justify-content: flex-end; margin: 0 0 20px; padding-left: 15% }
 .gx-ask span { padding: 12px 18px; border-radius: 20px 20px 6px 20px; background: var(--vp-c-bg-alt); color: var(--vp-c-text-1); font-size: 16px; line-height: 1.45 }
-.gx-live { border-radius: 20px; box-shadow: 0 0 0 1px var(--vp-c-divider), 0 30px 60px -40px var(--ss-shadow) }
 
 @media (max-width: 560px) {
   /* Two by two, so every tab shows. */
@@ -79,6 +78,5 @@ async function onKey(e: KeyboardEvent, i: number) {
   .gx-tab { padding: 0 12px; border-radius: 12px; font-size: 14px }
   .gx-ask { padding-left: 8%; margin-bottom: 14px }
   .gx-ask span { font-size: 15px; padding: 10px 14px }
-  .gx-live { border-radius: 16px }
 }
 </style>
