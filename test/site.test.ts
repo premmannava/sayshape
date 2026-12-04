@@ -177,11 +177,10 @@ describe("gallery examples", () => {
   });
 
 
-  it("every example has a short title, a prompt and a look", () => {
+  it("every example has a short title and a prompt", () => {
     for (const e of examples) {
       expect(e.title.split(" ").length, e.id).toBeLessThanOrEqual(3);
       expect(e.prompt.length, e.id).toBeGreaterThan(10);
-      expect(["light", "dark"]).toContain(e.look.scheme);
     }
   });
 

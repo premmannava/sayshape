@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The examples gallery: every example running live in its own look, as a
+ * The examples gallery: every example running live in the default theme, as a
  * grid of cards. Each card shows what someone would ask for; opening one
  * shows it large with its spec. #id links open that example.
  */
@@ -64,8 +64,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", fromHash));
     </header>
 
     <div class="g-grid">
-      <!-- A dark example takes the site's dark tokens, so its whole card reads as one dark piece. -->
-      <article v-for="e in shown" :id="e.id" :key="e.id" class="g-card" :class="{ dark: e.look.scheme === 'dark' }">
+      <article v-for="e in shown" :id="e.id" :key="e.id" class="g-card">
         <ExampleLive :example="e" />
         <div class="g-meta">
           <div class="g-text">
