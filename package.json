@@ -47,10 +47,6 @@
       "types": "./dist/types/components/scene/index.d.ts",
       "import": "./dist/scene.js"
     },
-    "./slides": {
-      "types": "./dist/types/components/slides/index.d.ts",
-      "import": "./dist/slides.js"
-    },
     "./device": {
       "types": "./dist/types/components/device/index.d.ts",
       "import": "./dist/device.js"

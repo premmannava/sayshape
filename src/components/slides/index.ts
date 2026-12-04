@@ -1,7 +1,7 @@
 /**
  * Slides: `deck` and `slide`, for writing a slide deck. Both are in
- * coreComponents like any other element; slideComponents (this entry point,
- * `sayshape/slides`) lists the same two for hosts that import them on their own.
+ * coreComponents like any other element, so `import { coreComponents } from "sayshape"`
+ * is all a host needs.
  *
  *   state page=0
  *   deck bind=page
@@ -15,12 +15,9 @@
  * (ComponentDef.childTransform and ComponentDef.theme) and the theme's
  * optional slide tokens, which do nothing outside a slide.
  */
-import type { ComponentDef } from "../../component";
 import { deck } from "./deck";
 import { slide } from "./slide";
 
 export { deck, slide };
 export { DESIGN_W, DESIGN_H, MIN_FIT } from "./slide";
 export { slideTheme, slideTokens } from "./theme";
-
-export const slideComponents: ComponentDef[] = [deck, slide];
