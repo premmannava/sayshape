@@ -1,6 +1,7 @@
 /** Floating legends, drawn exclusively with the active SayShape theme. */
 import type { Box } from "../../types";
 import type { Theme } from "../../theme";
+import { traceThemedRect } from "../../corners";
 import { bubbleRadius, formatMapValue } from "./analytics";
 import { choroplethStops } from "./visual";
 
@@ -15,12 +16,12 @@ function panel(g: CanvasRenderingContext2D, box: Box, theme: Theme, height: numb
   g.shadowBlur = 12;
   g.shadowOffsetY = 2;
   g.beginPath();
-  g.roundRect(x, y, w, height, 9);
+  traceThemedRect(g, theme, x, y, w, height, 9);
   g.fillStyle = c.raised;
   g.fill();
   g.restore();
   g.beginPath();
-  g.roundRect(x, y, w, height, 9);
+  traceThemedRect(g, theme, x, y, w, height, 9);
   g.strokeStyle = c.line;
   g.lineWidth = 0.8;
   g.globalAlpha = 0.7;
@@ -50,7 +51,7 @@ export function drawChoroplethLegend(
   grad.addColorStop(0.5, middle);
   grad.addColorStop(1, high);
   g.beginPath();
-  g.roundRect(x + 12, y + 32, w - 24, 10, 4);
+  traceThemedRect(g, theme, x + 12, y + 32, w - 24, 10, 4);
   g.fillStyle = grad;
   g.fill();
   g.font = "500 11px " + theme.font.family;
