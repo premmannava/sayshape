@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { CATEGORIES } from "../../src/component";
 import { sayShapeLivePlugin } from "./markdown";
+import { linkOf, pages, writeLlmsFiles } from "./llms";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const sayShapeGrammar = JSON.parse(readFileSync(here("./sayshape.tmLanguage.json"), "utf8"));
@@ -18,6 +19,17 @@ const DESCRIPTION = "A UI language for AI models to write, and a canvas engine t
 /** A page's own address, written the way the sitemap writes it: an index page as its folder, any other as .html. */
 const pageUrl = (relativePath: string) =>
   SITE_URL + relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, ".html");
+
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  name: TITLE,
+  description: DESCRIPTION,
+  url: SITE_URL,
+  codeRepository: REPO,
+  programmingLanguage: "TypeScript",
+  license: "https://opensource.org/licenses/MIT",
+};
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
@@ -114,11 +126,26 @@ export default defineConfig({
   // description its <title> and meta description use, so the landing page's preview reads "Let your
   // AI show, not tell". The 404 page has no address of its own: GitHub Pages serves it at whatever
   // missing address was asked for, so it gets no og:url rather than one that points somewhere else.
+  // The canonical link tells search engines which address a page goes by; the landing page also
+  // describes the project as structured data (schema.org), which search results can show.
   transformHead: ({ title, description, pageData }) => [
     ["meta", { property: "og:title", content: title }],
     ["meta", { property: "og:description", content: description || DESCRIPTION }],
-    ...(pageData.isNotFound ? [] : [["meta", { property: "og:url", content: pageUrl(pageData.relativePath) }] as HeadConfig]),
+    ...(pageData.isNotFound
+      ? []
+      : ([
+          ["meta", { property: "og:url", content: pageUrl(pageData.relativePath) }],
+          ["link", { rel: "canonical", href: pageUrl(pageData.relativePath) }],
+        ] as HeadConfig[])),
+    ...(pageData.relativePath === "index.md" ? [["script", { type: "application/ld+json" }, JSON.stringify(STRUCTURED_DATA)] as HeadConfig] : []),
   ],
+  // Every page's title and description, gathered for llms.txt, which is written once the build is done.
+  transformPageData(pageData) {
+    if (!pageData.isNotFound) pages.set(linkOf(pageData.relativePath), { title: pageData.title, description: pageData.description });
+  },
+  buildEnd(siteConfig) {
+    writeLlmsFiles(siteConfig.outDir, SITE_URL, { title: TITLE, description: DESCRIPTION, repo: REPO }, docsSidebar);
+  },
   themeConfig: {
     siteTitle: "SayShape",
     nav: [
