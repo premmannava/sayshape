@@ -2,7 +2,7 @@ import { toNumber } from "../data";
 import type { ComponentDef, LayoutContext, PaintContext, PropReader } from "../component";
 import type { Box, SayShapeNode } from "../types";
 import { INPUT_KINDS, valueStamp } from "../editor";
-import { isDark, isDarkTheme, mixColors, sizesOf, smallControlOf, type Theme } from "../theme";
+import { accentFillOf, isDark, isDarkTheme, mixColors, sizesOf, smallControlOf, type Theme } from "../theme";
 import { MOTION } from "../design";
 import { detailProp, fillTint, iconBefore, iconProblems, labelLines, onProp, partBox, runOn, textWidth, themeFont } from "./util";
 import { drawIcon, isIconName, type IconName } from "../icons";
@@ -37,6 +37,17 @@ function buttonIconW(p: PropReader, theme: Theme): number {
 
 /** The least side of an icon-only button on a phone: a comfortable tap target (WCAG 2.5.5, and Apple's and Google's guidance). */
 export const ICON_TAP = 44;
+
+/**
+ * The corner radius of a button-shaped control h tall: the theme's md, or half
+ * its height (a capsule; a circle when square) where the theme's buttons are pills.
+ */
+export function buttonRadius(theme: Theme, h: number): number {
+  return theme.shapes?.buttons === "pill" ? h / 2 : theme.radius.md;
+}
+
+/** Room left and right of a button's label: more in a capsule, whose ends curve in. */
+const labelPad = (theme: Theme) => (theme.shapes?.buttons === "pill" ? 24 : 16);
 
 /** A button with an icon and no text: a square, named by label=. */
 const iconOnly = (p: PropReader) => !p.text() && isIconName(p.str("icon"));
@@ -111,7 +122,8 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
   minWidth(node, ctx) {
     const p = ctx.props(node);
     if (iconOnly(p)) return iconSide(p, ctx);
-    const w = textWidth(ctx, p.text(), 600, buttonSize(p, ctx.theme).text) + buttonIconW(p, ctx.theme) + 24;
+    // The label's room in paint, and a little to spare.
+    const w = textWidth(ctx, p.text(), 600, buttonSize(p, ctx.theme).text) + buttonIconW(p, ctx.theme) + labelPad(ctx.theme) + 8;
     return Math.max(64, Math.min(160, w));
   },
   paint(box, ctx) {
@@ -128,13 +140,14 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
     // A disabled button is drawn flat and neutral, with its label in muted ink: still readable,
     // clearly not ready. (Fading the filled button left a pale label on a pale fill.)
     const secondary = variant === "secondary" || disabled;
+    const pill = theme.shapes?.buttons === "pill";
     // Micro-scale the painted button only, never its layout or hit region.
     g.save();
     const scale = 1 - pressProgress * 0.018;
     g.translate(box.x + box.w / 2, box.y + box.h / 2);
     g.scale(scale, scale);
     g.translate(-box.x - box.w / 2, -box.y - box.h / 2);
-    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.md);
+    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, buttonRadius(theme, box.h - 1));
     // A close, crisp shadow lifts the button a hair off the surface; it goes while held down.
     g.save();
     if (!disabled) {
@@ -155,6 +168,9 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
       finish.addColorStop(0, c.accent);
       finish.addColorStop(1, c.accent2);
       g.fillStyle = finish;
+    } else if (pill) {
+      // A capsule is flat, as on iOS, so its label keeps all of the color's own contrast.
+      g.fillStyle = color;
     } else {
       const finish = g.createLinearGradient(0, box.y, 0, box.y + box.h);
       finish.addColorStop(0, color);
@@ -165,7 +181,7 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
     g.restore();
     // Only a light label color can be a reflection: on a dark theme's light accent the label is
     // dark, and a dark line across the top read as a seam, not a shine.
-    if (!secondary && box.w > 30 && !isDark(c.onAccent)) {
+    if (!secondary && !pill && box.w > 30 && !isDark(c.onAccent)) {
       // A restrained top-edge reflection, independent from content and hit geometry.
       g.save();
       g.beginPath();
@@ -195,14 +211,14 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
       drawIcon(g, p.str("icon") as IconName, box.x + (box.w - size.icon) / 2, box.y + (box.h - size.icon) / 2, size.icon, g.fillStyle as string);
     } else if (iconW) {
       // The icon and the label are centred together.
-      const label = fitText(g, p.text(), box.w - 16 - iconW);
+      const label = fitText(g, p.text(), box.w - labelPad(theme) - iconW);
       const left = box.x + (box.w - (iconW + g.measureText(label).width)) / 2;
       drawIcon(g, p.str("icon") as IconName, left, box.y + (box.h - size.icon) / 2, size.icon, g.fillStyle as string);
       g.textAlign = "left";
       g.fillText(label, left + iconW, box.y + box.h / 2 + 1);
     } else {
       g.textAlign = "center";
-      g.fillText(fitText(g, p.text(), box.w - 16), box.x + box.w / 2, box.y + box.h / 2 + 1);
+      g.fillText(fitText(g, p.text(), box.w - labelPad(theme)), box.x + box.w / 2, box.y + box.h / 2 + 1);
     }
     g.restore();
     if (!disabled) ctx.addHit(box, { reach: ICON_TAP });
@@ -301,7 +317,8 @@ check "I agree to the terms" bind=agreed required=true error="Accept the terms t
     if (selected > 0) {
       g.save();
       g.globalAlpha *= selected;
-      g.fillStyle = c.accent;
+      // A fill with no text on it: the theme's brighter fill accent (the tick needs only 3:1 on it).
+      g.fillStyle = accentFillOf(theme);
       g.fill();
       g.strokeStyle = c.onAccent;
       g.lineWidth = 2.2;
@@ -356,6 +373,19 @@ check "I agree to the terms" bind=agreed required=true error="Accept the terms t
   },
 };
 
+/**
+ * A switch's track (tw × th), the room it keeps beside the label, and the height of the
+ * line it sits on. iOS controls: Apple's 51 × 31 proportions at the theme's control
+ * height (31 in a 44 px control), never under the default's 20 tall.
+ */
+function switchSize(theme: Theme): { tw: number; th: number; room: number; row: number } {
+  if (theme.shapes?.controls !== "ios") return { tw: 36, th: 20, room: 52, row: 28 };
+  const th = Math.max(20, Math.min(31, Math.round((theme.control.height * 31) / 44)));
+  const tw = Math.round((th * 51) / 31);
+  // An even row, so the label's lines under it stay on whole pixels.
+  return { tw, th, room: tw + 14, row: Math.max(28, 2 * Math.ceil((th + 4) / 2)) };
+}
+
 export const switchToggle: ComponentDef = {
   type: "switch",
   category: "input",
@@ -374,11 +404,13 @@ switch "Email me order updates" bind=updates`,
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    const l = { ...labelLines(ctx, p.text(), box.w - 52, 3), ...detailLines(ctx, p.str("detail"), box.w - 52) };
+    const { room, row } = switchSize(ctx.theme);
+    const l = { ...labelLines(ctx, p.text(), box.w - room, 3), ...detailLines(ctx, p.str("detail"), box.w - room) };
     box.data = l;
-    box.h = Math.max(28, l.lines.length * l.lh + 8 + l.detailH);
+    // The first line is centred on the track, so later lines and the detail add from there.
+    box.h = Math.max(row, row / 2 - 14 + l.lines.length * l.lh + 8 + l.detailH);
   },
-  minWidth: (node, ctx) => 52 + Math.min(100, textWidth(ctx, ctx.props(node).text(), 400, ctx.theme.text.body)),
+  minWidth: (node, ctx) => switchSize(ctx.theme).room + Math.min(100, textWidth(ctx, ctx.props(node).text(), 400, ctx.theme.text.body)),
   paint(box, ctx) {
     const p = ctx.props(box.node);
     const { g, theme } = ctx;
@@ -386,14 +418,20 @@ switch "Email me order updates" bind=updates`,
     const on = !!p.bound();
     const position = ctx.tween(box.node, "switch:position", on ? 1 : 0, MOTION.selection);
     // The toggle sits beside the first line of the label, however many lines it wraps to.
-    const tw = 36, th = 20, tx = box.x + box.w - tw, ty = box.y + (28 - th) / 2;
+    const { tw, th, row } = switchSize(theme);
+    const tx = box.x + box.w - tw, ty = box.y + (row - th) / 2, first = box.y + row / 2 + 1;
     g.font = ctx.font(400, theme.text.body);
     g.fillStyle = c.ink;
     g.textAlign = "left";
     g.textBaseline = "middle";
     const l = box.data as { lines: string[]; lh: number; detail: string[] };
-    l.lines.forEach((line, i) => g.fillText(line, box.x, box.y + 15 + i * l.lh));
-    paintDetail(ctx, l, box.x, box.y + 15 + (l.lines.length - 1) * l.lh + l.lh / 2);
+    l.lines.forEach((line, i) => g.fillText(line, box.x, first + i * l.lh));
+    paintDetail(ctx, l, box.x, first + (l.lines.length - 1) * l.lh + l.lh / 2);
+    if (theme.shapes?.controls === "ios") {
+      paintIosSwitch(ctx, box, { tx, ty, tw, th }, position);
+      ctx.addHit(box);
+      return;
+    }
     ctx.roundRect(tx, ty, tw, th, th / 2);
     // The track transitions with the knob instead of flipping abruptly.
     fillTint(g, c.ink, 0.16);
@@ -434,6 +472,61 @@ switch "Email me order updates" bind=updates`,
   },
 };
 
+/** A capsule's path from two half circles: always round, whatever the theme's corners. */
+function capsule(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  const r = h / 2;
+  g.beginPath();
+  g.arc(x + r, y + r, r, Math.PI / 2, (Math.PI * 3) / 2);
+  g.arc(x + Math.max(r, w - r), y + r, r, -Math.PI / 2, Math.PI / 2);
+  g.closePath();
+}
+
+/**
+ * The iOS switch: a neutral track that fills with the fill accent as it turns on, and
+ * a round knob in the lightest color with a soft two-layer shadow, which stretches
+ * while pressed. Off, a control outline keeps the track's edge at 3:1 (WCAG 1.4.11).
+ */
+function paintIosSwitch(ctx: PaintContext, box: Box, t: { tx: number; ty: number; tw: number; th: number }, position: number): void {
+  const { g, theme } = ctx;
+  const c = theme.colors;
+  const dark = isDarkTheme(theme);
+  const { tx, ty, tw, th } = t;
+  ctx.roundRect(tx, ty, tw, th, th / 2);
+  fillTint(g, c.muted, dark ? 0.32 : 0.16);
+  if (position < 1) {
+    g.save();
+    g.globalAlpha *= 1 - position;
+    g.strokeStyle = c.control;
+    g.lineWidth = 1;
+    g.stroke();
+    g.restore();
+  }
+  if (position > 0) {
+    g.save();
+    g.globalAlpha *= position;
+    g.fillStyle = accentFillOf(theme);
+    g.fill();
+    g.restore();
+  }
+  if (ctx.isHovered(box.node)) fillTint(g, c.ink, 0.06);
+  const inset = 2;
+  const d = th - inset * 2;
+  // Held down, the knob widens toward the side it's going to, as on iOS.
+  const stretch = ctx.tween(box.node, "switch:press", ctx.isPressed(box.node) ? 1 : 0, MOTION.press) * d * 0.25;
+  const kw = d + stretch;
+  const kx = tx + inset + (tw - inset * 2 - kw) * position;
+  for (const [blur, offsetY] of [[8, 3], [1, 1]] as const) {
+    capsule(g, kx, ty + inset, kw, d);
+    g.save();
+    g.shadowColor = c.shadow;
+    g.shadowBlur = blur;
+    g.shadowOffsetY = offsetY;
+    g.fillStyle = dark ? c.ink : c.raised;
+    g.fill();
+    g.restore();
+  }
+}
+
 export const radio: ComponentDef = {
   type: "radio",
   category: "input",
@@ -472,14 +565,15 @@ radio "Large" bind=size value=l`,
     g.fill();
     g.save();
     const strong = chosen || ctx.isHovered(box.node);
-    g.strokeStyle = strong ? c.accent : c.control;
+    // Chosen, the ring is part of the filled control, so it matches the dot; hover alone keeps the accent.
+    g.strokeStyle = chosen ? accentFillOf(theme) : strong ? c.accent : c.control;
     g.lineWidth = chosen ? 1.75 : 1.25;
     g.stroke();
     g.restore();
     if (progress > 0.02) {
       g.beginPath();
       g.arc(cx, cy, 4 * progress, 0, Math.PI * 2);
-      g.fillStyle = c.accent;
+      g.fillStyle = accentFillOf(theme);
       g.fill();
     }
     g.font = ctx.font(400, theme.text.body);
@@ -838,13 +932,15 @@ slider "Up to \${maxPrice}" bind=maxPrice min=20 max=300 step=10`,
     ctx.roundRect(box.x, cy - TRACK_H / 2, box.w, TRACK_H, TRACK_H / 2);
     fillTint(g, c.ink, 0.12);
     ctx.roundRect(box.x, cy - TRACK_H / 2, Math.max(TRACK_H, cx - box.x), TRACK_H, TRACK_H / 2);
-    g.fillStyle = c.accent;
+    // The track, its halo and the thumb's rim carry no text: the theme's fill accent.
+    const fill = accentFillOf(theme);
+    g.fillStyle = fill;
     g.fill();
     const active = ctx.tween(box.node, "slider:active", ctx.isPressed(box.node) || ctx.isHovered(box.node) ? 1 : 0, MOTION.hover);
     if (active > 0) {
       g.beginPath();
       g.arc(cx, cy, THUMB_R + 5 * active, 0, Math.PI * 2);
-      fillTint(g, c.accent, 0.16 * active);
+      fillTint(g, fill, 0.16 * active);
     }
     // A light knob with a close shadow and an accent rim, like the switch's.
     g.beginPath();
@@ -856,7 +952,7 @@ slider "Up to \${maxPrice}" bind=maxPrice min=20 max=300 step=10`,
     g.fillStyle = isDarkTheme(theme) ? c.ink : c.surface;
     g.fill();
     g.restore();
-    g.strokeStyle = c.accent;
+    g.strokeStyle = fill;
     g.lineWidth = 1.5;
     g.stroke();
     ctx.addHit(area, { detail: "track" });
