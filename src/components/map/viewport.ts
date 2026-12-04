@@ -20,11 +20,17 @@ export function viewZoomFor(slippyZoom: number, width: number): number {
 export const worldView = (): Viewport => ({ zoom: 1, dx: 0, dy: 0 });
 const finite = (value: number, fallback: number) => Number.isFinite(value) ? value : fallback;
 
-export function constrain(view: Viewport, width: number, height: number, maxZoom = MAX_ZOOM): Viewport {
-  const zoom = Math.min(maxZoom, Math.max(1, finite(view.zoom, 1)));
-  // The projected world fills the view at zoom=1, and may be panned only at higher zoom.
+/**
+ * Keep the view on the world. `worldH` is how tall the world is at zoom 1
+ * (the box's width fits the world across); a box taller than that, like a
+ * pin map on a phone, can't zoom out past the world filling its height.
+ */
+export function constrain(view: Viewport, width: number, height: number, maxZoom = MAX_ZOOM, worldH = height): Viewport {
+  const least = worldH > 0 ? Math.max(1, height / worldH) : 1;
+  const zoom = Math.min(Math.max(maxZoom, least), Math.max(least, finite(view.zoom, 1)));
+  // The projected world covers the view, and may be panned only where it is bigger than the box.
   const minX = width * (1 - zoom);
-  const minY = height * (1 - zoom);
+  const minY = height - worldH * zoom;
   return {
     zoom,
     dx: Math.min(0, Math.max(minX, finite(view.dx, 0))),
@@ -32,20 +38,20 @@ export function constrain(view: Viewport, width: number, height: number, maxZoom
   };
 }
 
-export function zoomAt(view: Viewport, factor: number, x: number, y: number, width: number, height: number, maxZoom = MAX_ZOOM): Viewport {
+export function zoomAt(view: Viewport, factor: number, x: number, y: number, width: number, height: number, maxZoom = MAX_ZOOM, worldH = height): Viewport {
   if (!Number.isFinite(factor) || factor <= 0) return view;
-  const zoom = Math.min(maxZoom, Math.max(1, view.zoom * factor));
+  const zoom = Math.min(maxZoom, Math.max(worldH > 0 ? height / worldH : 1, 1, view.zoom * factor));
   const ratio = zoom / view.zoom;
   // Keep the projected point underneath the pointer stationary.
   return constrain({
     zoom,
     dx: x - (x - view.dx) * ratio,
     dy: y - (y - view.dy) * ratio,
-  }, width, height, maxZoom);
+  }, width, height, maxZoom, worldH);
 }
 
-export function panBy(view: Viewport, dx: number, dy: number, width: number, height: number, maxZoom = MAX_ZOOM): Viewport {
-  return constrain({ zoom: view.zoom, dx: view.dx + dx, dy: view.dy + dy }, width, height, maxZoom);
+export function panBy(view: Viewport, dx: number, dy: number, width: number, height: number, maxZoom = MAX_ZOOM, worldH = height): Viewport {
+  return constrain({ zoom: view.zoom, dx: view.dx + dx, dy: view.dy + dy }, width, height, maxZoom, worldH);
 }
 
 /** How close fit=pins may frame: the plain map's range, or with a street basemap down to street level. */
@@ -65,8 +71,8 @@ export function streetFit(width: number, maxZoom: number): FitRange {
 }
 
 /** Fit projected coordinates (world units, not pixels) with room for markers and labels. */
-export function fitPins(points: readonly Point[], width: number, height: number, worldWidth: number, range: FitRange = PLAIN_FIT): Viewport {
-  if (!points.length || width <= 0 || height <= 0 || worldWidth <= 0) return worldView();
+export function fitPins(points: readonly Point[], width: number, height: number, worldWidth: number, range: FitRange = PLAIN_FIT, worldH = height): Viewport {
+  if (!points.length || width <= 0 || height <= 0 || worldWidth <= 0) return constrain(worldView(), width, height, MAX_ZOOM, worldH);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const { x, y } of points) {
     minX = Math.min(minX, x); maxX = Math.max(maxX, x);
@@ -88,5 +94,5 @@ export function fitPins(points: readonly Point[], width: number, height: number,
     zoom: fittedZoom,
     dx: width / 2 - ((minX + maxX) / 2) * base * fittedZoom,
     dy: height / 2 - ((minY + maxY) / 2) * base * fittedZoom,
-  }, width, height, Math.max(MAX_ZOOM, range.maxZoom, range.single));
+  }, width, height, Math.max(MAX_ZOOM, range.maxZoom, range.single), worldH);
 }

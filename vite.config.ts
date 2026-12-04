@@ -1,10 +1,14 @@
 import { defineConfig } from "vitest/config";
+import { loadEnv } from "vite";
 import { resolve } from "node:path";
 import { readModelEnv } from "./scripts/model-env";
 
 // `npm run dev` serves the playground; `npm run build` builds the library.
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const model = readModelEnv(mode, __dirname);
+  // The playground's street tiles: the key stays here, like the model's, and the browser asks /api/tiles.
+  // Only while serving: a static build has no proxy to answer.
+  const protomapsKey = command === "serve" ? (loadEnv(mode, __dirname, "SAYSHAPE_").SAYSHAPE_PROTOMAPS_KEY ?? "").trim() : "";
   return {
     root: ".",
     server: {
@@ -18,6 +22,15 @@ export default defineConfig(({ mode }) => {
           rewrite: (path: string) => path.replace(/^\/api\/model/, ""),
           headers: (model.apiKey ? { Authorization: `Bearer ${model.apiKey}` } : {}) as Record<string, string>,
         },
+        ...(protomapsKey
+          ? {
+              "/api/tiles": {
+                target: "https://api.protomaps.com/tiles/v4",
+                changeOrigin: true,
+                rewrite: (path: string) => `${path.replace(/^\/api\/tiles/, "").replace(/\?.*$/, "")}?key=${encodeURIComponent(protomapsKey)}`,
+              },
+            }
+          : {}),
       },
     },
     // Not secret: which model to preselect and what to add to requests.
@@ -25,6 +38,8 @@ export default defineConfig(({ mode }) => {
       __SAYSHAPE_MODEL__: JSON.stringify(model.model),
       __SAYSHAPE_MODEL_URL__: JSON.stringify(model.url),
       __SAYSHAPE_USER_SUFFIX__: JSON.stringify(model.userSuffix),
+      // Whether /api/tiles answers, never the key.
+      __SAYSHAPE_STREETS__: JSON.stringify(Boolean(protomapsKey)),
     },
     build: {
       lib: {

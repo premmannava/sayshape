@@ -110,7 +110,7 @@ export function basemapPalette(theme: Theme): BasemapPalette {
       road,
       highway: mixedColor(road, c.warnFill, dark ? 0.28 : 0.32),
       casing: mixedColor(c.land, dark ? c.surface : c.ink, dark ? 0.55 : 0.16),
-      path: mixedColor(c.land, c.ink, dark ? 0.32 : 0.28),
+      path: mixedColor(c.land, c.ink, dark ? 0.22 : 0.18),
       rail: mixedColor(c.land, c.ink, 0.3),
       boundary: mixedColor(c.land, c.muted, 0.7),
     };

@@ -572,7 +572,7 @@ describe("basemap colors", () => {
 
 describe("a basemap changes nothing for maps that don't use it", () => {
   it("draws maps without a basemap exactly as the commit before street maps did", () => {
-    // Fingerprints recorded from a3b7eb0 (test/map-baseline.ts says how).
+    // Fingerprints recorded from a3b7eb0 (test/map-baseline.ts says how); pin maps re-recorded when markers became teardrop pins.
     expect(mapFingerprints(render, components)).toEqual(baseline.fingerprints);
   });
 

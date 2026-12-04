@@ -36,7 +36,8 @@ interface LineStyle {
 /** Road and line styles, smallest first: that's also the draw order, so bigger roads cross on top. */
 export const LINE_STYLES: Readonly<Record<LineClass, LineStyle>> = {
   waterway: { from: 9, width: [[9, 0.5], [13, 1.2], [17, 4]], color: "water" },
-  path: { from: 14, width: [[14, 0.6], [17, 1.6]], color: "path", dash: [3, 2] },
+  // Footpaths are solid and fine: dashed ones everywhere read as noise behind the pins.
+  path: { from: 15, width: [[15, 0.5], [17, 1.4]], color: "path" },
   rail: { from: 12, width: [[12, 0.5], [17, 1.5]], color: "rail", dash: [4, 3] },
   minor: { from: 12, width: [[12, 0.4], [14, 1.2], [15, 2.4], [17, 7], [18, 12]], color: "road" },
   medium: { from: 10, width: [[10, 0.5], [13, 1.4], [15, 3.5], [17, 9], [18, 15]], color: "road" },
@@ -47,7 +48,7 @@ export const LINE_STYLES: Readonly<Record<LineClass, LineStyle>> = {
 };
 const LINE_ORDER = Object.keys(LINE_STYLES) as LineClass[];
 const FILL_COLORS: Readonly<Record<FillClass, keyof BasemapPalette>> = { earth: "earth", park: "park", water: "water", building: "building" };
-/** Buildings appear from this zoom, and get an outline one level on. */
+/** Buildings appear from this zoom as a quiet fill, and get an outline two levels on, once they're big enough to need one. */
 export const BUILDING_ZOOM = 15;
 
 function trace(g: CanvasRenderingContext2D | Path2D, b: Bucket, close: boolean): void {
@@ -114,7 +115,7 @@ export function paintTile(
   if (building && zoom >= BUILDING_ZOOM) {
     g.fillStyle = palette.building;
     draw(g, building, true);
-    if (zoom >= BUILDING_ZOOM + 1) {
+    if (zoom >= BUILDING_ZOOM + 2) {
       g.strokeStyle = palette.buildingLine;
       g.lineWidth = 0.6 / k;
       draw(g, building, false);

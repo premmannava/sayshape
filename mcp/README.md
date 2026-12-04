@@ -176,6 +176,10 @@ Safety: the file is opened read-only, so SQLite refuses any write. Only a single
 
 To try it, the [Chinook sample database](https://github.com/lerocha/chinook-database) (a small music store, MIT licence) works well: ask *"Show revenue by country as a chart and a table"* or *"Top 10 artists by tracks sold"*.
 
+### Street maps
+
+Set `SAYSHAPE_PROTOMAPS_KEY` in the server's environment (a [Protomaps](https://protomaps.com/api) key) and every map draws streets, buildings and parks under its pins. The key stays on the server, like a model key: the interface asks for each tile with `fetch_tile`, which only it can call (`visibility: ["app"]`), and the server fetches it from the Protomaps API. Nothing about tiles reaches the model. Without the key, maps draw their plain outlines, as before. With `--http`, tile calls count toward `--rate-limit`. The HTML page and widget files for text-only clients draw maps without streets.
+
 ## Import structured MCP results (PR #44)
 
 SayShape now normalizes **trusted upstream MCP tool results** into datasets. The model sees only a dataset id, column names and types, while **full rows go to the interface** via the existing app-only `fetch_dataset` call. It works without a database or copying rows through the language model.
