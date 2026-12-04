@@ -11,6 +11,13 @@
  * example (playground/connected-order/monthly-budget.sayshape).
  */
 
+/**
+ * Where the gallery's photos are served from: the site itself (site/public/examples/photos), so a page
+ * makes no request to another origin. They're Unsplash photos, under the Unsplash License. Under the site's
+ * own base path, which vite gives as BASE_URL; outside vite (scripts, tests) the default base.
+ */
+const PHOTOS = `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/sayshape/"}examples/photos/`;
+
 export type Category = "Everyday" | "Money" | "Shopping" | "Dashboards" | "Plans";
 
 export interface Example {
@@ -35,25 +42,25 @@ const cafe: Example = {
 derive base={drink == 'Espresso' ? 3 : drink == 'Flat white' ? 4.25 : drink == 'Iced latte' ? 5 : 4.5}
 derive bump={size == 'Small' ? -0.5 : size == 'Large' ? 0.75 : 0}
 derive total={(base + bump + (milk == 'Oat' ? 0.6 : 0)) * cups}
-image "Two lattes with leaf art on a café table" src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=70&auto=format&fit=crop" ratio=16:9
+image "Two lattes with leaf art on a café table" src="${PHOTOS}photo-1509042239860-f550ce710b93.jpg" ratio=16:9
   text "Corner Café" style=title
   text "Pick a drink, then make it yours"
 text "Today's drinks" weight=semibold
 grid min=150 gap=12
   column gap=8
-    image "A small cup of espresso on a saucer" src="https://images.unsplash.com/photo-1572286258217-40142c1c6a70?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    image "A small cup of espresso on a saucer" src="${PHOTOS}photo-1572286258217-40142c1c6a70.jpg" ratio=4:3 shape=rounded
     text "Espresso" weight=semibold
     button "{drink == 'Espresso' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Espresso'"
   column gap=8
-    image "A flat white with leaf art" src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    image "A flat white with leaf art" src="${PHOTOS}photo-1495474472287-4d71bcdd2085.jpg" ratio=4:3 shape=rounded
     text "Flat white" weight=semibold
     button "{drink == 'Flat white' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Flat white'"
   column gap=8
-    image "An iced latte in a tall glass" src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    image "An iced latte in a tall glass" src="${PHOTOS}photo-1461023058943-07fcbe16d735.jpg" ratio=4:3 shape=rounded
     text "Iced latte" weight=semibold
     button "{drink == 'Iced latte' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Iced latte'"
   column gap=8
-    image "A cup of black filter coffee from above" src="https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    image "A cup of black filter coffee from above" src="${PHOTOS}photo-1514432324607-a09d9b4aefdd.jpg" ratio=4:3 shape=rounded
     text "Filter coffee" weight=semibold
     button "{drink == 'Filter coffee' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Filter coffee'"
 card
@@ -77,13 +84,13 @@ derive time={method == 'Espresso' ? '30 seconds' : method == 'Pour over' ? '3 mi
 derive taste={method == 'Espresso' ? 'Small, strong and syrupy' : method == 'Pour over' ? 'Clean and bright' : 'Full and rich'}
 text "How do you like to brew?" style=title
 segmented bind=method options="Espresso,Pour over,French press"
-image "Ground coffee in an espresso portafilter" src="https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'Espresso'}
+image "Ground coffee in an espresso portafilter" src="${PHOTOS}photo-1511920170033-f8396924c348.jpg" ratio=16:9 if={method == 'Espresso'}
   text "Espresso" style=title
   text "{taste}"
-image "A barista pouring hot water over coffee in a filter" src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'Pour over'}
+image "A barista pouring hot water over coffee in a filter" src="${PHOTOS}photo-1442512595331-e89e73853f31.jpg" ratio=16:9 if={method == 'Pour over'}
   text "Pour over" style=title
   text "{taste}"
-image "A French press on a café table by a window" src="https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'French press'}
+image "A French press on a café table by a window" src="${PHOTOS}photo-1445116572660-236099ec97a0.jpg" ratio=16:9 if={method == 'French press'}
   text "French press" style=title
   text "{taste}"
 card
@@ -101,7 +108,7 @@ const recipe: Example = {
   category: "Everyday",
   spec: `state servings=2
 state items=[{id: 1, name: "eggs", per: 1, unit: "", have: false}, {id: 2, name: "ripe avocados", per: 0.5, unit: "", have: true}, {id: 3, name: "slices of sourdough", per: 1, unit: "", have: false}, {id: 4, name: "baby spinach", per: 30, unit: "g", have: true}, {id: 5, name: "lemon juice", per: 0.5, unit: "tbsp", have: false}]
-image "Toast topped with avocado, halved soft eggs and spinach" src="https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=800&q=70&auto=format&fit=crop" ratio=16:9
+image "Toast topped with avocado, halved soft eggs and spinach" src="${PHOTOS}photo-1482049016688-2d3e1b311543.jpg" ratio=16:9
   text "Avocado toast with soft eggs" style=title
   text "15 minutes · serves {servings}"
 stepper "Servings" bind=servings min=1 max=12
@@ -127,17 +134,17 @@ derive total={rate * nights}
 text "Where to this weekend?" style=title
 grid min=200 gap=12
   column gap=8
-    image "A wooden lodge with a pool and loungers at dusk" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    image "A wooden lodge with a pool and loungers at dusk" src="${PHOTOS}photo-1566073771259-6a8506099945.jpg" ratio=4:3 shape=rounded
     text "Lakeside lodge" weight=semibold
     text "\$180 a night"
     button "{stay == 'Lakeside lodge' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Lakeside lodge'"
   column gap=8
-    image "A pool villa among palm trees" src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    image "A pool villa among palm trees" src="${PHOTOS}photo-1520250497591-112f2f40a3f4.jpg" ratio=4:3 shape=rounded
     text "Pool villa" weight=semibold
     text "\$240 a night"
     button "{stay == 'Pool villa' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Pool villa'"
   column gap=8
-    image "A turquoise mountain lake with a small wooden boat" src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    image "A turquoise mountain lake with a small wooden boat" src="${PHOTOS}photo-1501785888041-af3ef285b470.jpg" ratio=4:3 shape=rounded
     text "Mountain cabin" weight=semibold
     text "\$150 a night"
     button "{stay == 'Mountain cabin' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Mountain cabin'"
