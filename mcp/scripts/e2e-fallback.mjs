@@ -43,7 +43,7 @@ const check = (ok, what) => { console.log(`${ok ? "✓" : "✗"} ${what}`); if (
 
 // A client with no MCP Apps capability, as text-only chat apps connect.
 const client = new Client({ name: "e2e-text-only", version: "1.0.0" });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(dist, "server.js")], stderr: "pipe" }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(dist, "server.js"), "--no-config"], stderr: "pipe" }));
 
 const CHART = `state sales=[{m: "Jan", v: 120}, {m: "Feb", v: 180}, {m: "Mar", v: 150}, {m: "Apr", v: 210}]
 card

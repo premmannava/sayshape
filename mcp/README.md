@@ -31,7 +31,38 @@ Above each interface, at the right, the view can show a slim toolbar:
 - **Save as PDF, Save as PowerPoint and Present**, while a slide deck is showing. See [Slide decks](#slide-decks).
 - **A theme selector** for SayShape's Teal, Purple, Blue, Neutral, Studio and System presets, when the server is started with `--theme-picker`. Useful for demos; for a company, set its theme with `--theme` instead.
 
-When none is on, there's no toolbar at all. Whoever installs the server chooses, with flags in the chat app's `args`:
+When none is on, there's no toolbar at all. Whoever installs the server chooses, in the settings file or with flags.
+
+### Settings
+
+To see what SayShape offers and how it's set, in a terminal:
+
+```bash
+npx -y sayshape-mcp config
+```
+
+It lists every setting in groups (Look, Features, Images, Buttons), with its value and where the value comes from (the default or your settings file), and the file's path. Change one with `config set`, and put it back with `config unset`:
+
+```bash
+npx -y sayshape-mcp config set theme blue
+npx -y sayshape-mcp config set scene on
+npx -y sayshape-mcp config set colors "#e4572e,#2e86ab"
+npx -y sayshape-mcp config unset scene
+```
+
+In a terminal, `config` alone then offers a short numbered edit. `config path` prints where the file is (`~/.config/sayshape/config.json`, or `%APPDATA%\sayshape\config.json` on Windows; `SAYSHAPE_CONFIG` points to another one) and `config reset` deletes it. The server reads the file when it starts, so restart your AI apps after a change.
+
+The file is JSON. Its keys are the view flags below without `--`: `theme`, `accent`, `colors`, `model-colors`, `theme-picker`, `chat-look`, `scene`, `behavior`, `layout-first`, `select-text`, `select-touch`, `image-hosts`, `logo`, `save-image`, `copy-text`. On/off settings take `true` or `false` (`"save-image": false` is `--no-save-image`), lists take an array or one comma-separated string, and `"image-hosts": false` allows no images:
+
+```json
+{ "theme": "blue", "scene": true, "save-image": false, "colors": ["#e4572e", "#2e86ab"] }
+```
+
+Flags in an app's `args` win over the file (a whole setting at a time: `--accent` replaces the file's `colors`), and `--no-config` ignores it. Server flags (`--http`, `--data`, `--widget-dir` and the rest) belong in the app's setup and aren't in the file. A setting the server can't use (an unknown key, the wrong type, a value its flag would refuse) is skipped with one line on stderr saying how to fix it; the rest still apply and the server still starts. `config set` checks a value the same way before writing, writes atomically, keeps the file's other keys, and never changes a file that isn't valid JSON.
+
+### Flags
+
+The same choices as flags in the chat app's `args`, plus the server's own:
 
 | Flag | Effect |
 |---|---|
@@ -238,6 +269,7 @@ It finds the AI apps on this computer (Claude Desktop, Claude Code, Codex, Curso
 - Config files are parsed and merged, never rewritten from scratch: other servers and settings stay, the original is saved next to it (`….sayshape-backup`) before the first change, and a file that isn't valid JSON (or a `sayshape` entry of your own, with your own flags) is left alone with a message. Running it again says it's already set up.
 - Claude Code gets it for every folder (`claude mcp add --scope user`), and Codex through `codex mcp add`.
 - `npx -y sayshape-mcp uninstall` takes out the `sayshape` entry and nothing else.
+- Change settings any time with `npx -y sayshape-mcp config` (see [Settings](#settings)).
 
 Where each app keeps its settings (from each app's docs): Claude Desktop, `claude_desktop_config.json` in `~/Library/Application Support/Claude`, `%APPDATA%\Claude` or `~/.config/Claude`; Cursor, `~/.cursor/mcp.json`; VS Code, GitHub Copilot's user file `~/.copilot/mcp-config.json` (or in `$COPILOT_HOME`); Antigravity, `~/.gemini/config/mcp_config.json`.
 

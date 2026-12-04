@@ -55,6 +55,7 @@ It finds the AI apps on your computer, asks which to set up (all of them, unless
 - **No question:** add `--yes` to set up every app it finds.
 - **Your files are safe:** it reads each config file and adds one `sayshape` entry beside what's there. The original is saved next to it (`….sayshape-backup`) before the first change. A file that isn't valid JSON, or a `sayshape` entry you wrote yourself, is left as it is, with a message. Run it twice and it says it's already set up.
 - **Take it out:** `npx -y sayshape-mcp uninstall` removes the `sayshape` entry and nothing else.
+- **Change settings:** any time, with `npx -y sayshape-mcp config` ([Settings](#settings)).
 
 What you see depends on the app:
 
@@ -124,9 +125,27 @@ codex mcp add sayshape -- npx -y sayshape-mcp
 
 Then restart the app.
 
+### Settings
+
+To see what SayShape offers and change it, run this in a terminal:
+
+```bash
+npx -y sayshape-mcp config
+```
+
+It lists every setting in groups (Look, Features, Images, Buttons) with its current value, where that value comes from (the default or your settings file), and the file's path. Change one, or put it back:
+
+```bash
+npx -y sayshape-mcp config set theme blue
+npx -y sayshape-mcp config set scene on
+npx -y sayshape-mcp config unset scene
+```
+
+The file is `~/.config/sayshape/config.json` (`%APPDATA%\sayshape\config.json` on Windows, or wherever `SAYSHAPE_CONFIG` points); `config path` prints it and `config reset` deletes it. Its keys are the options below without `--`, such as `{ "theme": "blue", "scene": true, "save-image": false }`. Restart your AI apps after a change. Options in an app's `args` win over the file, and a setting the server can't use is skipped with a message saying how to fix it.
+
 ### Options
 
-Add them after `"sayshape-mcp"` in `args`:
+The same settings as flags, for an app's setup. Add them after `"sayshape-mcp"` in `args`:
 
 | Option | What it does |
 |---|---|

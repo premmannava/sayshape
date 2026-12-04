@@ -158,7 +158,7 @@ export const APPS: App[] = [
 ];
 
 const isDir = (p: string) => { try { return statSync(p).isDirectory(); } catch { return false; } };
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function sameJson(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => sameJson(x, b[i]));
@@ -176,10 +176,10 @@ export function detect(app: App, ctx: InstallContext): boolean {
   return app.markers(ctx).some(isDir);
 }
 
-type Read = { ok: true; data: Record<string, unknown>; existed: boolean; text: string } | { ok: false; problem: string };
+export type Read = { ok: true; data: Record<string, unknown>; existed: boolean; text: string } | { ok: false; problem: string };
 
 /** Reads a config file without ever guessing: missing or empty is a fresh file; anything unreadable is refused. */
-function readConfig(file: string): Read {
+export function readConfig(file: string): Read {
   if (!existsSync(file)) return { ok: true, data: {}, existed: false, text: "" };
   let text: string;
   try { text = readFileSync(file, "utf8"); } catch (e) { return { ok: false, problem: `couldn't be read (${e instanceof Error ? e.message : String(e)})` }; }
@@ -204,7 +204,7 @@ function backupPath(file: string): string {
  * A symlinked config (dotfiles) is written at its target, so the link stays; the
  * original's permissions carry over, since these files often hold other servers' keys.
  */
-function writeConfig(path: string, data: Record<string, unknown>, oldText: string | null): string | null {
+export function writeConfig(path: string, data: Record<string, unknown>, oldText: string | null): string | null {
   const file = existsSync(path) ? realpathSync(path) : path;
   mkdirSync(dirname(file), { recursive: true });
   const mode = existsSync(file) ? statSync(file).mode & 0o777 : 0o600;
@@ -376,6 +376,8 @@ export async function runInstaller(mode: "install" | "uninstall", args: string[]
       log("");
       log("Next:");
       for (const o of ready) log(`  ${o.app.name}: ${o.app.next}`);
+      log("");
+      log("Change settings any time with: npx -y sayshape-mcp config");
     }
   } else if (outcomes.some((o) => o.status === "removed")) {
     log("");

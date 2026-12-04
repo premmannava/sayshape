@@ -53,6 +53,7 @@ describe("install into JSON config files", () => {
     expect(json(desktopFile())).toEqual({ mcpServers: { sayshape: ENTRY } });
     expect(out()).toMatch(/Claude Desktop: added "sayshape" to .*\(a new file\)/);
     expect(out()).toMatch(/Quit Claude Desktop completely and reopen it/);
+    expect(out()).toMatch(/Change settings any time with: npx -y sayshape-mcp config/);
   });
 
   it("merges beside other servers and settings, and backs up the original", async () => {

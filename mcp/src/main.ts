@@ -4,6 +4,11 @@
  *
  *   sayshape-mcp install         add the server to the AI apps on this computer (install.ts); uninstall
  *                                takes it out again
+ *   sayshape-mcp config          what the server offers and how it's set; config set/unset/reset/path
+ *                                change the settings file (settings.ts), which the server reads at start:
+ *                                ~/.config/sayshape/config.json (%APPDATA%\sayshape\config.json on
+ *                                Windows, or SAYSHAPE_CONFIG). Its keys are the view flags below without
+ *                                "--"; flags on the command line win, and --no-config ignores the file
  *   sayshape-mcp                 stdio, for Claude Desktop, Claude Code, VS Code, Goose…
  *   sayshape-mcp --data file.db  also let the model query a SQLite database (read-only)
  *   sayshape-mcp --theme-picker  show a theme selector above interfaces (off by default)
@@ -70,6 +75,7 @@ import { createHttp, dataRefusal, listen, parseHttpArgs, startupLine } from "./h
 import { loadPackedEngine } from "./widget-engine";
 import { WIDGET_HOST_NAMES, isWidgetHost, widgetHostRefusal, type WidgetHostName } from "./widget-hosts";
 import { runInstaller, systemContext } from "./install";
+import { runConfig, withSettings } from "./settings";
 
 // dist/server.js and dist/ui.html sit side by side.
 const UI_PATH = fileURLToPath(new URL("./ui.html", import.meta.url));
@@ -102,15 +108,33 @@ async function installer(mode: "install" | "uninstall", args: string[]): Promise
   }
 }
 
+/** `config` shows and changes the settings file (settings.ts); a numbered edit follows the listing in a terminal. */
+async function config(args: string[]): Promise<void> {
+  const tty = process.stdin.isTTY === true && process.stdout.isTTY === true;
+  let rl: ReturnType<typeof createInterface> | undefined;
+  const ask = tty ? (q: string) => (rl ??= createInterface({ input: process.stdin, output: process.stdout })).question(q) : undefined;
+  try {
+    process.exitCode = await runConfig(args, { home: homedir(), platform: process.platform, env: process.env, log: (line) => console.log(line), ...(ask ? { ask } : {}) });
+  } finally {
+    rl?.close();
+  }
+}
+
 async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  if (args[0] === "install" || args[0] === "uninstall") return installer(args[0], args.slice(1));
-  if (args.includes("--help") || args.includes("-h")) {
+  const cli = process.argv.slice(2);
+  if (cli[0] === "install" || cli[0] === "uninstall") return installer(cli[0], cli.slice(1));
+  if (cli[0] === "config") return config(cli.slice(1));
+  if (cli.includes("--help") || cli.includes("-h")) {
     console.error([
       "Usage: sayshape-mcp install [app] [--yes]   add SayShape to the AI apps on this computer (Claude Desktop,",
       "                                            Claude Code, Codex, Cursor, VS Code, Antigravity); asks first",
       "       sayshape-mcp uninstall [app] [--yes] take it out again",
       "       sayshape-mcp install --help          more on both",
+      "       sayshape-mcp config                  what SayShape offers and how it's set; change settings with",
+      "                                            config set <setting> <value> (config --help for more)",
+      "",
+      "Settings come from a file (sayshape-mcp config path shows where), and the flags below win over it.",
+      "--no-config ignores the file.",
       "",
       "Run with no command, it is the MCP server itself, on stdio (what the apps start):",
       "",
@@ -164,6 +188,11 @@ async function main(): Promise<void> {
     ].join("\n"));
     return;
   }
+  // The settings file's keys become flags ahead of the command line's, so everything below reads one list.
+  const settings = withSettings(cli, { home: homedir(), platform: process.platform, env: process.env });
+  for (const problem of settings.problems) console.error(`SayShape: ${problem}`);
+  if (settings.path) console.error(`SayShape: settings from ${settings.path}`);
+  const args = settings.args;
   const view = parseViewArgs(args);
   for (const note of accentNotes(view)) console.error(`SayShape: ${note}`);
   // Experimental scenes: the server's parser and docs and the view must agree.
