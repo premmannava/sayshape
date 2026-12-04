@@ -35,10 +35,11 @@ derive split={extend(raw, 'p', {owes: p.name == "Maya" ? round(p.owes + total - 
 text "Dinner for five" style=title
 text "$132 of food split five ways, and $54 of drinks split between whoever had them." style=caption tone=muted
 slider "Tip: {tip}%" bind=tip min=15 max=25 step=1
-list
-  each items=people as=p
-    list-item "{p.name}" trailing="{money(find(split, 'name', p.name).owes)}"
-      switch "Had drinks" bind=p.drinks
+each items=people as=p
+  row align=center
+    text "{p.name}" weight=semibold
+    switch "Drinks" bind=p.drinks
+    text "{money(find(split, 'name', p.name).owes)}" align=right weight=semibold
 grid min=120
   stat label="Bill" value="$186.00"
   stat label="Tip" value={money(total - 186)}

@@ -68,7 +68,7 @@ describe("hero: splitting the dinner bill", () => {
   function shares(r: Rendered) {
     const text = r.copyText();
     const cents = (s: string) => Math.round(Number(s.replace(/[$,]/g, "")) * 100);
-    const each = [...text.matchAll(/^- (\w+), (\$[\d,.]+)$/gm)].map((m) => [m[1]!, cents(m[2]!)] as const);
+    const each = [...text.matchAll(/^(\w+)\nDrinks: (?:On|Off)\n(\$[\d,.]+)$/gm)].map((m) => [m[1]!, cents(m[2]!)] as const);
     const total = cents(/^Total: (\$[\d,.]+)$/m.exec(text)![1]!);
     return { each: Object.fromEntries(each), sum: each.reduce((a, [, c]) => a + c, 0), total };
   }
