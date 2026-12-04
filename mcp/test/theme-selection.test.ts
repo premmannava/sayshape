@@ -146,7 +146,7 @@ describe("MCP view toolbar", () => {
     const ui = render(BOTH, { components: TOOLS, theme: BAR_THEME, width: toolbarWidth({ picker: true, save: true, copy: false, theme: "teal" }), padding: TOOLBAR_PADDING });
     const nodes = ui.accessibility().children!;
     expect(nodes.at(-1)).toEqual({ role: "button", name: "Save image", state: ["focusable"] });
-    expect(nodes[0]).toMatchObject({ role: "group", children: [{ role: "combobox", name: "Theme", state: ["not expanded", "value System (Apple-style)", "focusable"] }] });
+    expect(nodes[0]).toMatchObject({ role: "group", children: [{ role: "combobox", name: "Theme", state: ["not expanded", "value System", "focusable"] }] });
     // A screen reader's activation saves, like a press.
     ui.mirror.activate(ui.mirror.keyOf("tool-button"));
     expect(ui.emitted).toEqual([{ name: SAVE_ACTION, value: undefined }]);

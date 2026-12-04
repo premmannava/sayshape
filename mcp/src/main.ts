@@ -5,7 +5,7 @@
  *   sayshape-mcp                 stdio, for Claude Desktop, Claude Code, VS Code, Goose…
  *   sayshape-mcp --data file.db  also let the model query a SQLite database (read-only)
  *   sayshape-mcp --theme-picker  show a theme selector above interfaces (off by default)
- *   sayshape-mcp --theme blue    the theme interfaces use: system (default, Apple-style), teal, purple, blue, neutral or studio
+ *   sayshape-mcp --theme blue    the theme interfaces use: system (default), teal, purple, blue, neutral or studio
  *   sayshape-mcp --accent "#e4572e"  a brand color for buttons, highlights and charts (made readable
  *                                in light and dark; says so at startup when it had to change it)
  *   sayshape-mcp --colors "#e4572e,#2e86ab"  up to six brand colors: the first is the accent, the rest
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
       "  GET / answers 200 as a health check. Nothing from a request is logged.",
       "",
       "  --theme-picker   show a theme selector above each interface (off by default)",
-      "  --theme <name>   the theme interfaces use: system (default, Apple-style), teal, purple, blue, neutral or studio",
+      "  --theme <name>   the theme interfaces use: system (default), teal, purple, blue, neutral or studio",
       "  --accent <color> a brand color, such as \"#e4572e\", for buttons, highlights and charts;",
       "                   darkened or lightened where it would be hard to read",
       "  --colors <list>  up to six brand colors, comma-separated, most important first, in one argument:",

@@ -56,7 +56,7 @@ export interface ColorChoice {
  *
  * Only the Teal preset gives way to the brand (--theme teal): every other
  * preset is a look with an accent of its own, the default System preset's
- * Apple blue included, so it keeps it.
+ * the System blue included, so it keeps it.
  */
 /** The one preset whose accent gives way to a chat app's brand color. */
 export const BRAND_PRESET: PresetId = "teal";

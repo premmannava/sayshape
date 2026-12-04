@@ -7,7 +7,7 @@ description: How SayShape themes work. Design tokens, light and dark themes, CSS
 
 Components never use literal colors or sizes. They read design tokens from the theme: `colors`, `space`, `radius`, `font`, `text` sizes and the `control` height. Specs choose **roles** (`tone=good`, `variant=secondary`, `style=title`) and the theme decides what each role looks like, so a generated screen always matches your app.
 
-The default is the **system theme** (`systemLightTheme` and `systemDarkTheme`), an Apple-style look: the device's own font, Apple's blue and system colors, pill buttons, iOS switches and segmented controls, inset grouped lists and continuous corners. With `theme: "auto"` (the default) SayShape uses it and follows the page: a `data-theme="light"` or `data-theme="dark"` attribute on `<html>` if there is one, otherwise the system's light or dark setting. The names `"light"` and `"dark"` in the wrappers, host tokens and the test renderer start from it too. The earlier Teal look is still there as `lightTheme` and `darkTheme`; pass one to keep it.
+The default is the **system theme** (`systemLightTheme` and `systemDarkTheme`), a clean, native-feeling look: the device's own font, a vivid blue and bright system colors, pill buttons, native-style switches and segmented controls, inset grouped lists and continuous corners. With `theme: "auto"` (the default) SayShape uses it and follows the page: a `data-theme="light"` or `data-theme="dark"` attribute on `<html>` if there is one, otherwise the system's light or dark setting. The names `"light"` and `"dark"` in the wrappers, host tokens and the test renderer start from it too. The earlier Teal look is still there as `lightTheme` and `darkTheme`; pass one to keep it.
 
 ## Overriding colors from CSS
 

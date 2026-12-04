@@ -135,7 +135,7 @@ describe("a known chat app's brand color", () => {
 });
 
 describe("the default System theme and a chat app's brand", () => {
-  it("keeps Apple blue: only Teal gives way to the brand", () => {
+  it("keeps its blue: only Teal gives way to the brand", () => {
     expect(chosenColors({ picked: false, startupPreset: "system", brand: "#D97757" })).toBeUndefined();
     expect(chosenColors({ picked: false, startupPreset: "teal", brand: "#D97757" })).toEqual(["#D97757"]);
   });

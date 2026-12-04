@@ -362,15 +362,15 @@ describe("presets", () => {
     expect(t.colors.accent2).toBe(t.colors.accent);
   });
 
-  it("give System (Apple-style) its own themes, shapes and all, with a custom accent changing only colors", () => {
+  it("give System its own themes, shapes and all, with a custom accent changing only colors", () => {
     expect(resolveTheme("system", "light", null).theme).toEqual(systemLightTheme);
     expect(resolveTheme("system", "dark", null).theme).toEqual(systemDarkTheme);
     expect(resolveTheme("system", "light", null).changes).toEqual({});
-    expect(PRESETS.find((p) => p.id === "system")?.label).toBe("System (Apple-style)");
+    expect(PRESETS.find((p) => p.id === "system")?.label).toBe("System");
     const t = resolveTheme("system", "light", ["#0ea5e9"]).theme;
     expect({ ...t, colors: undefined }).toEqual({ ...systemLightTheme, colors: undefined });
     expect(t.shapes).toEqual(systemLightTheme.shapes);
-    // The rebrand names only the accent, so its fills take the new accent, not Apple's blue.
+    // The rebrand names only the accent, so its fills take the new accent, not the System blue.
     expect(t.colors.accentFill).toBeUndefined();
   });
 });

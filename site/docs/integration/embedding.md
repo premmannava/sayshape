@@ -95,7 +95,7 @@ With server-side rendering or static generation, import and construct SayShape o
 
 ## Fonts
 
-The default (system) theme draws with the device's own interface font: San Francisco on Apple devices, Segoe UI on Windows, Roboto on Android. It's always installed, so there's nothing to load. The Teal theme (`lightTheme`, `darkTheme`) draws with Instrument Sans and IBM Plex Mono, falling back to system fonts; load them in your page if you want that look; the engine lays out again when web fonts finish loading. Canvas text doesn't start a font download on its own, so load them before the first render, for example with `document.fonts.load('400 15px "Instrument Sans"')`.
+The default (system) theme draws with the device's own interface font (Segoe UI on Windows, Roboto on Android, and so on). It's always installed, so there's nothing to load. The Teal theme (`lightTheme`, `darkTheme`) draws with Instrument Sans and IBM Plex Mono, falling back to system fonts; load them in your page if you want that look; the engine lays out again when web fonts finish loading. Canvas text doesn't start a font download on its own, so load them before the first render, for example with `document.fonts.load('400 15px "Instrument Sans"')`.
 
 ## Keyboard and touch
 

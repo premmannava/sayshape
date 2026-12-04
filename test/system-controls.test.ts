@@ -132,11 +132,11 @@ describe("system theme: accentFill on fills that carry no text", () => {
   });
 });
 
-describe("iOS controls", () => {
+describe("native-style controls", () => {
   it("draws a 51 × 31 switch with a round white knob in a soft shadow", () => {
     const spec = `state a=true\nswitch "Email me" bind=a\n`;
     // Only the traits, so the track's corners are arcs whatever corners the theme draws.
-    const cap = capture(spec, { ...systemLightTheme, shapes: { buttons: "pill", controls: "ios" } });
+    const cap = capture(spec, { ...systemLightTheme, shapes: { buttons: "pill", controls: "native" } });
     const knob = cap.ops.filter((o) => o.op === "fill" && o.fillStyle === systemLightTheme.colors.raised && o.shadow);
     expect(knob).toHaveLength(2);
     expect(Math.max(...knob.map((o) => o.shadow!.blur))).toBe(8);
