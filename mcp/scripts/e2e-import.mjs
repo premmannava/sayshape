@@ -14,13 +14,13 @@ const serverPath = join(dist, "server.js");
 const samplePath = fileURLToPath(new URL("../examples/github-prs.json", import.meta.url));
 
 const forbidden = spawnSync(process.execPath,
-  [serverPath, "--mcp-result", samplePath, "--http", "3001"], { encoding: "utf8", timeout: 12000 });
+  [serverPath, "--no-config", "--mcp-result", samplePath, "--http", "3001"], { encoding: "utf8", timeout: 12000 });
 assert.notEqual(forbidden.status, 0, "Shared unauthenticated HTTP import must be refused");
 assert.match(forbidden.stderr, /stdio-only/);
 
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [serverPath, "--mcp-result", samplePath],
+  args: [serverPath, "--no-config", "--mcp-result", samplePath],
   stderr: "pipe",
 });
 const client = new Client({ name: "sayshape-import-e2e", version: "1.0.0" }, { capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } } } });

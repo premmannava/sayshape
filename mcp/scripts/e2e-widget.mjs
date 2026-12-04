@@ -35,21 +35,21 @@ const check = (ok, what) => { console.log(`${ok ? "✓" : "✗"} ${what}`); if (
 
 // --widget-dir writes files for an app on this computer to read: an HTTP server can't offer that.
 {
-  const r = spawnSync(process.execPath, [server, "--http", "0", "--widget-dir", widgets], { encoding: "utf8", timeout: 20000 });
+  const r = spawnSync(process.execPath, [server, "--no-config", "--http", "0", "--widget-dir", widgets], { encoding: "utf8", timeout: 20000 });
   check(r.status === 1 && /--widget-dir can't be used with --http/.test(r.stderr), `--widget-dir with --http is refused (exit ${r.status}: ${r.stderr.trim().split("\n")[0]})`);
 }
 
 // --widget-host is for --widget-dir only, and only for the hosts there's an adapter for.
 {
-  const unknown = spawnSync(process.execPath, [server, "--widget-dir", widgets, "--widget-host", "nope"], { encoding: "utf8", timeout: 20000 });
+  const unknown = spawnSync(process.execPath, [server, "--no-config", "--widget-dir", widgets, "--widget-host", "nope"], { encoding: "utf8", timeout: 20000 });
   check(unknown.status === 1 && /doesn't know "nope"/.test(unknown.stderr) && /muse/.test(unknown.stderr), `an unknown --widget-host stops the server and lists the hosts (exit ${unknown.status}: ${unknown.stderr.trim().split("\n")[0]})`);
-  const alone = spawnSync(process.execPath, [server, "--widget-host", "muse"], { encoding: "utf8", timeout: 20000 });
+  const alone = spawnSync(process.execPath, [server, "--no-config", "--widget-host", "muse"], { encoding: "utf8", timeout: 20000 });
   check(alone.status === 1 && /only applies with --widget-dir/.test(alone.stderr), `--widget-host without --widget-dir is refused (exit ${alone.status}: ${alone.stderr.trim().split("\n")[0]})`);
 }
 
 // A client with no MCP Apps capability, as such chat apps connect.
 const client = new Client({ name: "e2e-widget", version: "1.0.0" });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--widget-dir", widgets], stderr: "pipe" }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--no-config", "--widget-dir", widgets], stderr: "pipe" }));
 
 const CHART = `state sales=[{m: "Jan", v: 120}, {m: "Feb", v: 180}, {m: "Mar", v: 150}, {m: "Apr", v: 210}]
 state days=2
@@ -93,7 +93,7 @@ const ORDER = `card
   button "Place order" on=emit:submit_order
 `;
 const hostClient = new Client({ name: "e2e-widget-host", version: "1.0.0" });
-await hostClient.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--widget-dir", hosted, "--widget-host", "muse"], stderr: "pipe" }));
+await hostClient.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--no-config", "--widget-dir", hosted, "--widget-host", "muse"], stderr: "pipe" }));
 const hostDescription = (await hostClient.listTools()).tools.find((t) => t.name === "show_interface")?.description ?? "";
 check(/saves a press for your next turn/.test(hostDescription) && !/emit: can't reach you/.test(hostDescription), "with --widget-host the quick start says presses are saved, not that emit: is off");
 const hostResult = await hostClient.callTool({ name: "show_interface", arguments: { spec: ORDER, title: "Order" } });

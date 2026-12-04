@@ -45,7 +45,7 @@ const textOf = (r) => r.content?.[0]?.text ?? "";
 
 // The "model": an MCP client talking to the built server over stdio.
 const client = new Client({ name: "e2e-model", version: "1.0.0" }, { capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURCE_MIME_TYPE] } } } });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(dist, "server.js"), "--data", dbPath], stderr: "ignore" }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(dist, "server.js"), "--no-config", "--data", dbPath], stderr: "ignore" }));
 const described = textOf(await client.callTool({ name: "describe_data", arguments: {} }));
 check(/Invoice/.test(described), "describe_data lists the tables");
 const queried = textOf(await client.callTool({ name: "query_data", arguments: { sql: SQL } }));

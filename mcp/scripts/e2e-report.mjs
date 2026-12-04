@@ -37,7 +37,7 @@ const UI = { capabilities: { extensions: { [EXTENSION_ID]: { mimeTypes: [RESOURC
 
 async function connect(args, caps) {
   const c = new Client({ name: "e2e-report", version: "1.0.0" }, caps);
-  await c.connect(new StdioClientTransport({ command: process.execPath, args: [server, ...args], stderr: "pipe" }));
+  await c.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--no-config", ...args], stderr: "pipe" }));
   return c;
 }
 const textOf = (r) => r.content?.[0]?.text ?? "";
