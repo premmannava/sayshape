@@ -28,9 +28,9 @@ derive signups={round(search / 40 + social / 55 + creators / 70)}
 derive split=[{channel: "Search ads", amount: search}, {channel: "Social ads", amount: social}, {channel: "Creators", amount: creators}]
 text "App launch · $40,000 budget" style=title
 grid min=140
-  meter "Budget used" kind=ring value={spent / 40000} max=1 bands="1.005" good=down format=percent
   stat label="Projected signups" value={number(signups)}
   stat label="Cost per signup" value={signups ? money(spent / signups) : "–"}
+progress value={min(spent, 40000)} max=40000 label="Budget used: \${number(spent)} of $40,000" show=percent
 grid min=280
   column
     slider "Search ads: \${number(search)}" bind=search min=0 max=30000 step=1000
@@ -38,7 +38,7 @@ grid min=280
     slider "Creators: \${number(creators)}" bind=creators min=0 max=30000 step=1000
     callout "Over budget by {money(spent - 40000)}" detail="Lower a channel to get back to $40,000" tone=bad icon=true if={spent > 40000}
     callout "Search brings the cheapest signups" detail="About $40 each, against $55 for social and $70 for creators" tone=info icon=true if={spent <= 40000}
-  chart "Where the money goes" kind=donut items=split x=channel y=amount format=money
+  chart "Where the money goes" kind=bar items=split x=channel y=amount format=money
 button "Share the plan" on=emit:share`;
 
 /** The two drags the hero's cursor makes: Search up past the budget, then Creators down to fit it again. */
@@ -129,7 +129,7 @@ grid min=280
           step "Grand Canyon South Rim" detail="Optional: about 2 hours each way, leave early" time="7:30"
           step "Lunch in Flagstaff" detail="On the way back down" time="13:00"
           step "Lowell Observatory" detail="Evening telescope viewing, then 45 minutes home" time="19:00"
-    chart "Where the money goes" kind=donut items=breakdown x=part y=amount format=money
+    chart "Where the money goes" kind=bar items=breakdown x=part y=amount format=money
   column
     text "Activities" style=lead
     each items=stops as=s
