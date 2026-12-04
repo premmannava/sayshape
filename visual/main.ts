@@ -14,7 +14,7 @@ import { coreComponents } from "../src/components";
 import { mapComponents } from "../src/components/map";
 import { sceneComponents } from "../src/components/scene";
 import { deviceComponents } from "../src/components/device";
-import { darkTheme, lightTheme, studioDarkTheme, studioLightTheme } from "../src/theme";
+import { darkTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme } from "../src/theme";
 import { sceneSamples } from "../playground/scene-samples";
 import { fixtureImageLoader } from "./fixture-image";
 import { cases } from "./cases";
@@ -32,7 +32,7 @@ async function main(): Promise<void> {
   const visual = scene ? sceneSamples[scene] : cases.find((c) => c.name === name);
   if (!visual) throw new Error(`No visual case named "${scene ?? name}"`);
 
-  const themes = { light: lightTheme, dark: darkTheme, "studio-light": studioLightTheme, "studio-dark": studioDarkTheme };
+  const themes = { light: lightTheme, dark: darkTheme, "studio-light": studioLightTheme, "studio-dark": studioDarkTheme, "system-light": systemLightTheme, "system-dark": systemDarkTheme };
   const theme = themes[(params.get("theme") ?? "light") as keyof typeof themes] ?? lightTheme;
   // The root has no surface of its own, so the page shows through: use the theme's.
   document.body.style.background = theme.colors.surface;
