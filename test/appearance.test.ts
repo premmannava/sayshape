@@ -4,9 +4,15 @@ import { colorDistance, contrast, DARK_MAX_LIGHTNESS, deriveSeries, effectiveAcc
 import { exportPlan, themeCode } from "../playground/appearance/export";
 import { auditTheme, lineContrast, PRESETS, resolveTheme, type PresetId, type Scheme } from "../playground/appearance/presets";
 import { DEFAULT_PREFS, loadPrefs, parsePrefs, savePrefs, STORAGE_KEY, type AppearancePrefs, type PrefStore } from "../playground/appearance/prefs";
-import { darkTheme, extendTheme, lightTheme, studioDarkTheme, studioLightTheme } from "../src/theme";
+import { darkTheme, extendTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 
 const SCHEMES: Scheme[] = ["light", "dark"];
+
+/** The theme a preset starts from, written out here rather than read from presets.ts: Studio's and System's own pairs, else SayShape's. */
+const baseOf = (id: PresetId, s: Scheme): Theme =>
+  id === "studio" ? (s === "dark" ? studioDarkTheme : studioLightTheme)
+    : id === "system" ? (s === "dark" ? systemDarkTheme : systemLightTheme)
+      : s === "dark" ? darkTheme : lightTheme;
 
 describe("hex input", () => {
   it("reads #RGB and #RRGGBB, with or without #, in any case", () => {
@@ -355,6 +361,18 @@ describe("presets", () => {
     // A custom accent replaces the gradient with a flat accent rather than half of Studio's.
     expect(t.colors.accent2).toBe(t.colors.accent);
   });
+
+  it("give System (Apple-style) its own themes, shapes and all, with a custom accent changing only colors", () => {
+    expect(resolveTheme("system", "light", null).theme).toEqual(systemLightTheme);
+    expect(resolveTheme("system", "dark", null).theme).toEqual(systemDarkTheme);
+    expect(resolveTheme("system", "light", null).changes).toEqual({});
+    expect(PRESETS.find((p) => p.id === "system")?.label).toBe("System (Apple-style)");
+    const t = resolveTheme("system", "light", ["#0ea5e9"]).theme;
+    expect({ ...t, colors: undefined }).toEqual({ ...systemLightTheme, colors: undefined });
+    expect(t.shapes).toEqual(systemLightTheme.shapes);
+    // The rebrand names only the accent, so its fills take the new accent, not Apple's blue.
+    expect(t.colors.accentFill).toBeUndefined();
+  });
 });
 
 describe("presets with a list of brand colors", () => {
@@ -376,7 +394,7 @@ describe("presets with a list of brand colors", () => {
 
   it("make the first color do what an accent does: the accent, the text on it and the map's highlight", () => {
     for (const p of PRESETS) for (const s of SCHEMES) for (const list of LISTS) {
-      const base = s === "dark" ? (p.id === "studio" ? studioDarkTheme : darkTheme) : p.id === "studio" ? studioLightTheme : lightTheme;
+      const base = baseOf(p.id, s);
       const r = resolveTheme(p.id, s, list);
       const e = effectiveAccent(list[0]!, base.colors.surface);
       const c = r.theme.colors;
@@ -422,7 +440,7 @@ describe("presets with a list of brand colors", () => {
     const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     for (let i = 0; i < 300; i++) {
       const hex = "#" + [0, 0, 0].map(() => Math.floor(rnd() * 256).toString(16).padStart(2, "0")).join("");
-      for (const preset of ["teal", "studio"] as const) {
+      for (const preset of ["teal", "studio", "system"] as const) {
         const t = resolveTheme(preset, "dark", [hex]).theme;
         for (const c of seriesOf(t)) expect(contrast(c, t.colors.raised), `${preset} ${hex} ${c}`).toBeGreaterThanOrEqual(3);
       }
@@ -434,7 +452,8 @@ describe("presets with a list of brand colors", () => {
       const plain = resolveTheme(p.id, s, null).theme;
       const branded = resolveTheme(p.id, s, ["#e4572e", "#2e86ab"]).theme;
       const touched = (Object.keys(plain.colors) as Array<keyof typeof plain.colors>).filter((k) => plain.colors[k] !== branded.colors[k]);
-      const allowed = new Set(["accent", "accent2", "onAccent", "landHighlight", ...SERIES]);
+      // accentFill too: a rebrand that names only the accent drops it (System light's), so fills take the new accent.
+      const allowed = new Set(["accent", "accent2", "accentFill", "onAccent", "landHighlight", ...SERIES]);
       expect(touched.filter((k) => !allowed.has(k)), `${p.id} ${s}`).toEqual([]);
       expect({ ...branded, colors: undefined }).toEqual({ ...plain, colors: undefined });
     }
@@ -495,7 +514,7 @@ describe("preferences", () => {
 });
 
 describe("theme code", () => {
-  const combos: AppearancePrefs[] = (["teal", "purple", "blue", "neutral", "studio"] as PresetId[]).flatMap((preset) =>
+  const combos: AppearancePrefs[] = (["teal", "purple", "blue", "neutral", "studio", "system"] as PresetId[]).flatMap((preset) =>
     (["light", "dark", "system"] as const).flatMap((mode) => [null, "#ffff00", "#1a1a1a"].map((accent) => ({ preset, mode, accent }))),
   );
 
@@ -503,8 +522,7 @@ describe("theme code", () => {
     for (const p of combos) {
       const plan = exportPlan(p);
       const shown = (s: Scheme) => resolveTheme(p.preset, s, p.accent ? [p.accent] : null).theme;
-      const studio = p.preset === "studio";
-      const built = (s: Scheme, changes: object) => extendTheme(s === "dark" ? (studio ? studioDarkTheme : darkTheme) : (studio ? studioLightTheme : lightTheme), { colors: changes });
+      const built = (s: Scheme, changes: object) => extendTheme(baseOf(p.preset, s), { colors: changes });
       if (plan.mode === "system") {
         expect(built("light", plan.light), JSON.stringify(p)).toEqual(shown("light"));
         expect(built("dark", plan.dark), JSON.stringify(p)).toEqual(shown("dark"));
@@ -527,7 +545,7 @@ describe("theme code", () => {
       const out = ts.transpileModule(code, { reportDiagnostics: true, compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
       expect(out.diagnostics ?? [], code).toEqual([]);
       const imports = /import \{ ([^}]+) \} from "sayshape";/.exec(code)![1]!.split(",").map((s) => s.trim().replace(/^type /, ""));
-      for (const name of imports) expect(["extendTheme", "lightTheme", "darkTheme", "studioLightTheme", "studioDarkTheme", "SayShape"], name).toContain(name);
+      for (const name of imports) expect(["extendTheme", "lightTheme", "darkTheme", "studioLightTheme", "studioDarkTheme", "systemLightTheme", "systemDarkTheme", "SayShape"], name).toContain(name);
       expect(code).not.toMatch(/playground|appearance\//);
     }
   });
@@ -548,5 +566,7 @@ describe("theme code", () => {
     expect(themeCode({ preset: "teal", mode: "light", accent: null })).not.toContain("extendTheme");
     expect(themeCode({ preset: "studio", mode: "dark", accent: null })).toContain("export const theme = studioDarkTheme;");
     expect(themeCode({ preset: "studio", mode: "system", accent: null })).toContain(`import { studioDarkTheme, studioLightTheme, type SayShape } from "sayshape";`);
+    expect(themeCode({ preset: "system", mode: "light", accent: null })).toContain("export const theme = systemLightTheme;");
+    expect(themeCode({ preset: "system", mode: "system", accent: null })).toContain(`import { systemDarkTheme, systemLightTheme, type SayShape } from "sayshape";`);
   });
 });
