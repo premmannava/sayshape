@@ -40,16 +40,20 @@ image "Two lattes with leaf art on a café table" src="https://images.unsplash.c
   text "Pick a drink, then make it yours"
 text "Today's drinks" weight=semibold
 grid min=150 gap=12
-  image "A small cup of espresso on a saucer" src="https://images.unsplash.com/photo-1572286258217-40142c1c6a70?w=800&q=70&auto=format&fit=crop" ratio=4:3
+  column gap=8
+    image "A small cup of espresso on a saucer" src="https://images.unsplash.com/photo-1572286258217-40142c1c6a70?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
     text "Espresso" weight=semibold
     button "{drink == 'Espresso' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Espresso'"
-  image "A flat white with leaf art" src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=70&auto=format&fit=crop" ratio=4:3
+  column gap=8
+    image "A flat white with leaf art" src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
     text "Flat white" weight=semibold
     button "{drink == 'Flat white' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Flat white'"
-  image "An iced latte in a tall glass" src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=800&q=70&auto=format&fit=crop" ratio=4:3
+  column gap=8
+    image "An iced latte in a tall glass" src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
     text "Iced latte" weight=semibold
     button "{drink == 'Iced latte' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Iced latte'"
-  image "A cup of black filter coffee from above" src="https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=70&auto=format&fit=crop" ratio=4:3
+  column gap=8
+    image "A cup of black filter coffee from above" src="https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
     text "Filter coffee" weight=semibold
     button "{drink == 'Filter coffee' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Filter coffee'"
 card
@@ -122,15 +126,18 @@ derive rate={stay == 'Lakeside lodge' ? 180 : stay == 'Pool villa' ? 240 : 150}
 derive total={rate * nights}
 text "Where to this weekend?" style=title
 grid min=200 gap=12
-  image "A wooden lodge with a pool and loungers at dusk" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&q=70&auto=format&fit=crop" ratio=4:3
+  column gap=8
+    image "A wooden lodge with a pool and loungers at dusk" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
     text "Lakeside lodge" weight=semibold
     text "\$180 a night"
     button "{stay == 'Lakeside lodge' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Lakeside lodge'"
-  image "A pool villa among palm trees" src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=70&auto=format&fit=crop" ratio=4:3
+  column gap=8
+    image "A pool villa among palm trees" src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
     text "Pool villa" weight=semibold
     text "\$240 a night"
     button "{stay == 'Pool villa' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Pool villa'"
-  image "A turquoise mountain lake with a small wooden boat" src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=800&q=70&auto=format&fit=crop" ratio=4:3
+  column gap=8
+    image "A turquoise mountain lake with a small wooden boat" src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
     text "Mountain cabin" weight=semibold
     text "\$150 a night"
     button "{stay == 'Mountain cabin' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Mountain cabin'"

@@ -189,7 +189,7 @@ describe("gallery examples", () => {
   it("café order: choosing a drink and options changes the total", () => {
     const ui = render(ex("cafe-order"), { imageHosts: [...COMMON_IMAGE_HOSTS] });
     expect(shown(ui)).toContain("$4.85"); // flat white 4.25 + oat 0.60
-    ui.press({ type: "button", line: 12 });
+    ui.press({ type: "button", line: 13 });
     expect(ui.state.drink).toBe("Espresso");
     expect(shown(ui)).toContain("$3.60");
     ui.set("cups", 2);
