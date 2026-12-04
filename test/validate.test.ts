@@ -81,7 +81,7 @@ describe("button validate=true", () => {
     const ui = render(SIGN_UP, { width: 600 });
     ui.press(create);
     expect(ui.emitted).toEqual([]);
-    expect(problems(ui)).toEqual(["Required", "Required", "Required", "Required", "Accept the terms to continue"]);
+    expect(problems(ui)).toEqual(["Required", "Required", "Required", "Required", "Accept the terms to continue", "5 fields need attention"]);
   });
 
   it("emits once everything is valid", () => {
@@ -99,7 +99,7 @@ describe("button validate=true", () => {
     ui.key("Escape");
     ui.press(create);
     expect(ui.emitted).toEqual([]);
-    expect(problems(ui)).toEqual(["At least 8 characters", "The passwords differ", "Accept the terms to continue"]);
+    expect(problems(ui)).toEqual(["At least 8 characters", "The passwords differ", "Accept the terms to continue", "3 fields need attention"]);
     ui.press(terms);
     ui.type({ type: "input", text: "Password" }, "correct horse", { replace: true });
     ui.key("Escape");
@@ -247,5 +247,60 @@ describe("buttons without validate=", () => {
     ui.key("Enter");
     ui.key(" ");
     expect(ui.state.n).toBe(2);
+  });
+});
+
+describe("switch, radio and date-picker required= and error=", () => {
+  const find = (ui: UI, role: string) => {
+    const walk = (n: ReturnType<UI["accessibility"]>): ReturnType<UI["accessibility"]> | undefined => n.role === role ? n : n.children.map(walk).find(Boolean);
+    return walk(ui.accessibility({ full: true }));
+  };
+
+  it("a required switch says error= once switched off, and joins a validate=true button's check", () => {
+    const ui = render(`state ok=false\ncard\n  switch "Share my data" bind=ok required=true error="Needed to continue"\n  button "Go" validate=true on=emit:go\n`, { width: 400 });
+    expect(problems(ui)).toEqual([]);
+    expect(find(ui, "switch")).toMatchObject({ required: true });
+    ui.press({ type: "button", text: "Go" });
+    expect(problems(ui)).toEqual(["Needed to continue"]);
+    expect(find(ui, "switch")).toMatchObject({ invalid: true, description: "Needed to continue" });
+    ui.press("switch");
+    expect(problems(ui)).toEqual([]);
+    ui.press({ type: "button", text: "Go" });
+    expect(ui.emitted.map((e) => e.name)).toEqual(["go"]);
+  });
+
+  it("a radio group says Required under the radio that carries it, counted once", () => {
+    const ui = render(`state size=""\ncard\n  radio "Small" bind=size value=s\n  radio "Large" bind=size value=l required=true\n  button "Go" validate=true on=emit:go\n`, { width: 400 });
+    ui.press({ type: "button", text: "Go" });
+    expect(problems(ui)).toEqual(["Required"]);
+    expect(ui.emitted).toEqual([]);
+    ui.press({ type: "radio", text: "Small" });
+    expect(problems(ui)).toEqual([]);
+    ui.press({ type: "button", text: "Go" });
+    expect(ui.emitted.map((e) => e.name)).toEqual(["go"]);
+  });
+
+  it("a required date-picker says Required once its calendar closes with no date, and for half a range", () => {
+    const ui = render(`state due="" period={from: "", to: ""}\ndate-picker "Due" bind=due required=true\ndate-picker "Period" bind=period range=true required=true error="Pick both dates"\n`, { width: 400, today: "2026-10-21" });
+    ui.press({ type: "date-picker", text: "Due" });
+    expect(problems(ui)).toEqual([]);
+    ui.key("Escape");
+    expect(problems(ui)).toEqual(["Required"]);
+    expect(find(ui, "combobox")).toMatchObject({ required: true, invalid: true, description: "Required" });
+    ui.set("due", "2026-10-22");
+    expect(problems(ui)).toEqual([]);
+    ui.press({ type: "date-picker", text: "Period" });
+    const day = ui.popup!.regions.find((r) => r.detail === "day:2026-10-05")!;
+    ui.click(day.box.x + day.box.w / 2, day.box.y + day.box.h / 2);
+    ui.key("Escape");
+    expect(problems(ui)).toEqual(["Pick both dates"]);
+  });
+
+  it("sums up several problems under the button until the next change", () => {
+    const ui = render(`state a="" ok=false\ncard\n  input "Name" bind=a required=true\n  switch "Agree" bind=ok required=true\n  button "Go" validate=true on=emit:go\n`, { width: 600 });
+    ui.press({ type: "button", text: "Go" });
+    expect(problems(ui)).toEqual(["Required", "Required", "2 fields need attention"]);
+    ui.set("ok", true);
+    expect(problems(ui)).toEqual(["Required"]);
   });
 });

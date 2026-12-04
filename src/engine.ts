@@ -21,7 +21,7 @@ import { isList, makeList } from "./data";
 import { findItem, getIn, PATH, placeOf, setIn, type Locate, type Place } from "./paths";
 import { applyTransform, composeTransform, createLayoutContext, isVisible, screenBoxes, walkBoxes } from "./layout";
 import { Loading, type LoadingView } from "./loading";
-import { APPEAR_MS, ENTER_MS, ENTER_ROLES, enterPose, lineShift, MAX_STAGGER_STEPS, MotionStarts, MotionValues, SIGHT_PX, STAGGER_MS, type EnterPose, type EnterRole } from "./motion";
+import { APPEAR_MS, ChangeMotion, ENTER_MS, ENTER_ROLES, enterPose, EXIT_MS, MOVE_MS, remaining, type Exit, lineShift, MAX_STAGGER_STEPS, MotionStarts, MotionValues, SIGHT_PX, STAGGER_MS, type EnterPose, type EnterRole } from "./motion";
 import { easeInOut, easeOut, paintGenericGhost } from "./ghost";
 import { placePopup, POPUP_MARGIN, type PopupState, type Viewport } from "./popup";
 import { localToday, parseDate } from "./dates";
@@ -29,6 +29,7 @@ import { parse, type ParseResult } from "./parser";
 import { Registry } from "./registry";
 import { Store } from "./state";
 import { CanvasMeasurer, ellipsize, font as fontString, wrapText } from "./text";
+import { MIN_TARGET, needAttention } from "./components/util";
 import { darkTheme, forcedColorsTheme, isDarkTheme, lightTheme, PHONE_WIDTH, themeFromCSS, type Theme } from "./theme";
 import { applyLook, CHAT_DENSITY, lookKey, type AppliedLook, type Look } from "./look";
 import { Inspector } from "./inspector";
@@ -284,6 +285,28 @@ export class SayShape {
   /** Where each element's entrance was in the last frame, by id, for tools and tests. */
   private entrances = new Map<string, { role: EnterRole; progress: number }>();
   private transitions = new MotionValues();
+  /** Moves and exits after a change; see ChangeMotion. */
+  private changes = new ChangeMotion();
+  /** Since the last layout: state changed (or a press asked for layout), and a spec was parsed. Only a change without a parse moves things. */
+  private changed = false;
+  /** Since the last layout: a spec was parsed or the screen changed, so nothing moves. */
+  private still = false;
+  /** Inside a component's press: its relayout() is a change. */
+  private pressing = false;
+  /** How far the focused element was drawn from its place in the last frame (a slide), for its focus ring. */
+  private focusShiftX = 0;
+  private focusShiftY = 0;
+  private shiftX = 0;
+  private shiftY = 0;
+  /** Each sliding element's offset as last painted, by id, for tools and tests. */
+  private slid = new Map<string, { dx: number; dy: number }>();
+  private laidWidth = 0;
+  /** The canvas keeps this height while things move or fade, so what's leaving the bottom isn't cut off. */
+  private heldHeight = 0;
+  /** Ids (before any each key) of elements an if or each can take away, which fade out when they go. */
+  private conditional = new Set<string>();
+  /** Painting something fading out: it gets no hit regions and no words in the text layer. */
+  private ghosting = 0;
   /** Per-element view state (a table's scroll offset), by element id; see ElementView. */
   private views = new Map<string, ElementView>();
   private loading: Loading;
@@ -385,6 +408,8 @@ export class SayShape {
   private popup: { owner: HitTarget; state: PopupState; area: Rect | null } | null = null;
   /** The open popup's hit regions from the latest frame, checked before the screen's. */
   private popupHits: HitRegion[] = [];
+  /** The validate=true button showing how many fields need attention, until the next change of state. */
+  private attention: SayShapeNode | null = null;
   /** Set when a press outside an open popup closed it, so its release does nothing either. */
   private swallowRelease = false;
 
@@ -424,7 +449,12 @@ export class SayShape {
       // A report names its table's columns from its data: read the spec again when the host's data for it arrives.
       const p = this.parsed;
       if (p?.presets?.reads.includes(key) && !p.state.some((s) => s.key === key)) this.invalidate("parse");
+      // A drag or a rule writes every frame: what it reflows follows at once rather than trailing behind.
+      if (key === SCREEN_KEY) this.still = true;
+      else if (!this.dragging && !this.ruleWriting) this.changed = true;
       this.invalidate("layout");
+      // A validate=true button's count of fields with problems goes with the next change.
+      if (this.attention) { delete this.viewOf(this.attention).wrong; this.attention = null; }
       this.rules?.check();
     });
     this.bindInput();
@@ -691,6 +721,9 @@ export class SayShape {
     this.state.derive(this.parsed.derived);
     this.syncScreen();
     if (this.opts.behavior) this.syncRules();
+    this.still = true;
+    this.changes.clear();
+    this.conditional = conditionalIds(this.parsed.root);
     this.metrics.parseMs = this.clock.now() - t;
     this.metrics.nodes = this.parsed.nodeCount;
     this.dirty.parse = false;
@@ -771,6 +804,8 @@ export class SayShape {
       break;
     }
     if (this.modal) height = Math.max(height, this.modal.y + this.modal.h + OVERLAY_MARGIN);
+    this.trackChanges(t, width);
+    height = Math.max(height, this.heldHeight);
     // A popup that needs more room than the screen has makes the canvas taller while it's open.
     const area = this.placeOpenPopup(ctx, width);
     if (area) height = Math.max(height, area.y + area.h + POPUP_MARGIN);
@@ -785,6 +820,23 @@ export class SayShape {
     this.collectDataDiagnostics(found);
     this.a11yDirty = true;
     this.refreshTargets();
+  }
+
+  /**
+   * After a layout: with motion on, and when only state changed (no new or
+   * streamed spec, no new width), what moved slides and what went fades out.
+   */
+  private trackChanges(t: number, width: number): void {
+    if (!this.motionOn()) this.changes.reset();
+    else {
+      const animate = this.changed && !this.still && !this.streaming && width === this.laidWidth;
+      const roots = this.modal ? [this.rootBox!, this.modal] : [this.rootBox!];
+      const began = this.changes.update(roots, t, animate,
+        (b) => this.conditional.has(b.node.id.split("#", 1)[0]!));
+      if (began) this.heldHeight = Math.max(this.heldHeight, this.metrics.height);
+    }
+    this.changed = this.still = false;
+    this.laidWidth = width;
   }
 
   /**
@@ -886,6 +938,8 @@ export class SayShape {
     this.waitingForSight = false;
     this.followsSight = false;
     this.entrances.clear();
+    if (this.slid.size) this.slid.clear();
+    this.focusShiftX = this.focusShiftY = 0;
     this.sightArea = null;
     this.text?.collector.begin();
     const ctx = this.paintContext(g);
@@ -918,8 +972,11 @@ export class SayShape {
       const region = this.hits.find((h) => h.box.node.id === f.node.id && h.detail === f.detail);
       const clip = region?.clip;
       if (clip) { g.save(); g.beginPath(); g.rect(clip.x - 4, clip.y - 4, clip.w + 8, clip.h + 8); g.clip(); }
-      // Round what's drawn, not the larger area a finger can press.
-      this.paintFocusRing(g, region?.ring ?? f.box);
+      // Round what's drawn, not the larger area a finger can press; and where it's drawn, while it slides.
+      g.save();
+      g.translate(this.focusShiftX, this.focusShiftY);
+      this.paintFocusRing(g, region?.ring ?? f.box, region?.radius);
+      g.restore();
       if (clip) g.restore();
     }
     this.paintPopup(g, ctx);
@@ -928,6 +985,11 @@ export class SayShape {
     this.inspector.paintOverlay(g, this.boxes ?? this.rootBox, this.hits);
     this.inspector.endCapture();
     this.metrics.paintMs = this.clock.now() - t;
+    // Moves and exits are over: let the canvas fit its content again.
+    if (this.heldHeight) {
+      if (t >= this.changes.until) { this.heldHeight = 0; this.changes.clear(); this.invalidate("layout"); }
+      else this.invalidate("paint");
+    }
     this.noteRegionChanges(t);
     this.syncText();
     this.syncAccessibility();
@@ -1173,7 +1235,7 @@ export class SayShape {
         // Draw small, hit big: on a phone, a region asking for reach is grown to it (trimmed after paint).
         const grown = this.phone && o.reach ? reachOut(box, o.reach) : null;
         if (grown) this.grew = true;
-        this.hits.push({ box: grown ?? (focusable ? atLeastTarget(box) : box), ...(grown ? { ring: box } : {}), detail: o.detail, focusable, ...(xf ? { local: { box: laid, transform: xf } } : {}), ...(clip ? { clip: clip.rect, clipOwner: clip.owner } : {}), ...(o.drags === false ? { drags: false } : {}), ...(o.claimsSwipe ? { claimsSwipe: true } : {}) });
+        this.hits.push({ box: grown ?? (focusable ? atLeastTarget(box) : box), ...(grown ? { ring: box } : {}), detail: o.detail, focusable, ...(xf ? { local: { box: laid, transform: xf } } : {}), ...(clip ? { clip: clip.rect, clipOwner: clip.owner } : {}), ...(o.drags === false ? { drags: false } : {}), ...(o.claimsSwipe ? { claimsSwipe: true } : {}), ...(o.radius !== undefined ? { radius: o.radius } : {}) });
       },
       isHovered: (n, d) => same(this.hover, n, d),
       isFocused: (n, d) => this.keyboardMode && same(this.focus, n, d),
@@ -1227,7 +1289,42 @@ export class SayShape {
     };
   }
 
-  private paintBox(box: Box, outerCtx: PaintContext, parentAlpha: number, cue?: StaggerCue): void {
+  /** Paint an element, slid from where it was when a change moved it (only the drawing moves). */
+  private paintBox(box: Box, ctx: PaintContext, parentAlpha: number, cue?: StaggerCue): void {
+    const s = this.changes.slideOf(box.node.id);
+    const k = s ? remaining(s.start, ctx.now, MOVE_MS) : 0;
+    if (!s || k <= 0) return this.paintElement(box, ctx, parentAlpha, cue);
+    const dx = s.dx * k, dy = s.dy * k;
+    if (!this.ghosting) this.slid.set(box.node.id, { dx, dy });
+    ctx.g.save();
+    ctx.g.translate(dx, dy);
+    this.shiftX += dx; this.shiftY += dy;
+    this.paintElement(box, ctx, parentAlpha, cue);
+    this.shiftX -= dx; this.shiftY -= dy;
+    ctx.g.restore();
+    this.invalidate("paint");
+  }
+
+  /** Draw what a change took away from this element, fading where it was: no hits, no words in the text layer. */
+  private paintExits(parent: Box, gone: Exit[], ctx: PaintContext, alpha: number): void {
+    const before = this.hits.length;
+    this.ghosting++;
+    for (const e of gone) {
+      const k = remaining(e.start, ctx.now, EXIT_MS);
+      if (k <= 0) continue;
+      ctx.g.save();
+      // Where it was in its parent, which may itself have moved since.
+      ctx.g.translate(parent.x - e.px, parent.y - e.py);
+      this.paintBox(e.box, ctx, alpha * k);
+      ctx.g.restore();
+      this.invalidate("paint");
+    }
+    this.ghosting--;
+    this.hits.length = before;
+  }
+
+  private paintElement(box: Box, outerCtx: PaintContext, parentAlpha: number, cue?: StaggerCue): void {
+    if (this.shiftX + this.shiftY !== 0 && this.focus?.node.id === box.node.id && !this.ghosting) { this.focusShiftX = this.shiftX; this.focusShiftY = this.shiftY; }
     const def = this.registry.get(box.node.type);
     const own = def?.theme?.(outerCtx.theme, box.node);
     const ctx = own && own !== outerCtx.theme ? { ...outerCtx, theme: own } : outerCtx;
@@ -1250,7 +1347,7 @@ export class SayShape {
     const loading = !!def && ctx.isLoading(box.node);
     const before = this.hits.length;
     // The words a selectable element draws go to the text layer (never inside a scaled slide, which it can't follow).
-    const collector = this.text && !this.xform && SELECTABLE.has(box.node.type) ? this.text.collector : null;
+    const collector = this.text && !this.xform && !this.ghosting && SELECTABLE.has(box.node.type) ? this.text.collector : null;
     const outer = collector?.enter(box);
     // Data on its way: the element's own placeholder, or a plain one for a leaf.
     if (loading && def.paintLoading) def.paintLoading(box, ctx);
@@ -1287,6 +1384,8 @@ export class SayShape {
     }
     const kidsAlpha = staggers ? parentAlpha * drawIn : alpha;
     for (const k of box.children) this.paintBox(k, inner, kidsAlpha, kids);
+    const gone = this.changes.exitsUnder(box.node.id);
+    if (gone) this.paintExits(box, gone, inner, kidsAlpha);
     if (tr) { this.xform = xf; ctx.g.restore(); }
     if (clip) { this.clips.pop(); ctx.g.restore(); }
     if (def?.paintOver && !(loading && (def.paintLoading || !box.children.length))) {
@@ -1372,6 +1471,11 @@ export class SayShape {
   /** Motion is on: the animate option isn't false and the person doesn't prefer reduced motion. */
   private motionOn(): boolean {
     return this.opts.animate !== false && !(this.opts.reducedMotion ?? prefersReducedMotion());
+  }
+
+  /** How far an element was drawn from where layout put it in the last frame, while sliding there after a change; null when it wasn't sliding. */
+  movingOf(id: string): { dx: number; dy: number } | null {
+    return this.slid.get(id) ?? null;
   }
 
   /** Where an element's entrance was in the last frame (role, and progress 0..1), or null when it has no enter= and no staggering parent. */
@@ -1555,17 +1659,17 @@ export class SayShape {
     return Math.max(Math.min(h, 80), Math.min(h, window.innerHeight - top));
   }
 
-  private paintFocusRing(g: CanvasRenderingContext2D, b: Box): void {
+  private paintFocusRing(g: CanvasRenderingContext2D, b: Box, radius = this.theme.radius.md): void {
     // A crisp ring with a soft halo outside it: clear on any surface without looking heavy.
     g.save();
     g.strokeStyle = this.theme.colors.focus;
-    roundRectPath(g, b.x - 3.5, b.y - 3.5, b.w + 7, b.h + 7, this.theme.radius.md + 3.5);
+    roundRectPath(g, b.x - 3.5, b.y - 3.5, b.w + 7, b.h + 7, radius + 3.5);
     g.globalAlpha = 0.22;
     g.lineWidth = 4;
     g.stroke();
     g.globalAlpha = 1;
     g.lineWidth = 1.75;
-    roundRectPath(g, b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5, this.theme.radius.md + 2.5);
+    roundRectPath(g, b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5, radius + 2.5);
     g.stroke();
     g.restore();
   }
@@ -1628,7 +1732,8 @@ export class SayShape {
       view: this.viewOf,
       inState: (value) => findItem(value, this.state.entries()) !== null,
       warn: (message) => this.warnOnce(message),
-      relayout: () => this.invalidate("layout"),
+      // A press that opens something held in view state (a tree's branch) moves what's below; scrolling doesn't.
+      relayout: () => { if (this.pressing) this.changed = true; this.invalidate("layout"); },
       focusPart: (detail) => {
         const h = this.hits.find((r) => r.box.node.id === target.node.id && r.detail === detail);
         this.focus = { node: target.node, box: h?.box ?? target.box, detail };
@@ -1668,6 +1773,9 @@ export class SayShape {
       if (problem) wrong.push({ node: b.node, problem });
     });
     this.invalidate("layout");
+    const v = this.viewOf(node);
+    if (wrong.length > 1) { v.wrong = wrong.length; this.attention = node; }
+    else delete v.wrong;
     const first = wrong[0];
     if (!first) return true;
     // Lay out now, so the messages take their room before focus moves to the first field.
@@ -1682,7 +1790,7 @@ export class SayShape {
     }
     const p = new PropReader(first.node, scopeOf(first.node, this.state.scope));
     const name = p.text() || p.str("label") || p.str("placeholder");
-    const more = wrong.length > 1 ? `${wrong.length} fields need attention. ` : "";
+    const more = wrong.length > 1 ? `${needAttention(wrong.length)}. ` : "";
     this.a11y.announce(`${more}${name ? `${name}: ` : ""}${first.problem}`);
     this.invalidate("paint");
     return false;
@@ -1758,6 +1866,8 @@ export class SayShape {
     this.popup = null;
     this.popupHits = [];
     this.hover = null;
+    const node = p.owner.node;
+    this.registry.get(node.type)?.popup?.closed?.(new PropReader(node, scopeOf(node, this.state.scope)), this.viewOf(node));
     if (restoreFocus) {
       const box = this.boxOf(p.owner.node);
       if (box) { this.focus = { node: box.node, box }; this.focusDom(); }
@@ -1859,7 +1969,10 @@ export class SayShape {
       return;
     }
     if (def?.editor) { this.beginEdit(target); return; }
-    if (def?.press) def.press(this.pressContext(target));
+    if (def?.press) {
+      this.pressing = true;
+      try { def.press(this.pressContext(target)); } finally { this.pressing = false; }
+    }
     // Draggable elements act through drag and key; Enter shouldn't fire their on=.
     else if (def?.drag && this.regionOf(target)?.drags !== false) return;
     else if (target.node.props.on) this.runActionString(target.node.props.on, target.node);
@@ -3084,6 +3197,19 @@ function sameRegion(h: HitRegion, t: HitTarget): boolean {
 /** A staggering parent's children's turns: their role, when the first may start, and how many have started this frame. */
 interface StaggerCue { role: EnterRole; base: number; slot: number }
 
+/** Ids of elements an if (block or if=) or an each can take away: children of each and if blocks, and anything with if=. */
+function conditionalIds(root: SayShapeNode): Set<string> {
+  const out = new Set<string>();
+  const walk = (n: SayShapeNode): void => {
+    for (const c of n.children) {
+      if (n.type === "each" || n.type === "if" || c.props.if !== undefined) out.add(c.id);
+      walk(c);
+    }
+  };
+  walk(root);
+  return out;
+}
+
 /** Draw an entrance's pose: moved down by dy and scaled about the box's centre. */
 function applyPose(g: CanvasRenderingContext2D, box: Box, pose: EnterPose): void {
   if (pose.dy) g.translate(0, pose.dy);
@@ -3114,8 +3240,7 @@ export function toastMs(text: string): number {
   return Math.min(TOAST_MAX_MS, Math.max(TOAST_MS, 1500 + 60 * text.length));
 }
 
-/** The least height of a focusable region, in CSS pixels (WCAG 2.2 target size, 2.5.8). */
-export const MIN_TARGET = 24;
+export { MIN_TARGET };
 
 /**
  * A region grown to at least MIN_TARGET tall around its middle, so a link or

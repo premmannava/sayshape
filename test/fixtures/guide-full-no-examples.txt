@@ -273,7 +273,7 @@ ELEMENTS
     label=<string>  What's being rated, read by screen readers, e.g. label="Your rating". Default: the text just above it.
     on=<action>  Actions to run after the user picks a rating, e.g. emit:changed. Separate several with ;
 
-  chart "<text>"  — A chart of a list of records: bar or line for one or more numbers per item, such as revenue and last year's revenue by month, stacked for each item's total split into parts, such as revenue by product per month, area for an amount over time, hbar for a ranking with long names, such as top customers, pie or donut for how one number splits across items, such as sales by region, funnel for how many get through each stage, such as leads to won deals, waterfall for how changes add up to a total, such as revenue minus costs, bullet for each KPI against its target, such as quarterly goals, heatmap for one number across two dimensions, such as retention by cohort, scatter for how two numbers relate, such as price against rating, treemap for how a total splits across many parts, such as costs by line item, or sankey for how amounts flow from sources to where they end up, such as budget to departments to projects. It redraws when the list changes, and shows at most 200 items, 6 series and 6 slices (smaller slices are summed into Other).
+  chart "<text>"  — A chart of a list of records: bar or line for one or more numbers per item, such as revenue and last year's revenue by month, stacked for each item's total split into parts, such as revenue by product per month, area for an amount over time, hbar for a ranking with long names, such as top customers, pie or donut for how one number splits across items, such as sales by region, funnel for how many get through each stage, such as leads to won deals, waterfall for how changes add up to a total, such as revenue minus costs, bullet for each KPI against its target, such as quarterly goals, heatmap for one number across two dimensions, such as retention by cohort, scatter for how two numbers relate, such as price against rating, treemap for how a total splits across many parts, such as costs by line item, or sankey for how amounts flow from sources to where they end up, such as budget to departments to projects. It redraws when the list changes, and shows at most 200 items, 6 series and 15 slices (smaller slices are summed into Other; past 6, slices are numbered beside the ring and in the legend).
     "<text>"  A title above the chart; leave it out when the heading just above says the same.
     kind=<bar|hbar|line|area|stacked|pie|donut|funnel|waterfall|bullet|heatmap|scatter|treemap|sankey>  bar compares categories and always starts at 0: its bars are drawn across, one row per item with its name on the left and its value at the end, and upright when the items are in time order (months, dates, years), there are more than about a dozen, or it holds chart-line, chart-rule or chart-note; hbar always draws the bars across, for rankings and long names (top 10 artists or customers): sort the list and take() the top items, since rows are drawn in list order; line shows a trend in list order, scaled to the values; area is a line with the space under it filled down to 0, for amounts over time such as visitors a week; stacked piles each item's y fields into one bar, bottom up in the order written, with its total on top, for parts of a whole such as revenue by product per month; pie and donut show each item's share of the total, and donut puts the total in the middle; funnel shows stages top to bottom in list order, each with its share of the stage before; waterfall shows each item as a change from the running total, rises good and falls bad, with total= adding the final total as a last bar; bullet gives each item a row with its bar against the goal in target=, colored good when on target, warn when close and bad when far off, each row on its own scale so mixed units fit, at most 20 rows; heatmap draws a grid with a row per value of rows= and a column per value of x=, each cell shaded by its y number (darker is more), for patterns such as orders by weekday and hour; scatter puts a dot per item at its x and y numbers, both on number scales, with label= naming each dot, size= sizing it by a number and group= coloring it by category (at most 6), and labels= naming the axes, e.g. labels="Risk,Return"; treemap splits a rectangle into one per item, its area its share of the total, biggest top left in the strongest color, with names where they fit, for when there are too many parts for a pie (up to 60; the smallest are drawn together as one). sankey draws bands between columns of places, each as thick as its amount, from one flow per item: from= and to= name the places and y= the amount; columns are worked out from the flows, and flows that go round in a circle show a message (at most 40 places and 120 flows). pie, donut, funnel, waterfall, bullet, heatmap, scatter, treemap and sankey take one y field; pie, donut, funnel, bullet, treemap and sankey take no negative values.
     items=<expression, required>  The list of records to chart, e.g. items=sales or items={filter(sales, 'open')}.
@@ -292,6 +292,8 @@ ELEMENTS
     values=<boolean>  bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits.
     highlight=<string>  bar, hbar, stacked: one item's x value, e.g. highlight="Mar"; its bar keeps full color, the others fade.
     curve=<straight|smooth>  line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only.
+    bind=<state>  bar, hbar, line, pie and donut: state that receives the pressed item's x value (a slice's name), e.g. bind=picked.
+    on=<action>  bar, hbar, line, pie and donut: what happens when an item's bar, point or slice is pressed, after bind= receives its x value, e.g. go:detail or emit:open. Separate several with ;
     format=<number|money|percent>  How values read: number (37,000), money ($37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number.
     children: chart-line, chart-rule, chart-band, chart-note
 
@@ -401,12 +403,16 @@ ELEMENTS
     bind=<state, required>  The true/false state name this switch reads and writes.
     on=<action>  Actions to run after it is switched, e.g. emit:changed. Separate several with ;
     detail=<string>  A muted line under the label.
+    required=<condition>  When true it must be on, as check's required=.
+    error=<string>  Its message, as check's error=.
 
   radio "<text>"  — One choice among several. Give each radio in a group the same bind= and its own value=.
     "<text>" (required)  The label for this choice.
     bind=<state, required>  The state name the group shares; it holds the chosen value.
     value=<string, required>  What bind= is set to when this radio is chosen.
     on=<action>  Actions to run after it is chosen, e.g. emit:changed. Separate several with ;
+    required=<condition>  On the group's last radio: when true, a choice must be made, as check's required=.
+    error=<string>  On the group's last radio: its message, as check's error=.
 
   select "<text>"  — A field that opens a list to pick one option from, for choices like a department, status or filter; compact where radio buttons would take too much room. bind= holds the chosen option's value; with multiple=true, a list of the chosen values, for filters like regions to show.
     "<text>"  The label above the field.
@@ -418,6 +424,8 @@ ELEMENTS
     placeholder=<string>  Shown while nothing (or a value no option has) is chosen.
     unavailable=<name>  A field that, when true, greys an option out so it can't be chosen, e.g. unavailable=full.
     disabled=<condition>  Expression; when true the field is greyed out and doesn't open.
+    required=<condition>  When true, a select left with nothing chosen says Required (or error=) once its list has been opened and closed.
+    error=<string>  Its message once it's been used: for a required select left empty, else shown while not empty.
     on=<action>  Actions to run after an option is chosen, with bind= already set, e.g. emit:changed. Separate several with ;
 
   date-picker "<text>"  — A field that opens a month calendar to pick one date, kept in bind= as YYYY-MM-DD text ("" for none), or with range=true a start and an end. For deadlines, bookings or report filters.
@@ -427,7 +435,8 @@ ELEMENTS
     max=<string>  The latest date that can be chosen, YYYY-MM-DD, included.
     range=<boolean>  Pick a start and an end date: bind= holds {from, to} as YYYY-MM-DD, starting from a record in state like period={from: "", to: ""}. The calendar offers Last 7 days and Last 30 days. filter(orders, 'date', period) keeps the items from the start to the end, both included, and all of them while it's empty.
     placeholder=<string>  Shown while no date is chosen.
-    required=<boolean>  When true, the calendar has no Clear button.
+    required=<boolean>  When true, a date (both ends for a range) must be picked, as select's required=, and there's no Clear.
+    error=<string>  Its message, as select's error=.
     disabled=<condition>  Expression; when true the field is greyed out and doesn't open.
     on=<action>  Actions to run after the date changes, with bind= already set, e.g. emit:changed. Separate several with ;
 

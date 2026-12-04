@@ -416,21 +416,63 @@ export function seriesColors(theme: Theme): string[] {
 /** How many series colors a theme has: the most series one chart draws. */
 export const SERIES_COUNT = 6;
 
+/** How far apart, in OKLab distance times 100, neighbouring pie slices' colors are kept. */
+export const SLICE_APART = 15;
+
+/**
+ * Past the six series colors, a pie's slices take them again, alternately
+ * softened toward the surface (even entries) and deepened toward the ink (odd),
+ * in this hue order: every two neighbours differ in lightness as well as hue,
+ * and stay SLICE_APART apart in the built-in themes (test/a11y/beyond.test.ts).
+ */
+const EXTRA_SLICE_HUES = [4, 5, 3, 0, 2, 1, 5, 4, 1, 2, 0, 3] as const;
+
 /**
  * The six series tokens feed every chart. Pie slices are a little different
  * from line strokes so the accent stays reserved for hover: the first slice
  * is the accent nudged toward the ink; in light themes the rest are softened
  * a touch toward the surface (dark themes and vivid ones, Studio, use their
  * series colors as they are). Custom host series colors follow.
+ *
+ * A pie of more than six slices (`count`) gets one color per slice, made from
+ * the same six (EXTRA_SLICE_HUES). Those can't all stay apart from each other,
+ * so such a pie also numbers its slices (chart.ts); here, its last slice, which
+ * meets the first, swaps to a spare color when its own is too close to the first's.
  */
-export function sliceColors(theme: Theme): string[] {
+export function sliceColors(theme: Theme, count = SERIES_COUNT): string[] {
   const [accent, ...rest] = seriesColors(theme) as [string, ...string[]];
   const { raised, ink } = theme.colors;
   const dark = isDarkTheme(theme);
   const first = mixColors(accent, ink, dark ? 0.12 : 0.15) ?? accent;
   // A theme with an accent gradient (Studio) is a vivid one: its slices are its series colors.
-  if (theme.colors.accent2 !== theme.colors.accent) return seriesColors(theme);
-  return [first, ...rest.map((c) => (dark ? c : mixColors(c, raised, 0.12) ?? c))];
+  const base = theme.colors.accent2 !== theme.colors.accent ? seriesColors(theme) : [first, ...rest.map((c) => (dark ? c : mixColors(c, raised, 0.12) ?? c))];
+  if (count <= base.length) return base;
+  const pool = [...base, ...EXTRA_SLICE_HUES.map((h, i) => mixColors(base[h]!, i % 2 ? ink : raised, i % 2 ? 0.4 : 0.2) ?? base[h]!)];
+  const n = Math.min(count, pool.length);
+  const out = pool.slice(0, n);
+  const last = out[n - 1]!, before = out[n - 2]!, start = out[0]!;
+  if (colorApart(last, start) < SLICE_APART) {
+    const spare = pool.slice(n).filter((c) => !out.includes(c));
+    const clear = (c: string) => Math.min(colorApart(c, before), colorApart(c, start));
+    const best = spare.reduce<string | null>((b, c) => (b === null || clear(c) > clear(b) ? c : b), null);
+    if (best !== null && clear(best) > clear(last)) out[n - 1] = best;
+  }
+  return out;
+}
+
+/** How far apart two colors look: their OKLab distance, times 100 (about 2 is just noticeable). Unreadable colors count as far apart. */
+export function colorApart(a: string, b: string): number {
+  const lab = (c: string): [number, number, number] | null => {
+    const rgb = parseColor(c);
+    if (!rgb) return null;
+    const [r, g, bl] = rgb.slice(0, 3).map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  };
+  const x = lab(a), y = lab(b);
+  return x && y ? 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) : Infinity;
 }
 
 /**

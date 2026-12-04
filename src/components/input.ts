@@ -4,7 +4,7 @@ import type { Box, SayShapeNode } from "../types";
 import { INPUT_KINDS, valueStamp } from "../editor";
 import { isDark, isDarkTheme, mixColors, sizesOf, smallControlOf, type Theme } from "../theme";
 import { MOTION } from "../design";
-import { detailProp, fillTint, iconBefore, iconProblems, labelLines, onProp, partBox, runOn, textWidth, themeFont } from "./util";
+import { detailProp, fillTint, iconBefore, iconProblems, labelLines, needAttention, onProp, partBox, runOn, textWidth, themeFont } from "./util";
 import { drawIcon, isIconName, type IconName } from "../icons";
 import { isOpenableUrl } from "../actions";
 import { fitLines, wrapText } from "../text";
@@ -101,12 +101,23 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
       box.h = side;
       return;
     }
-    box.h = buttonSize(p, ctx.theme).h;
+    const slot = box.w, bh = buttonSize(p, ctx.theme).h;
+    box.h = bh;
     // On a phone a button takes the full width, which is easy to tap. Anywhere wider it takes the
     // width of its label, like buttons in apps and on the web, instead of a long slab. It's the
     // screen that decides, not the button's slot: two buttons in a row inside a card on a laptop
     // each get a narrow slot, and stretching them across it made them look like slabs.
     if (p.bool("fit") || ctx.screenWidth() > BUTTON_FULL_UNDER) box.w = Math.min(box.w, buttonWidth(box.node, ctx));
+    // After a validate=true press found several problems, a line under it says how many (the
+    // band keeps a button beside it level), until the next change of state.
+    const wrong = ctx.view?.(box.node).wrong ?? 0;
+    if (wrong > 1) {
+      const lines = problemLines(needAttention(wrong), slot, ctx);
+      box.data = { summary: lines, bw: box.w, bh };
+      box.w = Math.max(box.w, ...lines.map((l) => textWidth(ctx, l, 500, ctx.theme.text.caption)));
+      box.h = bh + problemHeight(lines, ctx.theme);
+      box.band = bh;
+    }
   },
   minWidth(node, ctx) {
     const p = ctx.props(node);
@@ -114,10 +125,21 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
     const w = textWidth(ctx, p.text(), 600, buttonSize(p, ctx.theme).text) + buttonIconW(p, ctx.theme) + 24;
     return Math.max(64, Math.min(160, w));
   },
-  paint(box, ctx) {
+  paint(outer, ctx) {
+    const s = outer.data as { summary?: string[]; bw: number; bh: number } | undefined;
+    const box = s?.summary ? { ...outer, w: s.bw, h: s.bh } : outer;
     const p = ctx.props(box.node);
     const { g, theme } = ctx;
     const c = theme.colors;
+    if (s?.summary) {
+      g.save();
+      g.font = ctx.font(500, theme.text.caption);
+      g.fillStyle = c.bad;
+      g.textAlign = "left";
+      g.textBaseline = "top";
+      s.summary.forEach((l, i) => g.fillText(l, outer.x, outer.y + s.bh + ERROR_GAP + i * errorLineHeight(theme)));
+      g.restore();
+    }
     const variant = p.oneOf("variant", VARIANTS, "primary");
     const disabled = p.cond("disabled");
     const hot = !disabled && ctx.isHovered(box.node);
@@ -244,8 +266,21 @@ function checkProblem(p: PropReader): string {
 /** A checkbox's value, as its message stamp reads it: a write from elsewhere hides the message, as in input. */
 const checkStamp = (p: PropReader) => valueStamp(p.bound() ? "true" : "false");
 
-/** A checkbox's label, detail and message lines, and the y (from its top) where the message starts. */
-interface CheckData { lines: string[]; lh: number; detail: string[]; problem: string; problemLines: string[]; problemY: number }
+/** A checkbox's (or switch's, or radio's) label, detail and message lines, and the y (from its top) where the message starts. */
+interface ToggleData { lines: string[]; lh: number; detail: string[]; problem: string; problemLines: string[]; problemY: number }
+type CheckData = ToggleData;
+
+/** The message under a check, switch or radio's label, in the bad color, from y. */
+function paintToggleProblem(ctx: PaintContext, l: ToggleData, x: number, y: number): void {
+  if (!l.problemLines.length) return;
+  const g = ctx.g;
+  g.font = ctx.font(500, ctx.theme.text.caption);
+  g.fillStyle = ctx.theme.colors.bad;
+  g.textAlign = "left";
+  g.textBaseline = "top";
+  const lh = errorLineHeight(ctx.theme);
+  l.problemLines.forEach((line, i) => g.fillText(line, x, y - 2 + i * lh));
+}
 
 export const check: ComponentDef = {
   type: "check",
@@ -328,13 +363,7 @@ check "I agree to the terms" bind=agreed required=true error="Accept the terms t
     g.fillStyle = c.ink;
     l.lines.forEach((line, i) => g.fillText(line, box.x + 30, box.y + 14 + i * l.lh));
     paintDetail(ctx, l, box.x + 30, box.y + 14 + (l.lines.length - 1) * l.lh + l.lh / 2);
-    if (l.problemLines.length) {
-      g.font = ctx.font(500, theme.text.caption);
-      g.fillStyle = c.bad;
-      g.textBaseline = "top";
-      const lh = errorLineHeight(theme);
-      l.problemLines.forEach((line, i) => g.fillText(line, box.x + 30, box.y + l.problemY - 2 + i * lh));
-    }
+    paintToggleProblem(ctx, l, box.x + 30, box.y + l.problemY);
     ctx.addHit(box);
   },
   press(ctx) {
@@ -365,18 +394,35 @@ export const switchToggle: ComponentDef = {
     bind: { type: "state", required: true, description: "The true/false state name this switch reads and writes." },
     on: onProp("after it is switched"),
     detail: detailProp("label"),
+    required: { type: "condition", description: "When true it must be on, as check's required=." },
+    error: { type: "string", description: "Its message, as check's error=." },
   },
   example: `state updates=true
 switch "Email me order updates" bind=updates`,
   semantics(box, ctx) {
     const p = ctx.props(box.node);
-    return { role: "switch", name: p.text(), checked: !!p.bound(), description: p.str("detail") || undefined };
+    const problem = (box.data as { problem?: string } | undefined)?.problem;
+    const detail = p.str("detail") || undefined;
+    return {
+      role: "switch",
+      name: p.text(),
+      checked: !!p.bound(),
+      required: (p.has("required") && p.cond("required")) || undefined,
+      description: problem ? (detail ? `${problem}. ${detail}` : problem) : detail,
+      ...(problem ? { invalid: true } : {}),
+    };
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
     const l = { ...labelLines(ctx, p.text(), box.w - 52, 3), ...detailLines(ctx, p.str("detail"), box.w - 52) };
-    box.data = l;
-    box.h = Math.max(28, l.lines.length * l.lh + 8 + l.detailH);
+    const top = Math.max(28, l.lines.length * l.lh + 8 + l.detailH);
+    // Its message shows as check's does: once switched (or checked by a validate=true button), while still left that way.
+    const v = ctx.view?.(box.node);
+    const problem = v?.touched && v.stamp === checkStamp(p) ? checkProblem(p) : "";
+    const lines = problemLines(problem, box.w - 52, ctx);
+    box.data = { ...l, problem, problemLines: lines, problemY: top };
+    box.h = top + lines.length * errorLineHeight(ctx.theme);
+    if (lines.length) box.band = top;
   },
   minWidth: (node, ctx) => 52 + Math.min(100, textWidth(ctx, ctx.props(node).text(), 400, ctx.theme.text.body)),
   paint(box, ctx) {
@@ -391,9 +437,10 @@ switch "Email me order updates" bind=updates`,
     g.fillStyle = c.ink;
     g.textAlign = "left";
     g.textBaseline = "middle";
-    const l = box.data as { lines: string[]; lh: number; detail: string[] };
+    const l = box.data as unknown as ToggleData;
     l.lines.forEach((line, i) => g.fillText(line, box.x, box.y + 15 + i * l.lh));
     paintDetail(ctx, l, box.x, box.y + 15 + (l.lines.length - 1) * l.lh + l.lh / 2);
+    paintToggleProblem(ctx, l, box.x, box.y + l.problemY);
     ctx.roundRect(tx, ty, tw, th, th / 2);
     // The track transitions with the knob instead of flipping abruptly.
     fillTint(g, c.ink, 0.16);
@@ -401,8 +448,8 @@ switch "Email me order updates" bind=updates`,
       // Off, its outline shows where it is (the tint alone is too faint to see).
       g.save();
       g.globalAlpha *= 1 - position;
-      g.strokeStyle = c.control;
-      g.lineWidth = 1;
+      g.strokeStyle = l.problem ? c.bad : c.control;
+      g.lineWidth = l.problem ? 1.5 : 1;
       g.stroke();
       g.restore();
     }
@@ -427,10 +474,20 @@ switch "Email me order updates" bind=updates`,
     ctx.addHit(box);
   },
   press(ctx) {
-    const key = ctx.props(ctx.target.node).raw("bind");
+    const node = ctx.target.node;
+    const key = ctx.props(node).raw("bind");
     if (!key) return;
-    ctx.set(key, !ctx.props(ctx.target.node).bound());
+    const next = !ctx.props(node).bound();
+    ctx.set(key, next);
+    const v = ctx.view(node);
+    v.touched = 1;
+    v.stamp = valueStamp(next ? "true" : "false");
     runOn(ctx);
+  },
+  validate(p, v) {
+    v.touched = 1;
+    v.stamp = checkStamp(p);
+    return checkProblem(p);
   },
 };
 
@@ -443,6 +500,8 @@ export const radio: ComponentDef = {
     bind: { type: "state", required: true, description: "The state name the group shares; it holds the chosen value." },
     value: { type: "string", required: true, description: "What bind= is set to when this radio is chosen." },
     on: onProp("after it is chosen"),
+    required: { type: "condition", description: "On the group's last radio: when true, a choice must be made, as check's required=." },
+    error: { type: "string", description: "On the group's last radio: its message, as check's error=." },
   },
   example: `state size=m
 radio "Small" bind=size value=s
@@ -450,13 +509,28 @@ radio "Medium" bind=size value=m
 radio "Large" bind=size value=l`,
   semantics(box, ctx) {
     const p = ctx.props(box.node);
+    const problem = (box.data as { problem?: string } | undefined)?.problem;
     // Radios sharing a bind= are one group, named by the text just above the first.
-    return { role: "radio", name: p.text(), checked: p.bound() === (p.value("value") ?? ""), group: { key: `radio:${p.raw("bind") ?? ""}`, role: "radiogroup" } };
+    return {
+      role: "radio",
+      name: p.text(),
+      checked: p.bound() === (p.value("value") ?? ""),
+      group: { key: `radio:${p.raw("bind") ?? ""}`, role: "radiogroup" },
+      required: (p.has("required") && p.cond("required")) || undefined,
+      ...(problem ? { invalid: true, description: problem } : {}),
+    };
   },
   layout(box, ctx) {
-    const l = labelLines(ctx, ctx.props(box.node).text(), box.w - 30, 3);
-    box.data = l;
-    box.h = Math.max(26, l.lines.length * l.lh + 6);
+    const p = ctx.props(box.node);
+    const l = labelLines(ctx, p.text(), box.w - 30, 3);
+    const top = Math.max(26, l.lines.length * l.lh + 6);
+    // Its message shows once it's been chosen or a validate=true button checked it, while the group's choice is unchanged.
+    const v = ctx.view?.(box.node);
+    const problem = v?.touched && v.stamp === radioStamp(p) ? radioProblem(p) : "";
+    const lines = problemLines(problem, box.w - 30, ctx);
+    box.data = { ...l, detail: [], problem, problemLines: lines, problemY: top };
+    box.h = top + lines.length * errorLineHeight(ctx.theme);
+    if (lines.length) box.band = top;
   },
   minWidth: (node, ctx) => 30 + Math.min(100, textWidth(ctx, ctx.props(node).text(), 400, ctx.theme.text.body)),
   paint(box, ctx) {
@@ -486,18 +560,38 @@ radio "Large" bind=size value=l`,
     g.fillStyle = c.ink;
     g.textAlign = "left";
     g.textBaseline = "middle";
-    const l = box.data as { lines: string[]; lh: number };
+    const l = box.data as unknown as ToggleData;
     l.lines.forEach((line, i) => g.fillText(line, box.x + 30, cy + 1 + i * l.lh));
+    paintToggleProblem(ctx, l, box.x + 30, box.y + l.problemY);
     ctx.addHit(box);
   },
   press(ctx) {
     const p = ctx.props(ctx.target.node);
     const key = p.raw("bind");
     if (!key) return;
-    ctx.set(key, p.value("value") ?? "");
+    const value = p.value("value") ?? "";
+    ctx.set(key, value);
+    const v = ctx.view(ctx.target.node);
+    v.touched = 1;
+    v.stamp = valueStamp(String(value));
     runOn(ctx);
   },
+  validate(p, v) {
+    v.touched = 1;
+    v.stamp = radioStamp(p);
+    return radioProblem(p);
+  },
 };
+
+/** A radio group's choice as its message stamp reads it: a write from elsewhere hides the message. */
+const radioStamp = (p: PropReader) => valueStamp(String(p.bound() ?? ""));
+
+/** What's wrong with a radio group, said by the radio that carries required= or error=. */
+function radioProblem(p: PropReader): string {
+  const error = p.str("error", "").trim();
+  if (p.has("required") && p.cond("required")) return p.bound() === "" || p.bound() == null ? error || "Required" : "";
+  return error;
+}
 
 const STEP_W = 42, VALUE_W = 52, STEPPER_W = STEP_W * 2 + VALUE_W;
 
@@ -974,6 +1068,29 @@ function fieldHeight(p: PropReader, theme: Theme): number {
   return rows > 1 ? Math.max(controlHeight, rows * multiLineHeight(theme) + 2 * MULTI_PAD) : controlHeight;
 }
 
+/** A field's message wrapped to its width, or no lines when there's no problem. */
+export function problemLines(problem: string, w: number, ctx: LayoutContext): string[] {
+  return problem ? wrapText(problem, Math.max(0, w), themeFont(ctx.theme, 500, ctx.theme.text.caption), ctx.measure) : [];
+}
+
+/** The room a field's message takes under it: a gap, then its lines. */
+export const problemHeight = (lines: readonly string[], t: Theme) => (lines.length ? ERROR_GAP + lines.length * errorLineHeight(t) : 0);
+
+/** A field with a problem: outlined in the bad color, with the message under it. */
+export function paintProblem(ctx: PaintContext, box: Box, field: Box, lines: readonly string[]): void {
+  const { g, theme } = ctx;
+  ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
+  g.strokeStyle = theme.colors.bad;
+  g.lineWidth = 1.5;
+  g.stroke();
+  g.font = ctx.font(500, theme.text.caption);
+  g.fillStyle = theme.colors.bad;
+  g.textAlign = "left";
+  g.textBaseline = "top";
+  const lh = errorLineHeight(theme);
+  lines.forEach((l, i) => g.fillText(l, box.x, field.y + field.h + ERROR_GAP + i * lh));
+}
+
 /** What's wrong with a field's value, in plain words, or "": required, an email's or a number's form, then its own error=. */
 export function fieldProblem(p: PropReader, unparsed: boolean): string {
   const value = fieldValue(p).trim();
@@ -1070,10 +1187,10 @@ text "{plural(len(todos), 'item')}" tone=muted`,
     // What's wrong shows only once the field has been typed in and left.
     const v = ctx.view?.(box.node);
     const problem = v?.touched && v.stamp === valueStamp(fieldValue(p)) ? fieldProblem(p, !!v.unparsed) : "";
-    const lines = problem ? wrapText(problem, Math.max(0, box.w), themeFont(ctx.theme, 500, ctx.theme.text.caption), ctx.measure) : [];
+    const lines = problemLines(problem, box.w, ctx);
     const data: FieldData = { problem, lines };
     box.data = data as unknown as Box["data"];
-    box.h = field.y - box.y + field.h + (lines.length ? ERROR_GAP + lines.length * errorLineHeight(ctx.theme) : 0);
+    box.h = field.y - box.y + field.h + problemHeight(lines, ctx.theme);
     // In a row, a button beside it stays level with the field when the message shows.
     if (lines.length) box.band = field.y - box.y + field.h;
   },
@@ -1101,19 +1218,7 @@ text "{plural(len(todos), 'item')}" tone=muted`,
     const focus = ctx.tween(box.node, "field:focus", !disabled && (editing || ctx.isFocused(box.node)) ? 1 : 0, MOTION.selection);
     const hover = ctx.tween(box.node, "field:hover", hot ? 1 : 0, MOTION.hover);
     paintField(g, theme, focus, hover);
-    if (d?.problem) {
-      // A field with a problem is outlined in the bad color, with the message under it.
-      ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
-      g.strokeStyle = c.bad;
-      g.lineWidth = 1.5;
-      g.stroke();
-      g.font = ctx.font(500, theme.text.caption);
-      g.fillStyle = c.bad;
-      g.textAlign = "left";
-      g.textBaseline = "top";
-      const lh = errorLineHeight(theme);
-      d.lines.forEach((l, i) => g.fillText(l, box.x, field.y + field.h + ERROR_GAP + i * lh));
-    }
+    if (d?.problem) paintProblem(ctx, box, field, d.lines);
     // An icon at the start of the field, level with the first line of text.
     const lead = fieldLead(p);
     if (lead) {

@@ -272,6 +272,9 @@ export function themeFont(theme: Theme, weight: number, size: number, family: "f
   return `${weight} ${size}px ${theme.font[family]}`;
 }
 
+/** The least height of a focusable region, in CSS pixels (WCAG 2.2 target size, 2.5.8); the engine grows shorter ones. */
+export const MIN_TARGET = 24;
+
 /** A box covering one pressable part of an element, for ctx.addHit with a detail. */
 export function partBox(box: Box, x: number, y: number, w: number, h: number): Box {
   return { node: box.node, x, y, w, h, children: [] };
@@ -318,6 +321,9 @@ export const onProp = (what: string): PropDef => ({
 });
 
 /** How wide text is in the theme's font, for minWidth and layout. */
+/** How a validate=true button sums up several fields with problems, on screen and to screen readers. */
+export const needAttention = (n: number) => `${n} fields need attention`;
+
 export function textWidth(ctx: LayoutContext, text: string, weight: number, size: number): number {
   return text ? ctx.measure.width(text, themeFont(ctx.theme, weight, size)) : 0;
 }

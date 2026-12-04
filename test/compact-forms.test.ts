@@ -68,7 +68,8 @@ describe("the expense tracker", () => {
     const ui = render(EXPENSES, { width: 600 });
     ui.press({ type: "button", text: "Add" });
     expect((ui.state.expenses as readonly unknown[]).length).toBe(2);
-    expect(problems(ui)).toEqual(["Required", "Required"]);
+    // The count under the narrow Add button wraps to its slot.
+    expect(problems(ui)).toEqual(["Required", "Required", "2 fields", "need", "attention"]);
     // The messages go under the fields; the button stays level with them.
     const [desc, , , , add] = addRow(ui);
     expect(add!.y).toBe(desc!.y);

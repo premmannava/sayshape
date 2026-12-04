@@ -47,7 +47,7 @@ import { ellipsize } from "../text";
 import { SERIES_COUNT, seriesColors, sliceColors, type Theme } from "../theme";
 import type { Box, Value } from "../types";
 import { easeOut, paintGhost, staggered } from "../ghost";
-import { themeFont } from "./util";
+import { MIN_TARGET, partBox, runOn, themeFont } from "./util";
 import { statSizes } from "./content";
 import { CHART_KINDS, paintSankeyHover, sankeyLinkAt, type SankeyGeometry } from "./chart-kinds";
 import {
@@ -62,8 +62,11 @@ export type { ChartData, ChartGeometry, LineControl, SeriesData, ChartSlot, Lege
 
 /** The most fields one bar or line chart draws, one color each. */
 export const MAX_SERIES = SERIES_COUNT;
-/** The most slices a pie or donut draws; past it, the smallest are summed into "Other". */
-export const MAX_SLICES = SERIES_COUNT;
+/**
+ * The most slices a pie or donut draws; past it, the smallest are summed into
+ * "Other". More than the series colors: `sliceColors` gives each a color of its own.
+ */
+export const MAX_SLICES = 15;
 /** The narrowest slot per item, in pixels, before the chart says it's too narrow. */
 export const MIN_SLOT = { bar: 4, line: 3 } as const;
 /** The tallest a horizontal bar chart's rows get, in pixels; more rows show a message suggesting take(). */
@@ -187,6 +190,34 @@ export function chartHoverAt(d: ChartGeometry, x: number, y: number): ChartHover
   return null;
 }
 
+/** Whether pressing a mark runs on= (bar, hbar, line, pie and donut, with on= or bind=). */
+function pressableMarks(d: ChartGeometry, on: boolean): boolean {
+  return on && !d.message && !d.loading && d.custom === undefined && (!!d.pie || d.kind === "bar" || d.kind === "hbar" || d.kind === "line");
+}
+
+/** The pressed item's label, as bind= receives it: a slice's name, or an item's x value. */
+function markLabel(d: ChartGeometry, i: number): string | undefined {
+  return d.pie ? d.pie.slices[i]?.label : d.slots[i]?.label;
+}
+
+/** Where an item's mark is, relative to the chart, as its keyboard stop; null when nothing is drawn. */
+function markRect(d: ChartGeometry, i: number): Rect | null {
+  if (d.pie) {
+    const s = d.pie.slices[i];
+    if (!s || s.hidden || s.end <= s.start) return null;
+    const a = (s.start + s.end) / 2 - Math.PI / 2, r = (d.pie.inner + d.pie.r) / 2;
+    return { x: d.pie.cx + Math.cos(a) * r - 10, y: d.pie.cy + Math.sin(a) * r - 10, w: 20, h: 20 };
+  }
+  const s = d.slots[i];
+  const bars = (s?.bars ?? []).filter((b): b is Rect => !!b && b.w > 0 && b.h > 0);
+  if (bars.length) {
+    const x = Math.min(...bars.map((b) => b.x)), y = Math.min(...bars.map((b) => b.y));
+    return { x, y, w: Math.max(...bars.map((b) => b.x + b.w)) - x, h: Math.max(...bars.map((b) => b.y + b.h)) - y };
+  }
+  const pt = s?.points?.find((p) => p) ?? s?.point;
+  return pt ? { x: pt.x - 8, y: pt.y - 8, w: 16, h: 16 } : null;
+}
+
 export interface PieData {
   slices: Array<{ label: string; value: number; other?: boolean }>;
   total: number;
@@ -246,7 +277,7 @@ const CENTER_WEIGHT = 600;
  * right. As many equal columns as the widest entry allows, at least one;
  * when one column is too narrow, the name is cut first, then the numbers.
  */
-function gridLegend(entries: Array<{ label: string; detail: string; color: number }>, width: number, top: number, ctx: Ctx, left = 0, maxCols = Infinity): { items: LegendItem[]; bottom: number } {
+function gridLegend(entries: Array<{ label: string; detail: string; color: number; hidden?: boolean }>, width: number, top: number, ctx: Ctx, left = 0, maxCols = Infinity): { items: LegendItem[]; bottom: number } {
   const t = ctx.theme, m = ctx.measure;
   const font = themeFont(t, 400, t.text.caption + 1);
   const lh = Math.round((t.text.caption + 1) * 1.7);
@@ -264,7 +295,7 @@ function gridLegend(entries: Array<{ label: string; detail: string; color: numbe
     return {
       color: e.color, swatch: { x, y: y + (lh - SWATCH) / 2, w: SWATCH, h: SWATCH },
       label: e.label, shownLabel: fit(e.label, labelRoom, font, m), labelX: x + lead,
-      detail, detailX: x + colW, y: y + lh / 2,
+      detail, detailX: x + colW, y: y + lh / 2, hit: { x, y, w: colW, h: lh }, ...(e.hidden ? { hidden: true } : {}),
     };
   });
   return { items, bottom: top + Math.ceil(entries.length / cols) * lh };
@@ -526,7 +557,7 @@ function hbarGeometry(
   return { g: { ...base, plot, zeroX, rowH, min: lo, max: hi, slots, series, labelY: plot.y, legend }, h };
 }
 
-function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", format: Format, title: string, line: number, ctx: Ctx): { g: ChartGeometry; h: number } {
+function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", format: Format, title: string, line: number, ctx: Ctx, hiddenMask = 0): { g: ChartGeometry; h: number } {
   const t = ctx.theme, m = ctx.measure;
   const { base, say, top } = header(box, kind, title, ctx);
   const done = (g: ChartGeometry) => ({ g, h: g.plot.y + g.plot.h });
@@ -544,20 +575,31 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
   if (d.gaps) ctx.warn?.(`chart on line ${line}: ${d.gaps} items have no number in their y field, so they're left out`);
 
   const size = pieSize(box.w);
-  const r = size / 2;
+  // Past the series colors, slices are numbered beside the ring, so the ring gives up room for the numbers.
+  const numbered = d.slices.length > SERIES_COUNT;
+  const markFont = themeFont(t, 600, t.text.caption);
+  const markW = numbered ? Math.ceil(m.width(String(d.slices.length), markFont)) : 0, markH = Math.round(t.text.caption * 1.4);
+  const r = numbered ? size / 2 - t.space.xs - Math.max(markW, markH) : size / 2;
   // The legend goes beside the ring when both fit, the pair centred; under it otherwise.
   const gap = t.space.lg;
   const besideW = Math.min(MAX_SIDE_LEGEND, box.w - size - gap);
   const beside = besideW >= MIN_SIDE_LEGEND;
   const left = beside ? Math.round((box.w - (size + gap + besideW)) / 2) : 0;
-  const cx = beside ? left + r : box.w / 2, cy = top + r;
+  const cx = beside ? left + size / 2 : box.w / 2, cy = top + size / 2;
+  // Slices hidden from the legend (view state, a bit per slice) keep their place, color and
+  // number but no arc; the rest fill the ring. At least one always shows.
+  const isHidden = (i: number) => (hiddenMask & (1 << i)) !== 0;
+  const anyShown = d.slices.some((_s, i) => !isHidden(i));
+  const hidden = (i: number) => anyShown && isHidden(i);
+  const total = d.slices.reduce((sum, s, i) => (hidden(i) ? sum : sum + s.value), 0);
   let a = 0;
   const slices: PieSlice[] = d.slices.map((s, i) => {
-    const share = s.value / d.total;
-    const slice: PieSlice = { label: s.label, value: s.value, share, start: a, end: i === d.slices.length - 1 ? Math.PI * 2 : a + share * Math.PI * 2, color: i, ...(s.other ? { other: true } : {}) };
+    const share = hidden(i) ? 0 : s.value / total;
+    const slice: PieSlice = { label: s.label, value: s.value, share, start: a, end: a + share * Math.PI * 2, color: i, ...(s.other ? { other: true } : {}), ...(hidden(i) ? { hidden: true } : {}) };
     a = slice.end;
     return slice;
   });
+  for (let i = slices.length - 1; i >= 0; i--) if (!slices[i]!.hidden) { slices[i]!.end = Math.PI * 2; break; }
   const inner = kind === "donut" ? Math.round(r * DONUT_INNER) : 0;
 
   let center: NonNullable<ChartGeometry["pie"]>["center"];
@@ -569,7 +611,7 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
     const fonts = sizes.map((s) => themeFont(t, CENTER_WEIGHT, s));
     // The total in full at the largest size that holds it; shortened ($172.5K) only when no size does.
     const smallest = fonts[fonts.length - 1]!;
-    const text = valueTextIn(d.total, format, (s) => m.width(s, smallest) <= width) ?? valueText(d.total, format);
+    const text = valueTextIn(total, format, (s) => m.width(s, smallest) <= width) ?? valueText(total, format);
     const fits = fonts.findIndex((f) => m.width(text, f) <= width);
     const k = fits >= 0 ? fits : fonts.length - 1;
     const font = fonts[k]!, fontSize = sizes[k]!;
@@ -578,26 +620,58 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
     center = { text: ellipsize(text, width, font, m), font, caption, captionFont, lh: Math.round(fontSize * 1.2) };
   }
 
+  const marks = numbered ? { font: markFont, items: placeMarks(slices, cx, cy, r, t.space.xs, markW, markH) } : undefined;
+
   const valueTexts = legendValueTexts(slices.map((s) => s.value), format);
-  const entries = slices.map((s, i) => ({ label: s.label, detail: `${valueTexts[i]} · ${shareText(s.share)}`, color: s.color }));
+  const entries = slices.map((s, i) => ({ label: numbered ? `${i + 1}. ${s.label}` : s.label, detail: s.hidden ? valueTexts[i]! : `${valueTexts[i]} · ${shareText(s.share)}`, color: s.color, hidden: s.hidden }));
   let l: { items: LegendItem[]; bottom: number };
   if (beside) {
     // One column, centred on the ring's height.
     const rows = gridLegend(entries, besideW, 0, ctx, left + size + gap, 1);
     const shift = top + Math.max(0, Math.round((size - rows.bottom) / 2));
-    l = { items: rows.items.map((it) => ({ ...it, y: it.y + shift, swatch: { ...it.swatch, y: it.swatch.y + shift } })), bottom: Math.max(top + size, rows.bottom + shift) };
+    l = { items: rows.items.map((it) => ({ ...it, y: it.y + shift, swatch: { ...it.swatch, y: it.swatch.y + shift }, ...(it.hit ? { hit: { ...it.hit, y: it.hit.y + shift } } : {}) })), bottom: Math.max(top + size, rows.bottom + shift) };
   } else {
     l = gridLegend(entries, box.w, top + size + t.space.md, ctx);
   }
   return {
     g: {
       ...base,
-      plot: { x: cx - r, y: top, w: size, h: size },
+      plot: { x: cx - size / 2, y: top, w: size, h: size },
       legend: l.items,
-      pie: { cx, cy, r, inner, slices, total: d.total, ...(center ? { center } : {}) },
+      toggle: slices.map((s) => !!s.hidden),
+      pie: { cx, cy, r, inner, slices, total, ...(center ? { center } : {}), ...(marks ? { marks } : {}) },
     },
     h: l.bottom,
   };
+}
+
+/**
+ * Each slice's number, just outside the ring at the middle of its slice. A
+ * number that would overlap one already placed moves round the ring to the
+ * nearest free spot, either way (in small steps, anywhere on the ring), and
+ * gets a leader line back to its slice.
+ */
+function placeMarks(slices: PieSlice[], cx: number, cy: number, r: number, pad: number, w: number, h: number): NonNullable<NonNullable<ChartGeometry["pie"]>["marks"]>["items"] {
+  const placed: Array<{ x: number; y: number }> = [];
+  const overlaps = (x: number, y: number) => placed.some((p) => Math.abs(p.x - x) < w + 2 && Math.abs(p.y - y) < h);
+  // Clockwise from the top, like the slices; the distance out keeps the number's box clear of the ring at any angle.
+  const at = (a: number) => {
+    const sin = Math.sin(a), cos = Math.cos(a);
+    const out = r + pad + Math.abs(sin) * w / 2 + Math.abs(cos) * h / 2;
+    return { x: cx + sin * out, y: cy - cos * out };
+  };
+  return slices.flatMap((s, i) => {
+    if (s.hidden) return [];
+    const mid = (s.start + s.end) / 2;
+    // Nearest free spot either way round, as far as half a turn (so anywhere on the ring).
+    let a = mid, p = at(a);
+    for (let step = 1; step <= 160 && overlaps(p.x, p.y); step++) p = at((a = mid + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * (Math.PI / 80)));
+    placed.push(p);
+    const moved = Math.abs(a - mid) > 1e-6;
+    const edge = { x: cx + Math.sin(mid) * (r + 1), y: cy - Math.cos(mid) * (r + 1) };
+    const near = { x: cx + Math.sin(a) * (r + pad), y: cy - Math.cos(a) * (r + pad) };
+    return [{ text: String(i + 1), x: Math.round(p.x), y: Math.round(p.y), leader: moved ? { x1: edge.x, y1: edge.y, x2: near.x, y2: near.y } : null }];
+  });
 }
 
 /** Rows of legend a loading pie or donut keeps room for. */
@@ -916,7 +990,7 @@ export const chart: ComponentDef = {
   type: "chart",
   category: "data",
   description:
-    "A chart of a list of records: bar or line for one or more numbers per item, such as revenue and last year's revenue by month, stacked for each item's total split into parts, such as revenue by product per month, area for an amount over time, hbar for a ranking with long names, such as top customers, pie or donut for how one number splits across items, such as sales by region, funnel for how many get through each stage, such as leads to won deals, waterfall for how changes add up to a total, such as revenue minus costs, bullet for each KPI against its target, such as quarterly goals, heatmap for one number across two dimensions, such as retention by cohort, scatter for how two numbers relate, such as price against rating, treemap for how a total splits across many parts, such as costs by line item, or sankey for how amounts flow from sources to where they end up, such as budget to departments to projects. It redraws when the list changes, and shows at most 200 items, 6 series and 6 slices (smaller slices are summed into Other).",
+    "A chart of a list of records: bar or line for one or more numbers per item, such as revenue and last year's revenue by month, stacked for each item's total split into parts, such as revenue by product per month, area for an amount over time, hbar for a ranking with long names, such as top customers, pie or donut for how one number splits across items, such as sales by region, funnel for how many get through each stage, such as leads to won deals, waterfall for how changes add up to a total, such as revenue minus costs, bullet for each KPI against its target, such as quarterly goals, heatmap for one number across two dimensions, such as retention by cohort, scatter for how two numbers relate, such as price against rating, treemap for how a total splits across many parts, such as costs by line item, or sankey for how amounts flow from sources to where they end up, such as budget to departments to projects. It redraws when the list changes, and shows at most 200 items, 6 series and 15 slices (smaller slices are summed into Other; past 6, slices are numbered beside the ring and in the legend).",
   text: { description: "A title above the chart; leave it out when the heading just above says the same." },
   props: {
     kind: {
@@ -945,6 +1019,8 @@ export const chart: ComponentDef = {
     values: { type: "boolean", default: false, description: "bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits." },
     highlight: { type: "string", description: "bar, hbar, stacked: one item's x value, e.g. highlight=\"Mar\"; its bar keeps full color, the others fade." },
     curve: { type: "enum", values: ["straight", "smooth"], default: "straight", description: "line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only." },
+    bind: { type: "state", description: "bar, hbar, line, pie and donut: state that receives the pressed item's x value (a slice's name), e.g. bind=picked." },
+    on: { type: "action", description: "bar, hbar, line, pie and donut: what happens when an item's bar, point or slice is pressed, after bind= receives its x value, e.g. go:detail or emit:open. Separate several with ;" },
     format: { type: "enum", values: FORMATS, default: "number", description: "How values read: number (37,000), money ($37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number." },
   },
   picks: [
@@ -962,8 +1038,8 @@ export const chart: ComponentDef = {
     { for: "parts of a total when there are too many for a pie", write: "chart kind=treemap" },
     { for: "how amounts flow from sources to where they end up", write: "chart kind=sankey from=source to=target" },
   ],
-  example: `state sales=[{month: "Jan", revenue: 12000, last_year: 10000}, {month: "Feb", revenue: 18000, last_year: 14000}, {month: "Mar", revenue: 15000, last_year: 16000}]
-chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year labels="This year,Last year" format=money`,
+  example: `state picked="" sales=[{month: "Jan", revenue: 12000, last_year: 10000}, {month: "Feb", revenue: 18000, last_year: 14000}, {month: "Mar", revenue: 15000, last_year: 16000}]
+chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year labels="This year,Last year" format=money bind=picked`,
   check,
   children: LAYER_TYPES,
   minWidth: () => 200,
@@ -1003,7 +1079,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       for (const f of ["label", "size", "group", "from", "to"]) if (p.has(f)) extra[f] = p.str(f);
       out = own.layout(box, { items, x, y: fields[0] ?? "", fields, labels: labelsOf(p.str("labels")), format, title: p.text(), line, extra }, ctx);
     } else if (isRound(kind)) {
-      out = roundGeometry(box, pieData(items, x, fields[0] ?? ""), kind, format, p.text(), line, ctx);
+      out = roundGeometry(box, pieData(items, x, fields[0] ?? ""), kind, format, p.text(), line, ctx, ctx.view?.(box.node).hidden ?? 0);
     } else if (fields.length > MAX_SERIES) {
       ctx.warn?.(`chart on line ${line}: y lists ${fields.length} fields; a chart draws at most ${MAX_SERIES}`);
       const { say } = header(box, kind, p.text(), ctx);
@@ -1012,8 +1088,16 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     } else {
       const ys = fields.length ? fields : [""];
       const labels = labelsOf(p.str("labels"));
-      const series = ys.map((field, k) => ({ field, label: labels[k] || fieldTitle(field), color: k }));
-      const data = chartSeries(items, x, ys);
+      const series: ChartGeometry["series"] = ys.map((field, k) => ({ field, label: labels[k] || fieldTitle(field), color: k }));
+      let data = chartSeries(items, x, ys);
+      // Series hidden from the legend (view state, a bit each) keep their place and color but
+      // no values, so they aren't drawn and the scale fits the rest. At least one always shows.
+      const togglable = series.length > 1 && (kind === "bar" || kind === "hbar" || kind === "line");
+      const mask = togglable ? ctx.view?.(box.node).hidden ?? 0 : 0;
+      if (mask && series.some((_s, k) => !(mask & (1 << k)))) {
+        series.forEach((s, k) => { if (mask & (1 << k)) s.hidden = true; });
+        data = { ...data, slots: data.slots.map((sl) => ({ ...sl, values: sl.values.map((v, k) => (series[k]!.hidden ? null : v)) })) };
+      }
       // A bar chart tries its bars across first; its warnings wait until it's kept.
       let across: { g: ChartGeometry; h: number } | null = null;
       if (kind === "bar" && barsAcross(box.w, data, series.length, layerKids.length, items, x, ctx.theme)) {
@@ -1026,6 +1110,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       }
       out = kind === "hbar" ? hbarGeometry(box, data, series, format, p.text(), line, ctx)
         : across ?? axisGeometry(box, data, series, kind as AxisKind, format, p.text(), line, ctx, readLayers(layerKids, items, ctx.props, line, ctx.warn));
+      if (togglable && !out.g.message) out.g.toggle = series.map((s) => !!s.hidden);
     }
     if (layerKids.length && kind !== "bar" && kind !== "line") {
       ctx.warn?.(`chart on line ${line}: chart-line, chart-rule and chart-note are drawn on kind=bar and kind=line only, so they were left out of this kind=${kind} chart`);
@@ -1045,17 +1130,60 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     box.h = out.h;
   },
   hitTest(box, x, y, detail) {
+    // A pie's legend entries are pressed as they are.
+    if (typeof detail === "string" && detail.startsWith("legend:")) return { detail };
     // A scatter's dot regions are for the keyboard; the pointer goes to the whole chart's region.
-    if (typeof detail === "string" && detail.startsWith("dot:")) return null;
+    if (typeof detail === "string" && (detail.startsWith("dot:") || detail.startsWith("item:"))) return null;
     const d = box.data as ChartGeometry | undefined;
     const h = d && chartHoverAt(d, x - box.x, y - box.y);
     return h ? { detail: h.kind + ":" + h.index } : null;
   },
-  cursor: () => "crosshair",
+  // Hovering only shows the tip, so the plain arrow (as in Chart.js); legend entries, and marks
+  // when on= or bind= is set, are pressed, so the hand.
+  cursor: (target) => {
+    const detail = typeof target.detail === "string" ? target.detail : "";
+    if (detail.startsWith("legend:")) return "pointer";
+    const pr = target.node.props, d = target.box.data as ChartGeometry | undefined;
+    return d && /^(slot|slice):/.test(detail) && pressableMarks(d, !!(pr.on || pr.bind)) ? "pointer" : "default";
+  },
+  press(ctx) {
+    const detail = ctx.target.detail;
+    const d = ctx.target.box.data as ChartGeometry | undefined;
+    // A mark (pointer: slot:i or slice:i; keyboard: item:i) puts its item's x value in bind=, then runs on=.
+    const mark = typeof detail === "string" ? /^(?:slot|slice|item):(\d+)$/.exec(detail) : null;
+    if (mark && d) {
+      const p = ctx.props(ctx.target.node);
+      const label = markLabel(d, Number(mark[1]));
+      if (!pressableMarks(d, p.has("on") || p.has("bind")) || label === undefined) return;
+      const key = p.raw("bind");
+      if (key) ctx.set(key, label);
+      runOn(ctx);
+      return;
+    }
+    // A legend entry hides its slice or series, or shows it again; never the last one showing.
+    const toggle = d?.toggle;
+    if (!toggle || typeof detail !== "string" || !detail.startsWith("legend:")) return;
+    const i = Number(detail.slice(7));
+    if (!(i in toggle) || (!toggle[i] && toggle.filter((h) => !h).length <= 1)) return;
+    const v = ctx.view(ctx.target.node);
+    v.hidden = (v.hidden ?? 0) ^ (1 << i);
+    ctx.relayout?.();
+  },
   key(ctx, key) {
-    // Scatter only: the arrow keys move from dot to dot in x order, Home and End to the ends.
     const d = ctx.target.box.data as ChartGeometry | undefined;
     const detail = ctx.target.detail;
+    // Pressable marks: the arrow keys move between items, Home and End to the ends.
+    if (d && typeof detail === "string" && detail.startsWith("item:")) {
+      const shown = (d.pie?.slices ?? d.slots).map((_s, i) => i).filter((i) => markRect(d, i));
+      const at = Math.max(0, shown.indexOf(Number(detail.slice(5))));
+      const next = key === "ArrowRight" || key === "ArrowDown" ? at + 1 : key === "ArrowLeft" || key === "ArrowUp" ? at - 1 : key === "Home" ? 0 : key === "End" ? shown.length - 1 : null;
+      if (next === null || !shown.length) return false;
+      const i = shown[Math.max(0, Math.min(shown.length - 1, next))]!;
+      ctx.view(ctx.target.node).item = i;
+      ctx.focusPart?.(`item:${i}`);
+      return true;
+    }
+    // Scatter: the arrow keys move from dot to dot in x order, Home and End to the ends.
     if (!d || d.kind !== "scatter" || !d.slots.length || typeof detail !== "string" || !detail.startsWith("dot:")) return false;
     const v = ctx.view(ctx.target.node);
     const n = d.slots.length, at = Math.max(0, Math.min(n - 1, Number(detail.slice(4)) || 0));
@@ -1078,7 +1206,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     const ox = box.x, oy = box.y;
     const palette = seriesColors(theme);
     // Segments are neutral by default; only hovered slices take the accent.
-    const slices = sliceColors(theme);
+    const slices = sliceColors(theme, d.pie?.slices.length);
     // One series draws in the accent, exactly as before series existed.
     const colorOf = (k: number) => (d.series.length > 1 ? palette[k % palette.length]! : c.accent);
     g.textBaseline = "middle";
@@ -1091,6 +1219,25 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     // A scatter is the exception: its dots have no other way to be read one by one, so they
     // are keyboard stops of their own (chart-kinds/scatter.ts), one Tab stop for them all.
     ctx.addHit(box, { focusable: false });
+    // Legend entries that hide and show their slice or series: pressable parts of their own.
+    d.toggle?.forEach((_h, i) => {
+      const hit = d.legend[i]?.hit;
+      if (!hit) return;
+      // Tall enough to press, and moved up from the chart's foot so it stays inside the chart.
+      const h = Math.max(hit.h, MIN_TARGET), y = Math.min(oy + hit.y + hit.h / 2 - h / 2, box.y + box.h - h);
+      ctx.addHit({ ...partBox(box, ox + hit.x, y, hit.w, h), data: d as unknown as Box["data"] }, { detail: `legend:${i}` });
+    });
+    // Pressable marks: one keyboard stop per item, only the one the arrow keys are on takes Tab.
+    // They never take the pointer, which the whole chart's region turns into the mark under it.
+    const bp = ctx.props(box.node);
+    if (pressableMarks(d, bp.has("on") || bp.has("bind"))) {
+      const rects = (d.pie?.slices ?? d.slots).map((_s, i) => markRect(d, i));
+      const want = ctx.view(box.node).item ?? 0;
+      const at = rects[want] ? want : rects.findIndex((r) => r);
+      rects.forEach((r, i) => {
+        if (r) ctx.addHit({ ...partBox(box, ox + r.x, oy + r.y, r.w, r.h), data: d as unknown as Box["data"] }, { detail: `item:${i}`, focusable: i === at });
+      });
+    }
 
     // Just after its data arrived: marks grow into place while the rest fades in.
     const reveal = ctx.reveal(box.node);
@@ -1324,6 +1471,25 @@ function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
       g.lineTo(cx + Math.cos(a) * (pie.r + 1), cy + Math.sin(a) * (pie.r + 1));
       g.stroke();
     }
+  }
+  if (pie.marks) {
+    g.globalAlpha = base * easeOut((reveal - 0.4) / 0.6);
+    g.lineWidth = 1;
+    g.strokeStyle = c.muted;
+    g.font = pie.marks.font;
+    g.fillStyle = c.ink;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    for (const k of pie.marks.items) {
+      if (k.leader) {
+        g.beginPath();
+        g.moveTo(ox + k.leader.x1, oy + k.leader.y1);
+        g.lineTo(ox + k.leader.x2, oy + k.leader.y2);
+        g.stroke();
+      }
+      g.fillText(k.text, ox + k.x, oy + k.y);
+    }
+    g.globalAlpha = base;
   }
   if (pie.center) {
     const m = pie.center;

@@ -25,6 +25,13 @@
  *   list stays open until Escape, Tab or a press outside. The field shows
  *   the chosen labels, or the first and how many more when they don't fit.
  *   filter(rows, 'field', chosen) keeps the items whose field is any of them.
+ * - A list of SEARCH_FROM options or more has a search line at its top:
+ *   typing narrows it to the options whose label holds what's typed (any
+ *   case), highlighting the first; Backspace takes a letter off. The query
+ *   is the popup's own (PopupState.query), gone when the list closes.
+ * - required= and error= say what's wrong under the field once the list
+ *   has been opened and closed, or a validate=true button checked it, as
+ *   input and check do (the same view state: touched, stamp).
  */
 import { MOTION } from "../design";
 import type { ComponentDef, LayoutContext, PaintContext, PopupContext, PressContext, PropReader } from "../component";
@@ -32,7 +39,9 @@ import { fieldOf, isList, isRecord, makeList } from "../data";
 import type { PopupState } from "../popup";
 import type { PartSemantics } from "../a11y/semantics";
 import type { Box, Rect, Value } from "../types";
-import { fieldBox, fitText, ICON_TAP, paintField } from "./input";
+import { fieldBox, fitText, ICON_TAP, paintField, paintProblem, problemHeight, problemLines } from "./input";
+import { valueStamp } from "../editor";
+import { drawIcon } from "../icons";
 import { sizesOf } from "../theme";
 import { chevron, fillTint, onProp, partBox, runOn } from "./util";
 
@@ -44,6 +53,10 @@ const ROW_H = 40;
 const PANEL_PAD = 4;
 /** The strips at the top and bottom of a long list that scroll it. */
 const MORE_H = 24;
+/** Lists this long or longer can be searched by typing, with a line at the top showing what's typed. */
+export const SEARCH_FROM = 8;
+const QUERY_H = 36;
+const MAX_QUERY = 60;
 const LOCALE = "en-US";
 
 export interface SelectOption {
@@ -124,7 +137,37 @@ export function chosenText(labels: readonly string[], fits: (text: string) => bo
   return `${labels[0]} +${labels.length - 1}`;
 }
 
+/** What's wrong with the choice, as check says it: nothing chosen while required= (error=, or Required), else its own error=. */
+function selectProblem(p: PropReader): string {
+  const error = p.str("error", "").trim();
+  if (p.has("required") && p.cond("required")) return chosenValues(p).some((v) => v !== "" && v !== null) ? "" : error || "Required";
+  return error;
+}
+
+/** The choice as its message stamp reads it: a write from elsewhere hides the message, as in input. */
+const selectStamp = (p: PropReader) => valueStamp(JSON.stringify(chosenValues(p)));
+
+interface SelectData { problem: string; lines: string[] }
+
 // ---------------------------------------------------------------- the list
+
+const queryOf = (state: PopupState | null) => (state && typeof state.query === "string" ? state.query : "");
+
+/** The options whose label holds the query, in any case; all of them for an empty one. */
+export function matchingOptions(o: SelectOptions, query: string): SelectOptions {
+  const q = query.trim().toLowerCase();
+  return q ? { ...o, options: o.options.filter((x) => x.label.toLowerCase().includes(q)) } : o;
+}
+
+/** The options the open list shows (narrowed by what's typed), and whether it has a search line. */
+function listOf(p: PropReader, state: PopupState | null): { o: SelectOptions; search: boolean } {
+  const all = readOptions(p);
+  const search = all.options.length >= SEARCH_FROM;
+  return { o: search ? matchingOptions(all, queryOf(state)) : all, search };
+}
+
+/** Where the option rows go: below the search line, when there is one. */
+const rowsArea = (area: Rect, search: boolean): Rect => (search ? { ...area, y: area.y + QUERY_H, h: Math.max(0, area.h - QUERY_H) } : area);
 
 /** How an option list fits a popup area: rows shown at once, and room for the scroll strips. */
 export function listLayout(area: Rect, count: number): { visible: number; moreH: number; top: number } {
@@ -200,12 +243,38 @@ function open(ctx: PressContext): void {
   ctx.openPopup({ highlight: (chosen ?? o.options.find((x) => x.available))?.key ?? null, scroll: null });
 }
 
-function paintList(owner: Box, area: Rect, ctx: PaintContext, state: PopupState): void {
+function paintList(owner: Box, full: Rect, ctx: PaintContext, state: PopupState): void {
   const p = ctx.props(owner.node);
-  const o = readOptions(p);
+  const { o, search } = listOf(p, state);
   const { g, theme } = ctx;
   const c = theme.colors;
   const sizes = sizesOf(theme), pad = sizes.fieldPadX;
+  const area = rowsArea(full, search);
+  if (search) {
+    // What's typed so far, or a hint that typing narrows the list, over a hairline.
+    const query = queryOf(state);
+    const y = full.y + PANEL_PAD + (QUERY_H - PANEL_PAD) / 2;
+    drawIcon(g, "search", full.x + PANEL_PAD + pad, y - 8, 16, c.muted);
+    g.font = ctx.font(400, sizes.fieldText);
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    g.fillStyle = query ? c.ink : c.muted;
+    const textX = full.x + PANEL_PAD + pad + 24;
+    const shown = fitText(g, query || "Type to search", full.w - 2 * (PANEL_PAD + pad) - 24);
+    g.fillText(shown, textX, y + 1);
+    // A steady caret where the next letter goes (after the query, before the hint), in the
+    // accent like a real text box's; steady, so an open list doesn't repaint to blink it.
+    const caretH = Math.round(sizes.fieldText * 1.25);
+    g.fillStyle = c.accent;
+    g.fillRect(Math.round(textX + (query ? g.measureText(shown).width : 0)) + 1, Math.round(y + 1 - caretH / 2), 1.5, caretH);
+    g.fillStyle = c.line;
+    g.fillRect(full.x + PANEL_PAD, full.y + QUERY_H - 1, full.w - 2 * PANEL_PAD, 1);
+    if (!o.options.length) {
+      g.fillStyle = c.muted;
+      g.fillText("No matches", full.x + PANEL_PAD + pad, area.y + PANEL_PAD + ROW_H / 2 + 1);
+      return;
+    }
+  }
   const { visible, moreH, top } = listLayout(area, o.options.length);
   const scroll = scrollOf(state, o, visible);
   const hi = highlightOf(state, o);
@@ -306,6 +375,8 @@ export const select: ComponentDef = {
     placeholder: { type: "string", default: "Choose…", description: "Shown while nothing (or a value no option has) is chosen." },
     unavailable: { type: "name", description: "A field that, when true, greys an option out so it can't be chosen, e.g. unavailable=full." },
     disabled: { type: "condition", description: "Expression; when true the field is greyed out and doesn't open." },
+    required: { type: "condition", description: "When true, a select left with nothing chosen says Required (or error=) once its list has been opened and closed." },
+    error: { type: "string", description: "Its message once it's been used: for a required select left empty, else shown while not empty." },
     on: onProp("after an option is chosen, with bind= already set"),
   },
   picks: [
@@ -317,10 +388,11 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
   minWidth: () => 120,
   semantics(box, ctx) {
     const p = ctx.props(box.node);
-    const o = readOptions(p);
-    const shown = fieldText(p, o);
+    const shown = fieldText(p, readOptions(p));
+    const { o } = listOf(p, ctx.popup);
     const name = p.text() || ctx.textBefore() || p.str("placeholder", "Choose…");
     const open = ctx.popup !== null;
+    const problem = (box.data as unknown as SelectData | undefined)?.problem;
     // While the list is open, focus stays on the field and the arrows move a
     // highlight: the field points at the highlighted option (aria-activedescendant).
     const hi = open ? o.options[highlightOf(ctx.popup as PopupState, o)] : undefined;
@@ -332,6 +404,8 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
       value: { text: shown.text },
       expanded: ctx.popupOpen,
       disabled: p.cond("disabled") || undefined,
+      required: p.cond("required") || undefined,
+      ...(problem ? { invalid: true, description: problem } : {}),
       controls: open ? "list" : undefined,
       active: hi ? `opt:${hi.key}` : undefined,
     }];
@@ -346,7 +420,15 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    box.h = fieldBox(box, p, ctx.theme.control.height, ctx.theme).y - box.y + ctx.theme.control.height;
+    const field = fieldBox(box, p, ctx.theme.control.height, ctx.theme);
+    // What's wrong shows only once the list has been opened and closed, while the choice is still the one it was left with.
+    const v = ctx.view?.(box.node);
+    const problem = v?.touched && v.stamp === selectStamp(p) && !p.cond("disabled") ? selectProblem(p) : "";
+    const lines = problemLines(problem, box.w, ctx);
+    const data: SelectData = { problem, lines };
+    box.data = data as unknown as Box["data"];
+    box.h = field.y - box.y + field.h + problemHeight(lines, ctx.theme);
+    if (lines.length) box.band = field.y - box.y + field.h;
     warnAbout(box, p, ctx);
   },
   paint(box, ctx) {
@@ -374,6 +456,8 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
     const focus = ctx.tween(box.node, "select:field:focus", isOpen || ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
     const hover = ctx.tween(box.node, "select:field:hover", hot ? 1 : 0, MOTION.hover);
     paintField(g, theme, focus, hover);
+    const d = box.data as unknown as SelectData | undefined;
+    if (d?.problem) paintProblem(ctx, box, field, d.lines);
     g.font = ctx.font(400, sizes.fieldText);
     g.textAlign = "left";
     g.textBaseline = "middle";
@@ -395,25 +479,33 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
     return true;
   },
   cursor: () => "pointer",
+  validate(p, v) {
+    if (p.cond("disabled")) return "";
+    v.touched = 1;
+    v.stamp = selectStamp(p);
+    return selectProblem(p);
+  },
   popup: {
     measure(owner, ctx) {
       const p = ctx.props(owner.node);
       const o = readOptions(p);
       if (p.cond("disabled") || !fieldText(p, o).openable) return null;
       const n = o.options.length;
-      const rows = (k: number) => Math.min(n, k) * ROW_H + 2 * PANEL_PAD + (n > k ? 2 * MORE_H : 0);
+      // Its size follows every option, not the matches, so it doesn't jump while typing.
+      const q = n >= SEARCH_FROM ? QUERY_H : 0;
+      const rows = (k: number) => q + Math.min(n, k) * ROW_H + 2 * PANEL_PAD + (n > k ? 2 * MORE_H : 0);
       const field = fieldBox(owner, p, ctx.theme.control.height, ctx.theme);
       // Shorter than wanted means scrolling, so the strips are part of the base.
-      return { w: Math.max(field.w, 180), h: rows(VISIBLE_OPTIONS), minH: rows(3), snap: { base: 2 * PANEL_PAD + 2 * MORE_H, step: ROW_H } };
+      return { w: Math.max(field.w, 180), h: rows(VISIBLE_OPTIONS), minH: rows(3), snap: { base: q + 2 * PANEL_PAD + 2 * MORE_H, step: ROW_H } };
     },
     paint: paintList,
     press(ctx) {
       const detail = ctx.target.detail;
       if (typeof detail !== "string") return;
-      const o = readOptions(ctx.props(ctx.target.node));
+      const { o, search } = listOf(ctx.props(ctx.target.node), ctx.popup);
       if (detail.startsWith("more:")) {
         if (!ctx.area) return;
-        const { visible } = listLayout(ctx.area, o.options.length);
+        const { visible } = listLayout(rowsArea(ctx.area, search), o.options.length);
         const s = scrollOf(ctx.popup, o, visible);
         ctx.popup.scroll = Math.max(0, s + (detail === "more:up" ? -1 : 1) * Math.max(1, visible - 1));
         return;
@@ -422,8 +514,19 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
       if (option) choose(ctx, option);
     },
     key(ctx, key) {
-      const o = readOptions(ctx.props(ctx.target.node));
-      const visible = ctx.area ? listLayout(ctx.area, o.options.length).visible : VISIBLE_OPTIONS;
+      const { o, search } = listOf(ctx.props(ctx.target.node), ctx.popup);
+      if (search) {
+        // Typing narrows the list (Space only once something's typed: before that it chooses).
+        const q = queryOf(ctx.popup);
+        const next = key === "Backspace" ? q.slice(0, -1) : [...key].length === 1 && (key !== " " || q) ? (q + key).slice(0, MAX_QUERY) : null;
+        if (next !== null) {
+          ctx.popup.query = next;
+          ctx.popup.highlight = matchingOptions(readOptions(ctx.props(ctx.target.node)), next).options.find((x) => x.available)?.key ?? null;
+          ctx.popup.scroll = 0;
+          return true;
+        }
+      }
+      const visible = ctx.area ? listLayout(rowsArea(ctx.area, search), o.options.length).visible : VISIBLE_OPTIONS;
       const hi = highlightOf(ctx.popup, o);
       const first = o.options.findIndex((x) => x.available);
       const last = o.options.length - 1 - [...o.options].reverse().findIndex((x) => x.available);
@@ -449,10 +552,15 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
       const option = o.options.find((x) => `opt:${x.key}` === detail && x.available);
       if (option) ctx.popup.highlight = option.key;
     },
+    closed(p, v) {
+      if (p.cond("disabled")) return;
+      v.touched = 1;
+      v.stamp = selectStamp(p);
+    },
     wheel(ctx, dy) {
       if (!ctx.area || !dy) return;
-      const o = readOptions(ctx.props(ctx.target.node));
-      const { visible } = listLayout(ctx.area, o.options.length);
+      const { o, search } = listOf(ctx.props(ctx.target.node), ctx.popup);
+      const { visible } = listLayout(rowsArea(ctx.area, search), o.options.length);
       const rows = Math.max(1, Math.round(Math.abs(dy) / ROW_H));
       ctx.popup.scroll = Math.max(0, Math.min(Math.max(0, o.options.length - visible), scrollOf(ctx.popup, o, visible) + Math.sign(dy) * rows));
     },
