@@ -59,7 +59,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
           </div>
           <p id="install-note" class="note">Finds Claude, Cursor, VS Code, Claude Code and Codex on your computer and sets them up. Needs Node.js 20+.</p>
           <p class="quiet">On Claude on the web or ChatGPT, add <code class="addr">{{ PUBLIC_MCP }}</code> as a custom connector. <a :href="href('/docs/integration/mcp')">Setup for every app</a></p>
-          <p class="try"><a :href="href('/chat')">Try it now</a></p>
+          <a class="try" :href="href('/chat')">Try it now</a>
         </div>
       </div>
       <HomeHero class="hero-demo" />
@@ -119,8 +119,10 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 .install { margin-top: 40px }
 .note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--vp-c-text-2) }
 .quiet { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--vp-c-text-2) }
-.try { margin: 20px 0 0; font-size: 15px; font-weight: 500 }
-.addr { padding: 0; background: none; font: 13px var(--vp-font-family-mono); color: var(--vp-c-text-1); overflow-wrap: anywhere }
+.try { display: inline-flex; align-items: center; min-height: 48px; margin-top: 28px; padding: 0 26px; border-radius: 10px; background: #0066cc; color: #fff; font-size: 16px; font-weight: 600; text-decoration: none }
+/* The light theme's blue in both modes: dark mode's lighter brand blue is under 4.5:1 behind white text. */
+.try:hover { background: #0055b3 }
+.try:focus-visible { outline-offset: 3px }.addr { padding: 0; background: none; font: 13px var(--vp-font-family-mono); color: var(--vp-c-text-1); overflow-wrap: anywhere }
 
 .cmd { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 56px; padding: 6px 6px 6px 20px; border-radius: 12px; background: var(--ss-code-bg) }
 /* The prompt is drawn, not part of the text, so selecting or copying the command leaves it out. */
