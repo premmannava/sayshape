@@ -5,7 +5,7 @@
  * covers what another control draws. On a desktop, regions are what's drawn.
  */
 import { describe, expect, it, vi } from "vitest";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { SayShape } from "../src/engine";
 import { ICON_TAP, paintField } from "../src/components/input";
 import { PHONE_WIDTH, sizesOf } from "../src/theme";

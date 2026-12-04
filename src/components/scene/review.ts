@@ -31,7 +31,7 @@ import type { Diagnostic, SayShapeNode, Value } from "../../types";
 import type { Scope } from "../../expr";
 import type { ParseResult } from "../../parser";
 import { Store } from "../../state";
-import { darkTheme, lightTheme, type Theme } from "../../theme";
+import { defaultTheme, isDarkTheme, type Theme } from "../../theme";
 import { colorOf, paintScene, numOf, strOf, type Frame } from "./draw";
 import { boundsOf as boundsOfPts, IDENTITY, outline, regionBounds, regionName, type SceneRegion } from "./interact";
 import { stateLocate } from "../../paths";
@@ -259,7 +259,7 @@ export function reviewScene(scene: SayShapeNode, scope: Scope, opts: { theme?: T
     const w = Math.max(1, numOf(scene, "w", scope, 600)), h = Math.max(1, numOf(scene, "h", scope, 340));
     // How wide it shows on a phone: maxw= and scale= can make it narrower than the phone.
     const phoneW = shownWidth(PHONE_WIDTH, w, scene.props.maxw === undefined ? undefined : numOf(scene, "maxw", scope, 0), scene.props.scale === undefined ? undefined : numOf(scene, "scale", scope, 1));
-    const theme = opts.theme ?? lightTheme;
+    const theme = opts.theme ?? defaultTheme();
     const drawn = drawAtRest(scene, scope, theme, opts.measure, !!opts.behavior);
     const out: Diagnostic[] = [];
     // A scene whose formulas read t but that has no duration is a still picture: it never moves.
@@ -280,8 +280,8 @@ export function reviewScene(scene: SayShapeNode, scope: Scope, opts: { theme?: T
     // Contrast in both modes when no theme was asked for: theme colors change between them.
     const light = lowContrast(drawn.marks, drawn.under, theme);
     const dark = opts.theme ? [] : (() => {
-      const d = drawAtRest(scene, scope, darkTheme, opts.measure, false);
-      return lowContrast(d.marks, d.under, darkTheme);
+      const d = drawAtRest(scene, scope, defaultTheme(true), opts.measure, false);
+      return lowContrast(d.marks, d.under, defaultTheme(true));
     })();
     const said = new Set<string>();
     const contrast: Array<{ c: (typeof light)[number]; mode: string; count: number }> = [];
@@ -686,7 +686,7 @@ function lowContrast(marks: readonly Mark[], background: string, theme: Theme): 
     const base = under ?? bg;
     if (!base || base.a < 0.95) continue;
     const ratio = contrast(over(ink, l.alpha, base), base);
-    if (ratio < MIN_CONTRAST) out.push({ key: `${l.node.line}:${l.text}`, line: l.node.line, text: l.text, ratio, dark: theme === darkTheme, color: l.color, under: base === bg ? "background" : `${base.r},${base.g},${base.b}` });
+    if (ratio < MIN_CONTRAST) out.push({ key: `${l.node.line}:${l.text}`, line: l.node.line, text: l.text, ratio, dark: isDarkTheme(theme), color: l.color, under: base === bg ? "background" : `${base.r},${base.g},${base.b}` });
   }
   return out;
 }

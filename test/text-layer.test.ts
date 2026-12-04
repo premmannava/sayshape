@@ -4,7 +4,8 @@
  * lines the engine hands the layer, in Node, through sayshape/testing.
  */
 import { describe, expect, it, vi } from "vitest";
-import { monoWidth, render, type Rendered } from "../src/testing";
+import { monoWidth, type Rendered } from "../src/testing";
+import { render } from "./teal";
 
 const equipment = `state equipment=[{id: "laptop", name: "Laptop", price: 1200, stock: 12}, {id: "monitor", name: "Monitor", price: 350, stock: 24}, {id: "keyboard", name: "Keyboard", price: 79, stock: 41}] selected=""`;
 const TABLE = `${equipment}

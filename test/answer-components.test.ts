@@ -4,7 +4,7 @@ import { coreComponents } from "../src/components";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { BLOCKS_WIDTH } from "../src/components/compare";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 
 const registry = new Registry(coreComponents);

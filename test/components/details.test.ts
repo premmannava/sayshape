@@ -4,7 +4,8 @@ import { NARROW } from "../../src/components/details";
 import { parse } from "../../src/parser";
 import { languageGuide } from "../../src/prompt";
 import { Registry } from "../../src/registry";
-import { render, type Rendered } from "../../src/testing";
+import { type Rendered } from "../../src/testing";
+import { render } from "../teal";
 import { lightTheme } from "../../src/theme";
 
 // The contract tests (test/contract.test.ts) already check the definition,

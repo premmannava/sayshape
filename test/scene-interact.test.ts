@@ -12,7 +12,8 @@ import { geomHit, invert, mul, rotate, scale, translate, IDENTITY, type Matrix }
 import { contrast, parseColor } from "../src/components/scene/review";
 import { SayShape } from "../src/engine";
 import { darkTheme, lightTheme } from "../src/theme";
-import { FakeCanvas, render, type Rendered } from "../src/testing";
+import { FakeCanvas, type Rendered } from "../src/testing";
+import { render } from "./teal";
 import type { Box } from "../src/types";
 import { FACTORY_MONITOR } from "../playground/scene-samples";
 

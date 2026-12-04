@@ -5,7 +5,7 @@ import { ICON_ALIASES, ICON_NAMES, ICONS, drawIcon, isIconName, nearestIcon, res
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { createRecordingContext } from "../src/testing/canvas";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme } from "../src/theme";
 
 const registry = new Registry(coreComponents);

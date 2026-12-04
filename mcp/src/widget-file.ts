@@ -34,7 +34,7 @@ import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { mkdir, readdir, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { resolveTheme, type PresetId } from "../../playground/appearance/presets";
+import { DEFAULT_PRESET, resolveTheme, type PresetId } from "../../playground/appearance/presets";
 import { NOTHING_SENT, scriptJson, usesMap } from "./fallback";
 import type { PackedEngine } from "./widget-engine";
 
@@ -149,8 +149,8 @@ interface Parts {
 function body(o: WidgetOptions, { id }: Parts): string {
   const map = usesMap(o.spec);
   const themes = {
-    light: resolveTheme(o.theme ?? "teal", "light", o.colors ?? null).theme,
-    dark: resolveTheme(o.theme ?? "teal", "dark", o.colors ?? null).theme,
+    light: resolveTheme(o.theme ?? DEFAULT_PRESET, "light", o.colors ?? null).theme,
+    dark: resolveTheme(o.theme ?? DEFAULT_PRESET, "dark", o.colors ?? null).theme,
   };
   if (o.logo) for (const t of [themes.light, themes.dark]) t.deck = { ...t.deck, logo: o.logo };
   const packs = [o.engine.engine.base64, ...(map ? [o.engine.map.base64] : [])];

@@ -535,6 +535,15 @@ export const systemDarkTheme: Theme = {
   },
 };
 
+/**
+ * The theme SayShape draws with when the host doesn't choose one (theme:
+ * "auto", "light" or "dark", host tokens, the test renderer): the system
+ * theme. lightTheme and darkTheme stay the Teal theme, for hosts that name it.
+ */
+export function defaultTheme(dark = false): Theme {
+  return dark ? systemDarkTheme : systemLightTheme;
+}
+
 /** The accent for fills that carry no text: the theme's accentFill, or its accent. */
 export function accentFillOf(theme: Theme): string {
   return theme.colors.accentFill ?? theme.colors.accent;

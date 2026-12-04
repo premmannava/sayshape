@@ -15,7 +15,7 @@ import { NOTHING_SENT, PAGE_DATASETS_TEXT, PAGE_TEXT } from "../src/fallback";
 import { McpResultStore } from "../src/mcp-results";
 import { NO_START, NO_UNPACK, pruneWidgets, WIDGET_FILE, WIDGET_KEEP, WIDGET_MAX_BYTES, widgetFileName, widgetFragment, writeWidget, type WidgetOptions } from "../src/widget-file";
 import type { PackedEngine, PackedScript } from "../src/widget-engine";
-import { resolveTheme } from "../../playground/appearance/presets";
+import { DEFAULT_PRESET, resolveTheme } from "../../playground/appearance/presets";
 import { UI_CLIENT } from "./clients";
 
 const SPEC = 'state days=2\ncard\n  text "Weekend hike" style=title\n  stat label="Days" value={days}\n  button "Add day" on=inc:days\n';
@@ -202,14 +202,14 @@ describe("the widget fragment", () => {
     const html = widgetFragment(base({ colors }));
     for (const dark of [false, true]) {
       const run1 = await run(html, { dark });
-      const want = resolveTheme("teal", dark ? "dark" : "light", colors).theme.colors;
+      const want = resolveTheme(DEFAULT_PRESET, dark ? "dark" : "light", colors).theme.colors;
       const got = run1.g.__opts.theme.colors;
       for (const k of ["accent", "series1", "series2", "series3", "series4", "series5", "series6"] as const) expect(got[k], `${dark ? "dark" : "light"} ${k}`).toBe(want[k]);
     }
   });
 
   it("follows the system's light or dark, and data-theme on the root over it, and changes to either", async () => {
-    const surface = (dark: boolean) => resolveTheme("teal", dark ? "dark" : "light", null).theme.colors.surface;
+    const surface = (dark: boolean) => resolveTheme(DEFAULT_PRESET, dark ? "dark" : "light", null).theme.colors.surface;
     expect((await run(widgetFragment(base()))).g.__opts.theme.colors.surface).toBe(surface(false));
     const dark = await run(widgetFragment(base()), { dark: true });
     expect(dark.g.__opts.theme.colors.surface).toBe(surface(true));

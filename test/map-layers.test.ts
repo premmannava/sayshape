@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeNames, scaleBar } from "../src/components/map/layers";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { coreComponents } from "../src/components";
 import { mapComponents } from "../src/components/map";
 import { lightTheme } from "../src/theme";

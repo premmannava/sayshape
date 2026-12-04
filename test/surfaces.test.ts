@@ -1,7 +1,8 @@
 // Hairline surfaces (theme.surfaces "lines", the default in chats and host pages): plain cards,
 // lists and tables are a 1px line with no fill or shadow; popups and dialogs keep both.
 import { describe, expect, it } from "vitest";
-import { render, type Rendered } from "../src/testing";
+import { type Rendered } from "../src/testing";
+import { render } from "./teal";
 import type { DrawOp } from "../src/testing/canvas";
 import { forcedColorsTheme, lightTheme } from "../src/theme";
 import type { Box } from "../src/types";

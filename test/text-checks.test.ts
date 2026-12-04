@@ -8,7 +8,7 @@ import { evaluate } from "../src/expr";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { Store } from "../src/state";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 
 const registry = new Registry(coreComponents);

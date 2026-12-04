@@ -5,7 +5,7 @@ import { pictureRadius, ZOOM_MS, ZOOM_TO } from "../src/components/media";
 import { applyLook, LOOK_OPTIONS, LOOK_PROPS, type Look } from "../src/look";
 import { parseColor } from "../src/theme";
 import { blendOver, contrastRatio, isForcedColors, overImageTheme, SCRIM_EDGE, scrimAlpha, scrimProfile } from "../src/scrim";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import type { LoadedImage } from "../src/images";
 import type { Box } from "../src/types";
 

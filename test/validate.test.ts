@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 
 const SIGN_UP = readFileSync(new URL("./fixtures/sign-up.sayshape", import.meta.url), "utf8");
