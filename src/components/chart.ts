@@ -1051,7 +1051,8 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     const h = d && chartHoverAt(d, x - box.x, y - box.y);
     return h ? { detail: h.kind + ":" + h.index } : null;
   },
-  cursor: () => "crosshair",
+  // The plain arrow: the hover highlight and tooltip already show which mark is under it.
+  cursor: () => "default",
   key(ctx, key) {
     // Scatter only: the arrow keys move from dot to dot in x order, Home and End to the ends.
     const d = ctx.target.box.data as ChartGeometry | undefined;

@@ -34,7 +34,8 @@ export class Inspector {
   setInspecting(on: boolean): void {
     this.inspecting = on;
     if (!on) this.hovered = null;
-    this.sayshape.canvas.style.cursor = on ? "crosshair" : "default";
+    // A hand while inspecting, since elements are clicked to inspect them.
+    this.sayshape.canvas.style.cursor = on ? "pointer" : "default";
     this.sayshape.invalidate("paint");
   }
 

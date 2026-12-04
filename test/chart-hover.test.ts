@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartHoverAt, type ChartGeometry } from "../src/components/chart";
+import { chart, chartHoverAt, type ChartGeometry } from "../src/components/chart";
 import { render } from "../src/testing";
 
 const geometry = (data: string, kind: "bar" | "hbar" | "line" | "pie" | "donut", ys = "v"): ChartGeometry => {
@@ -45,5 +45,14 @@ describe("chart hover geometry", () => {
   it("does not produce hover targets for empty charts", () => {
     const d = geometry("[]", "bar");
     expect(chartHoverAt(d, d.plot.x, d.plot.y)).toBeNull();
+  });
+});
+
+describe("the cursor over a chart", () => {
+  it("stays the plain arrow, never a crosshair: the highlight and tooltip show the mark", () => {
+    const ui = render(`state rows=[{k: "A", v: 3}, {k: "B", v: 5}]\nchart kind=bar items=rows x=k y=v\n`, { width: 550 });
+    const target = { node: ui.find("chart").node, box: ui.find("chart").box!, detail: "slot:0" };
+    expect(chart.cursor?.(target)).toBe("default");
+    ui.destroy();
   });
 });
