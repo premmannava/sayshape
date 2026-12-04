@@ -97,14 +97,6 @@ export function fromBase64(b64: string): string {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-/** URL-safe base64 of UTF-8 text, without padding. */
-export function toBase64Url(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /**
  * Plays a saved spec into an instance the way a model's stream arrives:
  * beginStream, push chunks, endStream. Nothing is generated; the text is

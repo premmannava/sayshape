@@ -75,8 +75,7 @@ for (const page of html) {
     const target = fileFor(url.pathname);
     if (!target) { fail(`${pagePath}: "${raw}" doesn't resolve to a built file`); continue; }
     const frag = decodeURIComponent(url.hash.slice(1));
-    // Fragments the playground reads itself (#spec=…) aren't element ids.
-    if (frag && target.endsWith(".html") && !frag.startsWith("spec=") && !idsOf(target).has(frag)) {
+    if (frag && target.endsWith(".html") && !idsOf(target).has(frag)) {
       fail(`${pagePath}: "${raw}" links to #${frag}, which isn't on that page`);
     }
   }

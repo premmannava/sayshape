@@ -4,7 +4,6 @@
  * rendered live by the SayShape engine underneath. Created by ```sayshape live fences.
  */
 import { computed, ref, shallowRef } from "vue";
-import { withBase } from "vitepress";
 import { useSayShape } from "../sayshape/useSayShape";
 import { fromBase64 } from "../sayshape/runtime";
 import { onHostEvents, type HostEvent } from "../sayshape/events";
@@ -16,9 +15,7 @@ const root = ref<HTMLElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
 const problems = shallowRef<Diagnostic[]>([]);
 const events = ref<HostEvent[]>([]);
-// Decoding is plain string work, so the playground link is in the static HTML too.
 const source = computed(() => decode(props.spec));
-const playgroundHref = computed(() => withBase("/playground.html") + "#spec=" + props.spec.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
 
 function decode(b64: string): string {
   if (typeof atob === "function") return fromBase64(b64);
@@ -48,7 +45,6 @@ function reset() {
         <span class="sayshape-live__label"><span class="dot" aria-hidden="true"></span>Rendered by the SayShape engine</span>
         <span class="sayshape-live__actions">
           <button type="button" class="sayshape-btn-text" :disabled="!sayshape" @click="reset">Reset</button>
-          <a class="sayshape-btn-text" :href="playgroundHref">Open in playground</a>
         </span>
       </div>
       <div class="sayshape-stage">

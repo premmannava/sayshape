@@ -14,7 +14,7 @@ npm ci            # installs exactly what package-lock.json lists
 npm run dev       # opens the development playground
 ```
 
-`npm run dev` starts Vite and opens `/playground/index.html`: samples stream in on the left and render on the right, with the debugging panels underneath. It's the same engine as the [public playground](/playground), plus the **Ask a model** box, which needs a model server (see [Connecting a model](../integration/model)).
+`npm run dev` starts Vite and opens `/playground/index.html`: samples stream in on the left and render on the right, with the debugging panels underneath. It also has an **Ask a model** box, which needs a model server (see [Connecting a model](../integration/model)).
 
 ## Check that everything works
 

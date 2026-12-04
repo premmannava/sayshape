@@ -30,7 +30,7 @@ for await (const chunk of modelResponse) ui.push(chunk); // only complete lines 
 ui.endStream();
 ```
 
-The repository's tests check this property for every sample: each prefix must parse into a valid tree. The [landing page demo](/) and the playground's **Replay as stream** use the same three calls with a saved spec, so you can see the effect without a model.
+The repository's tests check this property for every sample: each prefix must parse into a valid tree. The [landing page demo](/) uses the same three calls with a saved spec, so you can see the effect without a model.
 
 ## What the engine owns
 

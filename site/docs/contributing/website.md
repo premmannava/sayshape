@@ -40,7 +40,7 @@ After the next push to `main` (or running the workflow by hand from the **Action
 
 | Path | What it is |
 |---|---|
-| `site/index.md`, `site/chat.md`, `site/playground.md`, `site/examples/` | The landing page, chat, playground and gallery, as Vue components in the theme |
+| `site/index.md`, `site/chat.md`, `site/examples/` | The landing page, chat and gallery, as Vue components in the theme |
 | `site/examples/catalog.ts` | The gallery's specs: plain data, tested in `test/site.test.ts` |
 | `site/docs/` | The documentation; `docs/components/` is generated |
 | `site/.vitepress/theme/sayshape/` | Creating SayShape instances in the browser, highlighting, events |

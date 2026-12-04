@@ -34,7 +34,7 @@ L6  "pricee" isn't state or a loop variable, so it shows as nothing. To show it 
 
 - `ui.diagnostics` holds the current list, and the `diagnostics` event fires when it changes.
 - `parse(text, registry)` returns `{ root, diagnostics, … }` without rendering, which is how a server can check a spec ([Streaming, validation and repair](../integration/streaming)).
-- The [playground](/playground) lists them under **Problems**, marks their lines, and jumps to a line when you click one.
+- The development playground (`npm run dev`) lists them under **Problems**, marks their lines, and jumps to a line when you click one.
 
 ## Problems found while running
 

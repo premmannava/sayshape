@@ -123,7 +123,6 @@ export default defineConfig({
     siteTitle: "SayShape",
     nav: [
       { text: "Chat", link: "/chat", activeMatch: "^/chat" },
-      { text: "Playground", link: "/playground", activeMatch: "^/playground" },
       { text: "Examples", link: "/examples/", activeMatch: "^/examples" },
       // Elements (the atlas and reference) and Status (limits) live in the docs sidebar.
       // Setting it up (docs/integration/mcp) is in the docs too, and linked from the home page.

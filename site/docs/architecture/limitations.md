@@ -44,7 +44,7 @@ SayShape is an **early prototype, version 0.1**. This page separates what's buil
 
 Numbers, money and dates are formatted in US English. Weeks start on Sunday.
 
-Model quality varies by model too; measure yours with `npm run eval`. The engine's own timings are shown in the playground for the spec you're looking at.
+Model quality varies by model too; measure yours with `npm run eval`. The engine's own timings are shown in the development playground (`npm run dev`) for the spec you're looking at.
 
 ## Roadmap
 

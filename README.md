@@ -19,7 +19,6 @@ Nothing the model writes is ever run as code.</p>
 </p>
 
 <p align="center">
-  <b><a href="https://premmannava.github.io/sayshape/playground">Playground</a></b> ·
   <b><a href="https://premmannava.github.io/sayshape/examples/">Examples</a></b> ·
   <b><a href="https://premmannava.github.io/sayshape/docs/">Docs</a></b> ·
   <b><a href="https://premmannava.github.io/sayshape/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
@@ -60,7 +59,7 @@ card
 
 ## Try it
 
-**In the browser, nothing to install.** Open the [playground](https://premmannava.github.io/sayshape/playground), edit a spec and watch the screen change, or browse the [examples](https://premmannava.github.io/sayshape/examples/).
+**In the browser, nothing to install.** Browse the [examples](https://premmannava.github.io/sayshape/examples/) and watch each one render live.
 
 **In Claude, ChatGPT, VS Code or another chat app.** SayShape is an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) server: ask for a chart, a table or a calculator and the assistant answers with a working one inside the conversation. The setup for each app is in [`mcp/README.md`](mcp/README.md).
 

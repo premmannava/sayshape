@@ -24,7 +24,6 @@ import "./style.css";
 import SayShapeLive from "./components/SayShapeLive.vue";
 import Landing from "./components/Landing.vue";
 import Gallery from "./components/Gallery.vue";
-import Playground from "./components/Playground.vue";
 import EngineDiagram from "./components/EngineDiagram.vue";
 import Atlas from "./components/Atlas.vue";
 import ElementPage from "./components/ElementPage.vue";
@@ -36,7 +35,6 @@ export default {
     app.component("SayShapeLive", SayShapeLive);
     app.component("Landing", Landing);
     app.component("Gallery", Gallery);
-    app.component("Playground", Playground);
     app.component("EngineDiagram", EngineDiagram);
     app.component("Atlas", Atlas);
     app.component("ElementPage", ElementPage);
