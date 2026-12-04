@@ -87,7 +87,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
 
     <section class="section" aria-labelledby="examples-title">
       <div class="section-head">
-        <h2 id="examples-title">Ask anything. See the answer.</h2>
+        <h2 id="examples-title">What your AI could show you.</h2>
       </div>
       <HomeShowcases />
     </section>
