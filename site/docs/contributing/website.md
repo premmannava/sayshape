@@ -46,6 +46,7 @@ After the next push to `main` (or running the workflow by hand from the **Action
 | `site/.vitepress/theme/sayshape/` | Creating SayShape instances in the browser, highlighting, events |
 | `site/.vitepress/markdown.ts` | ` ```sayshape live ` blocks: highlighted source plus a live render |
 | `scripts/gen-site-docs.ts` | Generates the component reference and guide pages |
+| `site/.vitepress/llms.ts` | Writes `llms.txt` (every page's title and description, for language models) and `llms-full.txt` (the full model guide) when the build ends |
 | `scripts/check-site.mjs` | Checks the built site's links, assets and contents |
 
 The engine needs a canvas, fonts and `window`, so every demo creates its instance after the page mounts in the browser and destroys it, with all its listeners, when the page unmounts. Pages are emitted as `.html` files, so every route works when visited directly or refreshed on GitHub Pages, which has no server-side routing.

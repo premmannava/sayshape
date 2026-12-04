@@ -9,6 +9,7 @@
  * - every internal link, script, stylesheet, image and icon resolves to a built
  *   file, and every #fragment on an internal page link exists on that page;
  * - nothing points at the server root instead of /sayshape/;
+ * - llms.txt and llms-full.txt exist, and every page llms.txt lists was built;
  * - no secrets: values from .env.local (if present) and key-shaped strings;
  * - the playground and theme code (not documentation text) never reference a
  *   local model server or the development proxy.
@@ -78,6 +79,18 @@ for (const page of html) {
     if (frag && target.endsWith(".html") && !idsOf(target).has(frag)) {
       fail(`${pagePath}: "${raw}" links to #${frag}, which isn't on that page`);
     }
+  }
+}
+
+// ---------------------------------------------------------------- llms.txt
+// Written by the site config's buildEnd: every page it lists must be a built page.
+for (const name of ["llms.txt", "llms-full.txt"]) if (!existsSync(join(DIST, name))) fail(`${name} wasn't written`);
+if (existsSync(join(DIST, "llms.txt"))) {
+  const SITE_URL = `https://premmannava.github.io${BASE}`;
+  for (const m of readFileSync(join(DIST, "llms.txt"), "utf8").matchAll(/\]\((https:[^)]+)\)/g)) {
+    if (!m[1].startsWith(SITE_URL)) continue;
+    checked++;
+    if (!fileFor(new URL(m[1]).pathname)) fail(`llms.txt: "${m[1]}" doesn't resolve to a built file`);
   }
 }
 
