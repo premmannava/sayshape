@@ -88,8 +88,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
 
     <section class="section" aria-labelledby="examples-title">
       <div class="section-head">
-        <h2 id="examples-title">A different question gets a different screen.</h2>
-        <p>Each answer is a few dozen lines the model wrote and SayShape drew. Change a value and the screen works it out on its own, without asking the model again.</p>
+        <h2 id="examples-title">Ask anything. See the answer.</h2>
+        <p>Each one is a real answer. Try the controls.</p>
       </div>
       <HomeShowcases />
     </section>
