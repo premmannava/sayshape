@@ -65,6 +65,27 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
       <HomeHero class="hero-demo" />
     </section>
 
+    <section class="why" aria-label="Why SayShape">
+      <ul class="cards">
+        <li class="card">
+          <h2>Answers you can use</h2>
+          <p>Slide, tap and change things, and the answer updates without asking again.</p>
+        </li>
+        <li class="card">
+          <h2>Free and open</h2>
+          <p>No new account or API key. Your AI does the writing. MIT licensed.</p>
+        </li>
+        <li class="card">
+          <h2>Safe by design</h2>
+          <p>An answer can only describe a screen. It can never run code on your computer.</p>
+        </li>
+        <li class="card">
+          <h2>Nothing stored</h2>
+          <p>No accounts, no cookies, no tracking. SayShape keeps nothing you send. <a :href="href('/privacy')">Privacy</a></p>
+        </li>
+      </ul>
+    </section>
+
     <section class="section" aria-labelledby="examples-title">
       <div class="section-head">
         <h2 id="examples-title">A different question gets a different screen.</h2>
@@ -133,6 +154,11 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 .cmd-copy:focus-visible { outline: 2px solid #9fc5ff; outline-offset: 2px }
 
 /* Sections */
+.why { padding-top: clamp(72px, 9vw, 128px) }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none }
+.card { padding: 24px; border: 1px solid var(--vp-c-divider); border-radius: 14px; background: var(--vp-c-bg-soft) }
+.card h2 { margin: 0; font-size: 17px; line-height: 1.3; letter-spacing: -0.01em }
+.card p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--vp-c-text-2) }
 .section { padding-top: clamp(96px, 12vw, 168px) }
 .section-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px clamp(40px, 5vw, 80px); align-items: end; margin-bottom: 40px }
 .section-head p, .dev-text p { margin: 0; max-width: 52ch; font-size: 17px; line-height: 1.6; color: var(--vp-c-text-2) }
@@ -161,6 +187,7 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
   .hero-text { position: static }
   .lede { max-width: 40ch }
   .hero-demo { margin-top: 8px }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @media (max-width: 560px) {
   /* The live answer starts within the first screen on a phone. */
@@ -170,6 +197,8 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
   .install { margin-top: 24px }
   .quiet { margin-top: 10px; font-size: 13px }
   .section-head { margin-bottom: 28px }
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .card { padding: 20px }
   .section-head p, .dev-text p { font-size: 16px }
   .cmd { padding-left: 16px; gap: 8px }
   .cmd code, .prompt { font-size: 14px }
