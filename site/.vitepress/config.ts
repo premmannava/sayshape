@@ -127,8 +127,8 @@ export default defineConfig({
       { text: "Examples", link: "/examples/", activeMatch: "^/examples" },
       // Elements (the atlas and reference) and Status (limits) live in the docs sidebar.
       { text: "Docs", link: "/docs/", activeMatch: "^/docs/(?!integration/mcp)" },
-      // Setting it up in the AI you already use: the same page the homepage's "Set up SayShape" opens.
-      { text: "Get started", link: "/docs/integration/mcp", activeMatch: "^/docs/integration/mcp" },
+      // Setting it up in the AI you already use: the one install command, then every other way. Docs is the rest.
+      { text: "Install", link: "/docs/integration/mcp#install", activeMatch: "^/docs/integration/mcp" },
     ],
     socialLinks: [{ icon: "github", link: REPO, ariaLabel: "SayShape on GitHub" }],
     sidebar: { "/docs/": docsSidebar },
@@ -136,7 +136,7 @@ export default defineConfig({
     outline: { level: [2, 3] },
     editLink: { pattern: `${REPO}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
-      message: `SayShape v0.1 is an early prototype under the MIT License. <a href="${BASE}docs/architecture/limitations.html">Status</a> · <a href="${BASE}privacy.html">Privacy</a> · <a href="${REPO}">GitHub</a>`,
+      message: `SayShape is an early prototype under the MIT License. <a href="${BASE}docs/architecture/limitations.html">Status</a> · <a href="${BASE}privacy.html">Privacy</a> · <a href="${REPO}">GitHub</a>`,
     },
   },
   markdown: {

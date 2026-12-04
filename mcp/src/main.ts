@@ -2,6 +2,8 @@
 /**
  * Runs the SayShape MCP server.
  *
+ *   sayshape-mcp install         add the server to the AI apps on this computer (install.ts); uninstall
+ *                                takes it out again
  *   sayshape-mcp                 stdio, for Claude Desktop, Claude Code, VS Code, Goose…
  *   sayshape-mcp --data file.db  also let the model query a SQLite database (read-only)
  *   sayshape-mcp --theme-picker  show a theme selector above interfaces (off by default)
@@ -60,6 +62,8 @@
  */
 import { access, mkdir, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
+import { homedir } from "node:os";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { basename, resolve } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -71,6 +75,7 @@ import { McpResultStore } from "./mcp-results";
 import { createHttp, dataRefusal, listen, parseHttpArgs, startupLine } from "./http";
 import { loadPackedEngine } from "./widget-engine";
 import { WIDGET_HOST_NAMES, isWidgetHost, widgetHostRefusal, type WidgetHostName } from "./widget-hosts";
+import { runInstaller, systemContext } from "./install";
 
 // dist/server.js and dist/ui.html sit side by side.
 const UI_PATH = fileURLToPath(new URL("./ui.html", import.meta.url));
@@ -91,10 +96,30 @@ function logClient(server: McpServer): McpServer {
   return server;
 }
 
+/** `install` and `uninstall` set the server up in the apps on this computer instead of running it. */
+async function installer(mode: "install" | "uninstall", args: string[]): Promise<void> {
+  const tty = process.stdin.isTTY === true && process.stdout.isTTY === true;
+  let rl: ReturnType<typeof createInterface> | undefined;
+  const ask = tty ? (q: string) => (rl ??= createInterface({ input: process.stdin, output: process.stdout })).question(q) : undefined;
+  try {
+    process.exitCode = await runInstaller(mode, args, systemContext(homedir(), ask));
+  } finally {
+    rl?.close();
+  }
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args[0] === "install" || args[0] === "uninstall") return installer(args[0], args.slice(1));
   if (args.includes("--help") || args.includes("-h")) {
     console.error([
+      "Usage: sayshape-mcp install [app] [--yes]   add SayShape to the AI apps on this computer (Claude Desktop,",
+      "                                            Claude Code, Codex, Cursor, VS Code, Antigravity); asks first",
+      "       sayshape-mcp uninstall [app] [--yes] take it out again",
+      "       sayshape-mcp install --help          more on both",
+      "",
+      "Run with no command, it is the MCP server itself, on stdio (what the apps start):",
+      "",
       "Usage: sayshape-mcp [--data database.db] [--mcp-result result.json ...]",
       "                    [--http [port] [--host address] [--rate-limit n] [--trust-proxy [hops]] [--allow-public-data]]",
       "                    [--theme-picker] [--theme teal|purple|blue|neutral|studio|system] [--accent color | --colors list]",

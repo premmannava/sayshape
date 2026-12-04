@@ -10,16 +10,15 @@
  * (not the MCP server) is the part with no dependencies; and with host data
  * the AI sees column names and a sample, not the rows.
  *
- * How to connect each app (the integrations card) follows mcp/README.md. Apps
- * that can't draw MCP Apps views (coding agents) get a page to open instead,
- * from sayshape-mcp 0.1.1 (mcp/src/fallback.ts). Claude on the web and ChatGPT
- * use SayShape's public server on Cloud Run (PUBLIC_MCP); there's no one-click
- * install or directory listing yet. App menu
- * paths and commands were checked on 2026-11-10 against each app's own docs
- * or CLI help (Claude's custom connectors article, ChatGPT's developer mode
- * article, Antigravity's MCP docs, `claude mcp add --help`, `codex mcp add`).
+ * Setting it up in an app is one command, `npx -y sayshape-mcp install`
+ * (mcp/src/install.ts), which finds the apps on the computer and adds the
+ * server to each; it needs a sayshape-mcp release that has it. Apps that can't
+ * draw MCP Apps views (coding agents) get a page to open instead
+ * (mcp/src/fallback.ts). Claude on the web and ChatGPT use SayShape's public
+ * server (PUBLIC_MCP); there's no directory listing yet. Anything else, and
+ * the manual setup per app, is on the docs page (docs/integration/mcp).
  */
-import { computed, onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
 import { withBase } from "vitepress";
 import HomeHero from "./HomeHero.vue";
 import HomeShowcases from "./HomeShowcases.vue";
@@ -47,29 +46,10 @@ function onMortgageChange(key: string) {
 // ---------------------------------------------------------------- integrations
 
 // Both are on npm: sayshape (the engine) and sayshape-mcp (the server for chat apps).
-const MCP = "npx -y sayshape-mcp";
+const INSTALL = "npx -y sayshape-mcp install";
 const LIB = "npm install sayshape";
-// The hosting command is mcp/README.md's "Host it publicly" one, version pinned; the address is a placeholder.
-// SayShape's public server (Cloud Run, from deploy/cloud-run/Dockerfile); docs/integration/mcp#hosted has it too.
+// SayShape's public server (deploy/cloud-run/Dockerfile); docs/integration/mcp#hosted has it too.
 const PUBLIC_MCP = "https://mcp.sayshape.workers.dev/mcp";
-const MCP_JSON = `{\n  "mcpServers": {\n    "sayshape": {\n      "command": "npx",\n      "args": ["-y", "sayshape-mcp"]\n    }\n  }\n}`;
-// One entry per app: the steps to install it there, in order, and nothing else. The step with
-// `code` shows the copy box. What each app can't do is on the docs page, not here.
-const ASK = "Ask for a chart of anything.";
-const PAGE = `${ASK} It opens as a page in your browser.`;
-type Step = { text: string; code?: string; label?: string };
-const setups: { id: string; name: string; steps: Step[]; more?: { text: string; to: string } }[] = [
-  { id: "claude", name: "Claude Desktop", steps: [{ text: "Open Settings → Developer → Edit Config." }, { text: "Paste this:", code: MCP_JSON, label: "claude_desktop_config.json" }, { text: `Restart Claude. ${ASK}` }] },
-  { id: "claude-code", name: "Claude Code", steps: [{ text: "Run this in a terminal:", code: `claude mcp add sayshape -- ${MCP}`, label: "Terminal" }, { text: PAGE }] },
-  { id: "vscode", name: "VS Code", steps: [{ text: "Create .vscode/mcp.json in your project and paste this:", code: `{\n  "servers": {\n    "sayshape": {\n      "type": "stdio",\n      "command": "npx",\n      "args": ["-y", "sayshape-mcp"]\n    }\n  }\n}`, label: ".vscode/mcp.json" }, { text: "Turn on MCP Apps in VS Code's settings (experimental)." }, { text: ASK }] },
-  { id: "codex", name: "Codex", steps: [{ text: "Run this in a terminal:", code: `codex mcp add sayshape -- ${MCP}`, label: "Terminal" }, { text: PAGE }] },
-  { id: "antigravity", name: "Antigravity", steps: [{ text: "In the agent panel, open … → MCP Servers → Manage MCP Servers → View raw config." }, { text: "Paste this:", code: MCP_JSON, label: "mcp_config.json" }, { text: PAGE }] },
-  { id: "hosted", name: "Claude web, ChatGPT", steps: [{ text: "Copy this address:", code: PUBLIC_MCP, label: "Address" }, { text: "Paste it in Claude as a custom connector, or in ChatGPT as an app in developer mode." }, { text: ASK }], more: { text: "Where to paste it, or host your own", to: "/docs/integration/mcp#hosted" } },
-  { id: "other", name: "Goose and others", steps: [{ text: "Add this command as an MCP server in your app:", code: MCP, label: "Command" }, { text: ASK }] },
-];
-// Claude Desktop's steps show from the start, so the install steps are on screen without a press.
-const setup = ref(setups[0]!.id);
-const shownSetup = computed(() => setups.find((s) => s.id === setup.value)!);
 const productOpen = ref(false);
 const ownApp = `import { SayShape, coreComponents } from "sayshape";
 
@@ -109,11 +89,15 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
         </div>
         <div class="hero-copy">
           <p class="lede">Give the AI you already use the ability to create interactive answers: charts, comparisons, dashboards and tools people can actually use.</p>
-          <div class="cta">
-            <a class="btn primary" href="#integrations">Add it to your AI<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></a>
-            <a class="btn quiet" :href="href('/chat')">Try it live</a>
+          <div class="hero-install">
+            <p class="install-label" id="hero-install-label">Add it to your AI. In a terminal, run:</p>
+            <div class="command" role="group" aria-labelledby="hero-install-label"><code>{{ INSTALL }}</code><button type="button" class="copy" @click="copy('hero', INSTALL)">{{ copied === "hero" ? "Copied" : "Copy" }}</button></div>
+            <p class="aside">Sets up Claude, Cursor, VS Code and more on your computer. <a href="#integrations">Claude on the web or ChatGPT?</a></p>
           </div>
-          <p class="aside">Not another chatbot. A new capability for your AI. <a href="#examples">See more examples</a></p>
+          <div class="cta">
+            <a class="btn quiet" :href="href('/chat')">Try it live</a>
+            <a class="btn link" href="#examples">See more examples</a>
+          </div>
         </div>
       </div>
       <HomeHero class="hero-demo" />
@@ -171,17 +155,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
       <div class="paths">
         <article class="path">
           <div class="path-head"><span class="path-icon coral" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z" /><path d="M9 10h6" /></svg></span><h3>In my existing AI assistant</h3></div>
-          <p>Bring interactive answers into chat apps and editors that support MCP Apps, without building a new app, and into coding agents as a page you open. Your assistant's own model writes the screens, so there's no extra API key.</p>
-          <div class="setup-tabs" role="group" aria-label="Pick your app to set it up"><button v-for="s in setups" :key="s.id" type="button" :aria-pressed="setup === s.id" aria-controls="assistant-details" @click="setup = s.id">{{ s.name }}</button></div>
-          <div id="assistant-details" class="details">
-            <ol class="steps">
-              <li v-for="(st, i) in shownSetup.steps" :key="i">
-                <span>{{ st.text }}</span>
-                <div v-if="st.code" class="code"><div class="code-bar"><span>{{ st.label }}</span><button type="button" class="copy" @click="copy(shownSetup.id, st.code)">{{ copied === shownSetup.id ? "Copied" : "Copy" }}</button></div><pre tabindex="0" role="region" :aria-label="`Setup for ${shownSetup.name}`"><code>{{ st.code }}</code></pre></div>
-              </li>
-            </ol>
-            <p class="small"><template v-if="shownSetup.id !== 'hosted'">Needs Node.js 20 or later. </template><a :href="href(shownSetup.more?.to ?? '/docs/integration/mcp')">{{ shownSetup.more?.text ?? "More options" }} →</a></p>
-          </div>
+          <p>One command finds the AI apps on your computer, asks which to set up, and adds SayShape to each. Restart the app and ask for a chart. Your assistant's own model writes the screens, so there's no extra API key.</p>
+          <div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" @click="copy('install', INSTALL)">{{ copied === "install" ? "Copied" : "Copy" }}</button></div><pre tabindex="0" role="region" aria-label="Install command"><code>{{ INSTALL }}</code></pre></div>
+          <p class="small">Claude on the web or ChatGPT? Add <code class="address">{{ PUBLIC_MCP }}</code> <button type="button" class="link-btn inline" @click="copy('hosted', PUBLIC_MCP)">{{ copied === "hosted" ? "Copied" : "Copy" }}</button> as a custom connector or a developer mode app.</p>
+          <p class="small path-foot">Needs Node.js 20 or later. <a :href="href('/docs/integration/mcp')">Other apps, and setting it up by hand →</a></p>
         </article>
         <article class="path">
           <div class="path-head"><span class="path-icon teal" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="M3 8h18M8 21h8" /></svg></span><h3>In my own product</h3></div>
@@ -239,7 +216,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
             <a class="btn light" href="#integrations">Add it to your AI</a>
             <a class="btn outline-light" :href="REPO">View on GitHub</a>
           </div>
-          <p class="small">SayShape v0.1 is an early prototype. Open source, MIT licensed. <a :href="href('/chat')">Ask a live model and watch it answer →</a></p>
+          <p class="small">SayShape is an early prototype. Open source, MIT licensed. <a :href="href('/chat')">Ask a live model and watch it answer →</a></p>
         </div>
       </div>
     </section>
@@ -265,15 +242,13 @@ h3 { margin: 0; font-size: 19px; font-weight: 700 }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 22px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none !important; border: 1.5px solid transparent; transition: background 0.15s, color 0.15s, border-color 0.15s }
-.btn.primary { background: var(--vp-c-text-1); color: var(--vp-c-bg) }
-.btn.primary:hover { background: var(--ss-ink-hover) }
 .btn.quiet { border-color: var(--vp-c-text-1); color: var(--vp-c-text-1) }
 .btn.quiet:hover { background: var(--vp-c-text-1); color: var(--vp-c-bg) }
 .btn.light { background: #f9f7f2; color: #171b32 }
 .btn.light:hover { background: #ffffff }
 .btn.outline-light { border-color: #6a6f92; color: #f9f7f2 }
 .btn.outline-light:hover { border-color: #f9f7f2 }
-.btn:focus-visible, .link-btn:focus-visible, .copy:focus-visible, .setup-tabs button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px }
+.btn:focus-visible, .link-btn:focus-visible, .copy:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px }
 .link-btn { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--vp-c-text-1); font: 600 14px var(--vp-font-family-base); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 
 /* 1 · Hero */
@@ -285,7 +260,12 @@ h1 { margin: 0; font-size: clamp(50px, 7vw, 104px); line-height: 0.95; letter-sp
 .hero-copy { flex: 1 1 380px; min-width: 0; max-width: 480px }
 .lede { margin: 0; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.45; color: var(--vp-c-text-1) }
 .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px }
-.aside { margin: 16px 0 0; font-size: 14px; color: var(--vp-c-text-2) }
+.hero-install { margin-top: 24px }
+.install-label { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--vp-c-text-1) }
+.command { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 6px 6px 6px 18px; border-radius: 14px; background: var(--ss-code-bg) }
+.command code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: pre; background: none; padding: 0; font: 15px/1.6 var(--vp-font-family-mono); color: var(--ss-code-ink) }
+.btn.link { padding: 0 6px; color: var(--vp-c-text-1); text-decoration: underline !important; text-decoration-color: var(--vp-c-border) !important; text-underline-offset: 4px }
+.aside { margin: 10px 0 0; font-size: 14px; color: var(--vp-c-text-2) }
 .aside a { color: var(--vp-c-text-1); font-weight: 600; text-decoration: underline; text-decoration-color: var(--vp-c-border); text-underline-offset: 3px; white-space: nowrap }
 
 /* 3 · Before and after */
@@ -321,12 +301,9 @@ h1 { margin: 0; font-size: clamp(50px, 7vw, 104px); line-height: 0.95; letter-sp
 .ticks li::before { content: ""; position: absolute; left: 2px; top: 5px; width: 12px; height: 7px; border-left: 2.4px solid var(--vp-c-brand-1); border-bottom: 2.4px solid var(--vp-c-brand-1); transform: rotate(-45deg) }
 .path-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: auto }
 .details { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--vp-c-divider) }
-.steps { list-style: decimal; display: flex; flex-direction: column; gap: 12px; margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.5 }
-.steps li::marker { font-weight: 700 }
-.steps .code { margin-top: 8px; margin-left: -22px }
-.setup-tabs { display: flex; flex-wrap: wrap; gap: 6px }
-.setup-tabs button { min-height: 44px; padding: 0 12px; border: 1px solid var(--vp-c-divider); border-radius: 999px; background: var(--ss-card); color: var(--vp-c-text-1); font: 600 13px var(--vp-font-family-base); cursor: pointer }
-.setup-tabs button[aria-pressed="true"] { background: var(--vp-c-text-1); border-color: var(--vp-c-text-1); color: var(--vp-c-bg) }
+.address { font-size: 13px; overflow-wrap: anywhere }
+.link-btn.inline { min-height: 0; padding: 0 2px; font-size: 14px }
+.path-foot { margin-top: auto }
 .code { border-radius: 12px; background: var(--ss-code-bg); overflow: hidden }
 .code-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 4px 6px 4px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font: 500 11px var(--vp-font-family-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ss-code-com) }
 .code pre:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px }
