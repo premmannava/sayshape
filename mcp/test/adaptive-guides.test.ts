@@ -1,6 +1,5 @@
 /**
- * Adaptive guides, on by default (--adaptive-guides is still accepted and does
- * nothing): show_interface's description carries the map of the language (with
+ * Adaptive guides, on by default: show_interface's description carries the map of the language (with
  * the report syntax, where reports are drawn) in place of the quick start, and
  * sayshape_docs answers every capability and element asked for in one guide.
  * setAdaptiveGuides(false) still gives what the server said before.
