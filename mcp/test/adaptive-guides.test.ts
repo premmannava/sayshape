@@ -5,8 +5,7 @@
  * setAdaptiveGuides(false) still gives what the server said before.
  *
  * Sizes here are characters of what tools/list advertises (descriptions and
- * input schemas together); token counts come from `npm run adaptive:size` in
- * the repository root, which counts the same text with a tokenizer.
+ * input schemas together).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
