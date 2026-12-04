@@ -29,7 +29,7 @@
  * a fake command runner, never the real machine.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export const SERVER_NAME = "sayshape";
@@ -94,6 +94,8 @@ const copilotHome = (ctx: InstallContext) => env(ctx, "COPILOT_HOME") ?? join(ct
 const codexHome = (ctx: InstallContext) => env(ctx, "CODEX_HOME") ?? join(ctx.home, ".codex");
 
 const PLAIN = { command: COMMAND, args: ARGS };
+/** Claude Code's answer to "is it there?" for this run; cleared whenever a run changes it. */
+const claudeSeen = new WeakMap<InstallContext, boolean>();
 const ASK = "ask for a chart of anything";
 
 export const APPS: App[] = [
@@ -106,7 +108,14 @@ export const APPS: App[] = [
   },
   {
     kind: "cli", id: "claude-code", name: "Claude Code", command: "claude",
-    installed: (ctx) => ctx.run("claude", ["mcp", "get", SERVER_NAME])?.status === 0,
+    // `claude mcp get` health-checks the server (about 1.5 s), so ask once per run.
+    installed: (ctx) => {
+      const known = claudeSeen.get(ctx);
+      if (known !== undefined) return known;
+      const yes = ctx.run("claude", ["mcp", "get", SERVER_NAME])?.status === 0;
+      claudeSeen.set(ctx, yes);
+      return yes;
+    },
     add: ["mcp", "add", "--scope", "user", SERVER_NAME, "--", COMMAND, ...ARGS],
     remove: ["mcp", "remove", SERVER_NAME, "--scope", "user"],
     removeByHand: () => `run: claude mcp remove ${SERVER_NAME}`,
@@ -190,16 +199,23 @@ function backupPath(file: string): string {
   return path;
 }
 
-/** Writes through a temporary file and a rename, so a crash never leaves half a config. */
-function writeConfig(file: string, data: Record<string, unknown>, oldText: string | null): string | null {
+/**
+ * Writes through a temporary file and a rename, so a crash never leaves half a config.
+ * A symlinked config (dotfiles) is written at its target, so the link stays; the
+ * original's permissions carry over, since these files often hold other servers' keys.
+ */
+function writeConfig(path: string, data: Record<string, unknown>, oldText: string | null): string | null {
+  const file = existsSync(path) ? realpathSync(path) : path;
   mkdirSync(dirname(file), { recursive: true });
+  const mode = existsSync(file) ? statSync(file).mode & 0o777 : 0o600;
   let backup: string | null = null;
   if (oldText !== null) {
-    backup = backupPath(file);
-    writeFileSync(backup, oldText, { flag: "wx" });
+    backup = backupPath(path);
+    writeFileSync(backup, oldText, { flag: "wx", mode });
   }
   const tmp = `${file}.sayshape-tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n");
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode });
+  chmodSync(tmp, mode);
   renameSync(tmp, file);
   return backup;
 }
@@ -249,6 +265,7 @@ const said = (r: RunResult | null) => (r ? (r.stderr || r.stdout).trim().split("
 function installCli(app: CliApp, ctx: InstallContext): Outcome {
   if (app.installed(ctx)) return { app, status: "already", message: `already set up (${app.command} mcp list shows it).` };
   const r = ctx.run(app.command, app.add);
+  claudeSeen.delete(ctx);
   if (r?.status === 0) return { app, status: "added", message: `ran: ${app.command} ${app.add.join(" ")}` };
   return { app, status: "failed", message: `\`${app.command} ${app.add.join(" ")}\` didn't work${said(r) ? `: ${said(r)}` : ""}. Run it yourself to see why.` };
 }
@@ -256,6 +273,7 @@ function installCli(app: CliApp, ctx: InstallContext): Outcome {
 function uninstallCli(app: CliApp, ctx: InstallContext): Outcome {
   if (!app.installed(ctx)) return { app, status: "absent", message: "not set up; nothing to remove." };
   const r = ctx.run(app.command, app.remove);
+  claudeSeen.delete(ctx);
   if (r?.status === 0) return { app, status: "removed", message: `ran: ${app.command} ${app.remove.join(" ")}` };
   return { app, status: "failed", message: `\`${app.command} ${app.remove.join(" ")}\` didn't work${said(r) ? `: ${said(r)}` : ""}. To remove it by hand, ${app.removeByHand(ctx)}.` };
 }

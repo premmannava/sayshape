@@ -3,7 +3,7 @@
  * command runner, so nothing here reads or writes the real computer's apps.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { APPS, parseChoice, runInstaller, type InstallContext, type RunResult } from "../src/install";
@@ -129,6 +129,19 @@ describe("install into JSON config files", () => {
     expect(readFileSync(`${cursorFile()}.sayshape-backup`, "utf8")).toBe("an older backup");
     expect(existsSync(`${cursorFile()}.sayshape-backup-2`)).toBe(true);
   });
+
+  it.skipIf(process.platform === "win32")("writes a symlinked config at its target and keeps the file's permissions", async () => {
+    const target = join(home, "dotfiles", "mcp.json");
+    write(target, JSON.stringify({ mcpServers: { secret: { command: "s", env: { KEY: "k" } } } }));
+    chmodSync(target, 0o600);
+    mkdirSync(join(home, ".cursor"));
+    symlinkSync(target, cursorFile());
+    expect(await runInstaller("install", ["cursor"], ctx())).toBe(0);
+    expect(lstatSync(cursorFile()).isSymbolicLink()).toBe(true);
+    expect(json(target).mcpServers.sayshape).toEqual(ENTRY);
+    expect(statSync(target).mode & 0o777).toBe(0o600);
+    expect(statSync(`${cursorFile()}.sayshape-backup`).mode & 0o777).toBe(0o600);
+  });
 });
 
 describe("uninstall", () => {
@@ -167,6 +180,8 @@ describe("apps with their own command", () => {
     expect(calls).toContain("claude mcp add --scope user sayshape -- npx -y sayshape-mcp");
     expect(calls).toContain("codex mcp add sayshape -- npx -y sayshape-mcp");
     expect(out()).toMatch(/Start a new Claude Code session/);
+    // `claude mcp get` is slow (it health-checks), so the list and the install share one answer.
+    expect(calls.filter((c) => c === "claude mcp get sayshape")).toHaveLength(1);
   });
 
   it("doesn't add Codex's twice", async () => {
