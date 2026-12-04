@@ -59,6 +59,12 @@ With `--widget-dir`, the file `show_interface` writes carries its own engine, so
 
 If one package publishes and the other fails, don't unpublish: fix the cause, bump the version for both and release again. npm never accepts the same version twice.
 
+## Breaking changes
+
+Each release that breaks importers says so here, with the migration, so the release notes and the code agree.
+
+- **`sayshape/slides` is gone.** Import `deck` and `slide` from `sayshape` (they are in `coreComponents`, like `carousel` and `dialog`). Nothing else changes for them.
+
 ## One-time setup
 
 ### GitHub
