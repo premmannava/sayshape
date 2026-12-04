@@ -75,7 +75,7 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", fromHash));
       </article>
     </div>
 
-    <p class="g-foot">Want to change one? Open it and press <strong>Remix</strong>. Names and numbers are made up.</p>
+    <p class="g-foot">Names and numbers in these examples are made up.</p>
 
     <dialog ref="dialog" class="g-dialog" :aria-label="open?.title" @close="onClose" @click.self="close">
       <div v-if="open" class="g-view">
