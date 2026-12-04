@@ -8,7 +8,8 @@ import { Registry } from "../src/registry";
 import { coreComponents } from "../src/components";
 import { sceneComponents, reviewScene, reviewScenes, type MeasureText } from "../src/components/scene";
 import { darkTheme, lightTheme } from "../src/theme";
-import { render, type Rendered } from "../src/testing";
+import { type Rendered } from "../src/testing";
+import { render } from "./teal";
 import type { Box } from "../src/types";
 
 const ALL = [...coreComponents, ...sceneComponents];

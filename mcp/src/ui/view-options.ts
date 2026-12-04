@@ -34,7 +34,7 @@
  * view's HTML as one <meta> tag; the view reads them back. Pure, so the server,
  * the view and the tests share it.
  */
-import { PRESETS, resolveTheme, type PresetId } from "../../../playground/appearance/presets";
+import { DEFAULT_PRESET, PRESETS, resolveTheme, type PresetId } from "../../../playground/appearance/presets";
 import { colorList, MAX_COLORS, normalizeHex } from "../../../playground/appearance/color";
 import { COMMON_IMAGE_HOSTS } from "../../../src/images";
 
@@ -86,7 +86,7 @@ export interface ViewOptions {
   imageHosts?: string[];
 }
 
-export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = Object.freeze({ themePicker: false, theme: "teal", saveImage: true, copyText: true });
+export const DEFAULT_VIEW_OPTIONS: Readonly<ViewOptions> = Object.freeze({ themePicker: false, theme: DEFAULT_PRESET, saveImage: true, copyText: true });
 
 const META = "sayshape-view";
 const PRESET_IDS = PRESETS.map((p) => p.id) as readonly string[];

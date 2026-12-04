@@ -8,7 +8,8 @@ import { chart, HBAR_LABEL_SHARE, hbarRows, MAX_CHART_ITEMS, MAX_HBAR_HEIGHT, ty
 import type { PaintContext } from "../src/component";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
-import { monoWidth, render, type Rendered } from "../src/testing";
+import { monoWidth, type Rendered } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme } from "../src/theme";
 
 const registry = new Registry(coreComponents);

@@ -8,7 +8,6 @@
  * ways; the view logs what each one announces (`announce`) so entries can be
  * corrected from what real apps say.
  */
-import { DEFAULT_PRESET } from "./theme-selection";
 import { colorList } from "../../../playground/appearance/color";
 import { colorEntries } from "./view-options";
 import type { PresetId } from "../../../playground/appearance/presets";
@@ -55,15 +54,17 @@ export interface ColorChoice {
  * gets chart series worked out from it like any first color; the default
  * preset's accent.
  *
- * A preset other than the default at startup (--theme purple) is the
- * operator's choice of look, so it keeps its accent too; only the default
- * preset, which an operator who said nothing gets, gives way to the brand.
- * (--theme teal says the same as nothing, so it cannot be told apart.)
+ * Only the Teal preset gives way to the brand (--theme teal): every other
+ * preset is a look with an accent of its own, the default System preset's
+ * the System blue included, so it keeps it.
  */
+/** The one preset whose accent gives way to a chat app's brand color. */
+export const BRAND_PRESET: PresetId = "teal";
+
 export function chosenColors(c: ColorChoice): readonly string[] | undefined {
   if (c.conversationColors?.length) return c.conversationColors;
   if (c.operatorColors?.length) return c.operatorColors;
-  if (c.picked || c.startupPreset !== DEFAULT_PRESET) return undefined;
+  if (c.picked || c.startupPreset !== BRAND_PRESET) return undefined;
   return c.brand ? [c.brand] : undefined;
 }
 

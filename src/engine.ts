@@ -30,7 +30,7 @@ import { parse, type ParseResult } from "./parser";
 import { Registry } from "./registry";
 import { Store } from "./state";
 import { CanvasMeasurer, ellipsize, font as fontString, wrapText } from "./text";
-import { darkTheme, forcedColorsTheme, isDarkTheme, lightTheme, PHONE_WIDTH, themeFromCSS, type Theme } from "./theme";
+import { defaultTheme, forcedColorsTheme, isDarkTheme, PHONE_WIDTH, themeFromCSS, type Theme } from "./theme";
 import { applyLook, CHAT_DENSITY, lookKey, type AppliedLook, type Look } from "./look";
 import { Inspector } from "./inspector";
 import { browserImageLoader, ImageCache, type ImageLoader, type ImagePolicy } from "./images";
@@ -2992,11 +2992,11 @@ export class SayShape {
   private chosenTheme(): Theme {
     const t = this.opts.theme ?? "auto";
     if (t !== "auto") return t;
-    if (typeof window === "undefined") return lightTheme;
+    if (typeof window === "undefined") return defaultTheme();
     const root = document.documentElement;
     const explicit = root.getAttribute("data-theme");
     const dark = explicit ? explicit === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    return themeFromCSS(this.canvas, dark ? darkTheme : lightTheme);
+    return themeFromCSS(this.canvas, defaultTheme(dark));
   }
 
   /** What a CSS system color (Canvas, CanvasText, Highlight) is right now, as the browser computes it. */

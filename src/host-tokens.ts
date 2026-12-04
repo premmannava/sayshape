@@ -14,7 +14,7 @@
  * apart in hue so neighbors stay distinct, and kept at 3:1 against the
  * background.
  */
-import { darkTheme, extendTheme, isDark, lightTheme, parseColor, type DeepPartial, type Theme } from "./theme";
+import { defaultTheme, extendTheme, isDark, parseColor, type DeepPartial, type Theme } from "./theme";
 import { contrastRatio } from "./scrim";
 import { compactPatch, linesPatch } from "./look";
 
@@ -126,7 +126,7 @@ export function seriesFromAccent(accent: string, background: string): string[] {
 export function themeFromTokens(tokens: HostTokens, base?: Theme): Theme {
   const background = color(tokens.background);
   const dark = typeof tokens.dark === "boolean" ? tokens.dark : background ? isDark(background) : false;
-  const from = base ?? (dark ? darkTheme : lightTheme);
+  const from = base ?? defaultTheme(dark);
   const colors: Partial<Theme["colors"]> = {};
   const surface = background ?? from.colors.surface;
   if (background) colors.surface = background;

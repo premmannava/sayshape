@@ -156,8 +156,8 @@ export interface Theme {
    * the default themes do. Only the system theme sets them today.
    * corners: continuous rounds every corner along a smooth curve (a
    * squircle) instead of a circular arc. buttons: pill makes buttons fully
-   * rounded at the ends. controls: ios draws switches and segmented controls
-   * the way iOS does. lists: inset sets a list's rows on one grouped card.
+   * rounded at the ends. controls: native draws switches as a knob over a
+   * filling track and segmented controls with a raised thumb. lists: inset sets a list's rows on one grouped card.
    */
   shapes?: ThemeShapes;
 }
@@ -165,7 +165,7 @@ export interface Theme {
 export interface ThemeShapes {
   corners?: "continuous";
   buttons?: "pill";
-  controls?: "ios";
+  controls?: "native";
   lists?: "inset";
 }
 
@@ -432,22 +432,21 @@ export const studioDarkTheme: Theme = {
 };
 
 /**
- * The platform's interface face: San Francisco on Apple devices, Segoe UI on
- * Windows, Roboto on Android. Always installed, so never fetched (San
- * Francisco's license doesn't allow shipping it). The look line's type=system
- * uses it too.
+ * The platform's own interface face (Segoe UI on Windows, Roboto on
+ * Android, and so on). Always installed, so never shipped or fetched. The
+ * look line's type=system uses it too.
  */
 export const SYSTEM_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif';
 
 /**
- * System: the look of Apple's own interfaces. The device's own font, a grey
+ * System: a clean, native-feeling look. The device's own font, a grey
  * grouped page with white cards on it, continuous corners, pill buttons,
- * iOS switches and segmented controls, inset grouped lists, and Apple's
+ * native-style switches and segmented controls, inset grouped lists, and bright
  * system colors, darkened only where text needs 4.5:1 or a chart series
  * needs 3:1 and to be told apart in color blindness. Its blue is split:
  * #007AFF fills what carries no text (accentFill), a deeper blue carries
  * text and labelled buttons, since white on #007AFF reads at only 4:1. The
- * dark version is iOS's: a black page with #1C1C1E cards.
+ * dark version is a black page with #1C1C1E cards.
  */
 const systemBase = {
   space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
@@ -458,7 +457,7 @@ const systemBase = {
   },
   text: { caption: 12, body: 15, lead: 17, title: 22, display: 34 },
   control: { height: 44 },
-  shapes: { corners: "continuous", buttons: "pill", controls: "ios", lists: "inset" } as ThemeShapes,
+  shapes: { corners: "continuous", buttons: "pill", controls: "native", lists: "inset" } as ThemeShapes,
   slide: {
     space: { xs: 6, sm: 12, md: 22, lg: 36, xl: 48 },
     radius: { sm: 12, md: 16, lg: 24 },
@@ -534,6 +533,15 @@ export const systemDarkTheme: Theme = {
     series6: "#A5873C",
   },
 };
+
+/**
+ * The theme SayShape draws with when the host doesn't choose one (theme:
+ * "auto", "light" or "dark", host tokens, the test renderer): the system
+ * theme. lightTheme and darkTheme stay the Teal theme, for hosts that name it.
+ */
+export function defaultTheme(dark = false): Theme {
+  return dark ? systemDarkTheme : systemLightTheme;
+}
 
 /** The accent for fills that carry no text: the theme's accentFill, or its accent. */
 export function accentFillOf(theme: Theme): string {

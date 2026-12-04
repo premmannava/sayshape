@@ -273,18 +273,18 @@ To find a bug, first decide which stage it's in:
 
 ## Theming
 
-Components never use literal colors or sizes. They read design tokens from the theme: `colors`, `space`, `radius`, `font`, `text` sizes and `control` height. SayShape ships `lightTheme` and `darkTheme`, and with `theme: "auto"` it follows the page's light or dark mode.
+Components never use literal colors or sizes. They read design tokens from the theme: `colors`, `space`, `radius`, `font`, `text` sizes and `control` height. The default is the system theme below, and with `theme: "auto"` it follows the page's light or dark mode; the wrappers' `"light"` and `"dark"`, host tokens and the test renderer start from it too (`defaultTheme(dark)`). The earlier Teal look is still exported as `lightTheme` and `darkTheme`: pass one to keep it.
 
-**The system theme.** `systemLightTheme` and `systemDarkTheme` give the look of Apple's own interfaces:
+**The system theme.** `systemLightTheme` and `systemDarkTheme` give a clean, native-feeling look:
 
-- **Font:** the device's own interface font. That's San Francisco on Macs and iPhones, Segoe UI on Windows and Roboto on Android; San Francisco's license doesn't allow shipping it, so other platforms show their own face.
-- **Surfaces:** a grey grouped page with white cards; in dark, a black page with `#1C1C1E` cards, as on iOS.
-- **Shapes:** continuous corners, pill buttons, iOS switches and segmented controls, and inset grouped lists.
-- **Colors:** Apple's system colors, darkened only where text needs 4.5:1, or where a chart series needs 3:1 and needs to stay distinct for color-blind viewers.
+- **Font:** the device's own interface font. Each platform shows its own (Segoe UI on Windows, Roboto on Android, and so on); nothing is shipped or fetched.
+- **Surfaces:** a grey grouped page with white cards; in dark, a black page with `#1C1C1E` cards.
+- **Shapes:** continuous corners, pill buttons, native-style switches and segmented controls, and inset grouped lists.
+- **Colors:** bright system colors, darkened only where text needs 4.5:1, or where a chart series needs 3:1 and needs to stay distinct for color-blind viewers.
 
 The blue is split in two. `accentFill` (`#007AFF`) fills what carries no text: switches, checked boxes, sliders, progress bars and a chart's only series. The deeper `accent` (`#0066CC`) carries text, links and labelled buttons, because white on `#007AFF` reads at only 4:1.
 
-`accentFill` is optional in any theme, and without it those fills use the accent. A rebrand that sets only `accent` drops it. The shapes are named traits in `Theme.shapes` (`corners: "continuous"`, `buttons: "pill"`, `controls: "ios"`, `lists: "inset"`), so a host can take any of them into its own theme with `extendTheme`. A theme without a trait draws as the default themes do.
+`accentFill` is optional in any theme, and without it those fills use the accent. A rebrand that sets only `accent` drops it. The shapes are named traits in `Theme.shapes` (`corners: "continuous"`, `buttons: "pill"`, `controls: "native"`, `lists: "inset"`), so a host can take any of them into its own theme with `extendTheme`. A theme without a trait draws as the default themes do.
 
 A spec's look line (`look mood=bold type=editorial shape=soft density=airy`, [Look](language.md#look)) lays its choices over whatever theme you pass: it scales your spacing, corners, control height and heading sizes, picks a heading face from a fixed list of font stacks that fall back to system faces (or your own mono), and touches only the accent's gradient end and the shadow. It never brings colors of its own, and Windows Contrast Themes still win over it. `look: false` keeps your theme exactly as it is; `sayshape.look` holds the choices in use.
 
@@ -321,7 +321,7 @@ To match the page around the interface, `themeFromTokens({ background, surface, 
 
 The playground's **Appearance** button opens a small panel for previewing the current screen in another style, and copying the setup into your app. It only changes the playground's theme, through `ui.setTheme`: the spec, state, selections and any open list or calendar stay as they are, and no model is asked again.
 
-- **Style:** Teal (SayShape's default), Purple, Blue or Neutral, each with matching light and dark colors. Neutral is grey, with firmer field and divider lines so controls stand out. Studio and System (Apple-style) switch to those themes whole, with their own font, corners and shapes.
+- **Style:** System (SayShape's default), Teal, Purple, Blue or Neutral, each with matching light and dark colors. Neutral is grey, with firmer field and divider lines so controls stand out. Studio and System switch to those themes whole, with their own font, corners and shapes.
 - **Mode:** Light, Dark, or System, which follows the operating system as it changes. The page around the canvas follows too.
 - **Accent color:** a color picker and a hex field (`#rgb` or `#rrggbb`; half-typed or invalid values aren't applied). SayShape uses the accent as text and strokes and as the fill behind button labels, so a color that's too close to the background is darkened (light mode) or lightened (dark mode) just enough to reach 4.5:1 contrast, and the panel says what it shows instead. The color you asked for is kept, so each mode adjusts it on its own. The label color on the accent is picked automatically. **Reset color** goes back to the style's accent; **Reset appearance** goes back to SayShape's default.
 - **Copy theme code** copies TypeScript that recreates what you see with `extendTheme`, `lightTheme`, `darkTheme` and `ui.setTheme`, using the colors actually shown (after any adjustment). For Light or Dark it sets one theme; for System it exports both and a `followSystemAppearance(ui)` function that returns a cleanup. If the clipboard isn't available, the code appears in a box to copy by hand.

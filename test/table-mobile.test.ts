@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TableGeometry } from "../src/components/table";
-import { render, type Rendered } from "../src/testing";
+import { type Rendered } from "../src/testing";
+import { render } from "./teal";
 import { darkTheme, lightTheme } from "../src/theme";
 
 /** Tables on a phone: 390 px wide, less a card's padding when inside one. */

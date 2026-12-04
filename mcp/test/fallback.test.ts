@@ -7,7 +7,7 @@ import { cannotDrawViews, colorsNote, createServer, NO_EMIT, adaptiveStart, REPE
 import { McpResultStore } from "../src/mcp-results";
 import { engineScriptUrl, fallbackPage, fenced, NOTHING_SENT, PAGE_COLOR_TOKENS, PAGE_DATASETS_TEXT, PAGE_ENGINE_VERSION, PAGE_REPEAT_TEXT, PAGE_TEXT, pageColors, scriptJson, usesMap } from "../src/fallback";
 import { lightTheme, darkTheme, extendTheme, type Theme } from "../../src/theme";
-import { resolveTheme } from "../../playground/appearance/presets";
+import { DEFAULT_PRESET, resolveTheme } from "../../playground/appearance/presets";
 import { parseViewArgs, type ViewOptions } from "../src/ui/view-options";
 import { UI_CLIENT } from "./clients";
 
@@ -263,7 +263,7 @@ describe("brand colors on the page", () => {
   const hex6 = /^#[0-9a-f]{6}$/i;
   /** The colors the page draws with in a mode (the first theme it hands the engine). */
   const drawnIn = (html: string, dark: boolean) => runPage(html, { dark }).drawn.colors[0]!;
-  const want = (colors: string[], dark: boolean) => resolveTheme("teal", dark ? "dark" : "light", colors).theme.colors;
+  const want = (colors: string[], dark: boolean) => resolveTheme(DEFAULT_PRESET, dark ? "dark" : "light", colors).theme.colors;
 
   it("is exactly the page without colors when there are none, or none usable", () => {
     const plain = readFileSync(new URL("./fixtures/main/fallback-page-plain.html", import.meta.url), "utf8");
@@ -373,7 +373,7 @@ describe("brand colors in the result for chat apps that can't draw views", () =>
   const SPEC = 'card\n  text "Miles" style=title\n  chart "Miles" kind=bar items={[{d: "Sat", m: 4}, {d: "Sun", m: 6}]} x=d y=m\n  button "Go" on=inc:n\n';
   const drawnAccent = (page: string, dark: boolean) => runPage(page, { dark }).drawn.colors[0]!.accent;
   const accentOf = (r: Result, dark: boolean) => drawnAccent(pageIn(r)!, dark);
-  const accentFor = (colors: string[], dark: boolean) => resolveTheme("teal", dark ? "dark" : "light", colors).theme.colors.accent;
+  const accentFor = (colors: string[], dark: boolean) => resolveTheme(DEFAULT_PRESET, dark ? "dark" : "light", colors).theme.colors.accent;
   const defaultAccent = (dark: boolean) => (dark ? darkTheme : lightTheme).colors.accent;
   const view = (args: string[]): ViewOptions => parseViewArgs(args);
 

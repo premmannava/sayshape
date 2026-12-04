@@ -4,7 +4,7 @@
  * stay off the series, and dense lines are drawn straight.
  */
 import { describe, expect, it } from "vitest";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 import { cellText, needsCents } from "../src/components/table";
 import { DENSE_POINT_GAP, traceSmoothLine } from "../src/components/chart-kit";

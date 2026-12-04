@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ROUND_SIZE, type ChartGeometry } from "../src/components/chart";
 import { statLayout, statSizes } from "../src/components/content";
-import { render, type Rendered } from "../src/testing";
+import { type Rendered } from "../src/testing";
+import { render } from "./teal";
 import { MonoMeasurer } from "../src/text";
 import { darkTheme, extendTheme, lightTheme } from "../src/theme";
 

@@ -2,7 +2,7 @@
  * Rounded rectangles, with circular corners (every theme by default) or
  * continuous ones (a theme's `shapes.corners: "continuous"`).
  *
- * A continuous corner is the "corner smoothing" construction Figma and iOS use:
+ * A continuous corner is the "corner smoothing" construction Figma uses:
  * the curve starts `(1 + s) × r` from the corner instead of `r`, eases in along
  * a cubic bézier, crosses the middle of the corner on the same circle a plain
  * rounded corner would use, and eases out along a mirrored bézier. Where a box
@@ -11,7 +11,7 @@
  */
 import type { Theme } from "./theme";
 
-/** How much a continuous corner is smoothed (Figma's "corner smoothing"; iOS is about 0.6). */
+/** How much a continuous corner is smoothed (Figma's "corner smoothing"). */
 export const CORNER_SMOOTHING = 0.6;
 
 type Corners = "continuous" | undefined;

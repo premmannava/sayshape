@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { SayShape, coreComponents, darkTheme, lightTheme } from "../src/index";
+import { SayShape, coreComponents, lightTheme, systemDarkTheme, systemLightTheme } from "../src/index";
 import { createRecordingContext, ensurePath2D } from "../src/testing/canvas";
 import "../src/element";
 import { dedent, type SayShapeElement } from "../src/element";
@@ -216,12 +216,12 @@ describe("<say-shape>", () => {
   it("switches theme without recreating the engine", async () => {
     const el = mount({ theme: "light" }, { spec: 'text "Hi"' });
     const engine = el.engine!;
-    expect(engine.theme).toBe(lightTheme);
+    expect(engine.theme).toBe(systemLightTheme);
     const setTheme = vi.spyOn(engine, "setTheme");
     el.setAttribute("theme", "dark");
     await flush();
-    expect(setTheme).toHaveBeenCalledWith(darkTheme);
-    expect(engine.theme).toBe(darkTheme);
+    expect(setTheme).toHaveBeenCalledWith(systemDarkTheme);
+    expect(engine.theme).toBe(systemDarkTheme);
     el.theme = lightTheme;
     await flush();
     expect(setTheme).toHaveBeenLastCalledWith(lightTheme);
@@ -299,7 +299,7 @@ describe("<say-shape>", () => {
     const named = document.createElement("say-shape");
     (named as unknown as Record<string, unknown>).theme = "dark";
     document.body.append(named);
-    expect(named.engine!.theme).toBe(darkTheme);
+    expect(named.engine!.theme).toBe(systemDarkTheme);
   });
 
   it("keeps the engine's accessibility mirror and text layer in the page's DOM (the reason it uses light DOM)", () => {

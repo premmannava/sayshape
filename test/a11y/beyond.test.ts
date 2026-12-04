@@ -3,7 +3,7 @@ import { darkTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightT
 import { parseColor, seriesColors, sliceColors } from "../../src/theme";
 import { applyLook, CHAT_DENSITY, LOOK_OPTIONS, LOOK_PROPS, type AppliedLook, type Look } from "../../src/look";
 import { themeFromTokens, type HostTokens } from "../../src/host-tokens";
-import { render } from "../../src/testing";
+import { render } from "../teal";
 
 /** WCAG contrast ratio between two colors. */
 function contrast(a: string, b: string): number {

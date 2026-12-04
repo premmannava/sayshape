@@ -169,7 +169,7 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
       finish.addColorStop(1, c.accent2);
       g.fillStyle = finish;
     } else if (pill) {
-      // A capsule is flat, as on iOS, so its label keeps all of the color's own contrast.
+      // A capsule is flat, so its label keeps all of the color's own contrast.
       g.fillStyle = color;
     } else {
       const finish = g.createLinearGradient(0, box.y, 0, box.y + box.h);
@@ -376,11 +376,11 @@ check "I agree to the terms" bind=agreed required=true error="Accept the terms t
 
 /**
  * A switch's track (tw × th), the room it keeps beside the label, and the height of the
- * line it sits on. iOS controls: Apple's 51 × 31 proportions at the theme's control
+ * line it sits on. Native-style controls: 51 × 31 proportions at the theme's control
  * height (31 in a 44 px control), never under the default's 20 tall.
  */
 function switchSize(theme: Theme): { tw: number; th: number; room: number; row: number } {
-  if (theme.shapes?.controls !== "ios") return { tw: 36, th: 20, room: 52, row: 28 };
+  if (theme.shapes?.controls !== "native") return { tw: 36, th: 20, room: 52, row: 28 };
   const th = Math.max(20, Math.min(31, Math.round((theme.control.height * 31) / 44)));
   const tw = Math.round((th * 51) / 31);
   // An even row, so the label's lines under it stay on whole pixels.
@@ -428,7 +428,7 @@ switch "Email me order updates" bind=updates`,
     const l = box.data as { lines: string[]; lh: number; detail: string[] };
     l.lines.forEach((line, i) => g.fillText(line, box.x, first + i * l.lh));
     paintDetail(ctx, l, box.x, first + (l.lines.length - 1) * l.lh + l.lh / 2);
-    if (theme.shapes?.controls === "ios") {
+    if (theme.shapes?.controls === "native") {
       paintIosSwitch(ctx, box, { tx, ty, tw, th }, position);
       ctx.addHit(box);
       return;
@@ -483,7 +483,7 @@ function capsule(g: CanvasRenderingContext2D, x: number, y: number, w: number, h
 }
 
 /**
- * The iOS switch: a neutral track that fills with the fill accent as it turns on, and
+ * The native-style switch: a neutral track that fills with the fill accent as it turns on, and
  * a round knob in the lightest color with a soft two-layer shadow, which stretches
  * while pressed. Off, a control outline keeps the track's edge at 3:1 (WCAG 1.4.11).
  */
@@ -512,7 +512,7 @@ function paintIosSwitch(ctx: PaintContext, box: Box, t: { tx: number; ty: number
   if (ctx.isHovered(box.node)) fillTint(g, c.ink, 0.06);
   const inset = 2;
   const d = th - inset * 2;
-  // Held down, the knob widens toward the side it's going to, as on iOS.
+  // Held down, the knob widens toward the side it's going to.
   const stretch = ctx.tween(box.node, "switch:press", ctx.isPressed(box.node) ? 1 : 0, MOTION.press) * d * 0.25;
   const kw = d + stretch;
   const kx = tx + inset + (tw - inset * 2 - kw) * position;

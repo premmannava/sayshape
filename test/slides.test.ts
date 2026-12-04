@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
 import { DESIGN_H, DESIGN_W, MIN_FIT, slideComponents } from "../src/components/slides";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import type { Box, HitRegion } from "../src/types";
 import { walkBoxes } from "../src/layout";
 import { darkTheme, lightTheme } from "../src/theme";

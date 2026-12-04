@@ -8,7 +8,7 @@ import { darkTheme, lightTheme, seriesColors } from "../../src/theme";
 import { hexToOklch, hueGap } from "../../playground/appearance/color";
 import { PRESETS, resolveTheme } from "../../playground/appearance/presets";
 import type { ReadVar } from "../src/ui/host-theme";
-import { COPY_ACTION, DEFAULT_PRESET, isPresetId, SAVE_ACTION, toolbarSpec, toolbarWidth, TOOLBAR_PADDING, themeForPreset } from "../src/ui/theme-selection";
+import { COPY_ACTION, DEFAULT_PRESET, isPresetId, SAVE_ACTION, toolbarSpec, toolbarTheme, toolbarWidth, TOOLBAR_PADDING, themeForPreset } from "../src/ui/theme-selection";
 import { toolButton } from "../src/ui/tool-button";
 
 const registry = new Registry();
@@ -16,6 +16,8 @@ for (const component of [...coreComponents, toolButton]) registry.register(compo
 const TOOLS = [...coreComponents, toolButton];
 const PICKER_ONLY = toolbarSpec({ picker: true, save: false, copy: false, theme: DEFAULT_PRESET });
 const BOTH = toolbarSpec({ picker: true, save: true, copy: false, theme: DEFAULT_PRESET });
+/** What the view's toolbar draws with: the default preset, its controls kept slim. */
+const BAR_THEME = toolbarTheme(themeForPreset(DEFAULT_PRESET, "light"));
 
 const hostReader = (variables: Record<string, string>): ReadVar => (name) => variables[name];
 
@@ -24,11 +26,11 @@ function drawnColors(drawOps: ReturnType<typeof render>["drawOps"]): string[] {
 }
 
 describe("MCP view theme selection", () => {
-  it("provides a trusted Teal-default picker from the existing four presets", () => {
-    expect(DEFAULT_PRESET).toBe("teal");
+  it("provides a trusted System-default picker from the presets", () => {
+    expect(DEFAULT_PRESET).toBe("system");
     expect(PRESETS.map(({ id }) => id)).toEqual(["teal", "purple", "blue", "neutral", "studio", "system"]);
     expect(parse(PICKER_ONLY, registry).diagnostics).toEqual([]);
-    expect(PICKER_ONLY).toContain('state preset="teal"');
+    expect(PICKER_ONLY).toContain('state preset="system"');
     expect(isPresetId("purple")).toBe(true);
     expect(isPresetId("url(javascript:alert(1))")).toBe(false);
     expect(isPresetId({ accent: "red" })).toBe(false);
@@ -99,7 +101,7 @@ describe("MCP view toolbar", () => {
     expect(parse(BOTH, registry).diagnostics).toEqual([]);
     expect(BOTH).not.toContain('select "Theme"');
     const width = toolbarWidth({ picker: true, save: true, copy: false, theme: DEFAULT_PRESET });
-    const ui = render(BOTH, { components: TOOLS, width, padding: TOOLBAR_PADDING });
+    const ui = render(BOTH, { components: TOOLS, theme: BAR_THEME, width, padding: TOOLBAR_PADDING });
     // "Theme" names the selector for screen readers but is never drawn.
     expect(ui.text().join(" ")).not.toContain("Theme");
     const select = ui.find("select").box!;
@@ -121,7 +123,7 @@ describe("MCP view toolbar", () => {
     expect(saveOnly).not.toContain("select");
     expect(parse(PICKER_ONLY, registry).diagnostics).toEqual([]);
     expect(PICKER_ONLY).not.toContain("tool-button");
-    const ui = render(saveOnly, { components: TOOLS, width: toolbarWidth({ picker: false, save: true, copy: false, theme: "teal" }), padding: TOOLBAR_PADDING });
+    const ui = render(saveOnly, { components: TOOLS, theme: BAR_THEME, width: toolbarWidth({ picker: false, save: true, copy: false, theme: "teal" }), padding: TOOLBAR_PADDING });
     expect(ui.hits.map((h) => h.box.node.type)).toEqual(["tool-button"]);
     ui.destroy();
   });
@@ -133,7 +135,7 @@ describe("MCP view toolbar", () => {
   });
 
   it("sends the view's own save action from the download icon, never a message for the model", () => {
-    const ui = render(BOTH, { components: TOOLS, width: toolbarWidth({ picker: true, save: true, copy: false, theme: "teal" }), padding: TOOLBAR_PADDING });
+    const ui = render(BOTH, { components: TOOLS, theme: BAR_THEME, width: toolbarWidth({ picker: true, save: true, copy: false, theme: "teal" }), padding: TOOLBAR_PADDING });
     ui.press({ type: "tool-button" });
     expect(ui.emitted).toEqual([{ name: SAVE_ACTION, value: undefined }]);
     expect(ui.state.preset).toBe(DEFAULT_PRESET);
@@ -141,10 +143,10 @@ describe("MCP view toolbar", () => {
   });
 
   it("reads to a screen reader as the theme selector and a Save image button", () => {
-    const ui = render(BOTH, { components: TOOLS, width: toolbarWidth({ picker: true, save: true, copy: false, theme: "teal" }), padding: TOOLBAR_PADDING });
+    const ui = render(BOTH, { components: TOOLS, theme: BAR_THEME, width: toolbarWidth({ picker: true, save: true, copy: false, theme: "teal" }), padding: TOOLBAR_PADDING });
     const nodes = ui.accessibility().children!;
     expect(nodes.at(-1)).toEqual({ role: "button", name: "Save image", state: ["focusable"] });
-    expect(nodes[0]).toMatchObject({ role: "group", children: [{ role: "combobox", name: "Theme", state: ["not expanded", "value Teal", "focusable"] }] });
+    expect(nodes[0]).toMatchObject({ role: "group", children: [{ role: "combobox", name: "Theme", state: ["not expanded", "value System", "focusable"] }] });
     // A screen reader's activation saves, like a press.
     ui.mirror.activate(ui.mirror.keyOf("tool-button"));
     expect(ui.emitted).toEqual([{ name: SAVE_ACTION, value: undefined }]);
@@ -157,7 +159,7 @@ describe("MCP view toolbar", () => {
     expect(parse(spec, registry).diagnostics).toEqual([]);
     const width = toolbarWidth(all);
     expect(width).toBe(120 + 8 + 30 + 8 + 30 + 2 * TOOLBAR_PADDING);
-    const ui = render(spec, { components: TOOLS, width, padding: TOOLBAR_PADDING });
+    const ui = render(spec, { components: TOOLS, theme: BAR_THEME, width, padding: TOOLBAR_PADDING });
     const select = ui.find("select").box!;
     const [copy, save] = ui.hits.filter((h) => h.box.node.type === "tool-button").map((h) => h.box);
     expect(copy!.x).toBeGreaterThan(select.x + select.w);
@@ -173,7 +175,7 @@ describe("MCP view toolbar", () => {
   it("sends the view's own copy action from the copy icon, never a message for the model", () => {
     const tools = { picker: false, save: false, copy: true, theme: "teal" } as const;
     expect(toolbarWidth(tools)).toBe(30 + 2 * TOOLBAR_PADDING);
-    const ui = render(toolbarSpec(tools), { components: TOOLS, width: toolbarWidth(tools), padding: TOOLBAR_PADDING });
+    const ui = render(toolbarSpec(tools), { components: TOOLS, theme: BAR_THEME, width: toolbarWidth(tools), padding: TOOLBAR_PADDING });
     ui.press({ type: "tool-button" });
     expect(ui.emitted).toEqual([{ name: COPY_ACTION, value: undefined }]);
     ui.destroy();
@@ -271,3 +273,11 @@ chart "Sales" kind=bar items=sales x=m y=a,b,c,d,e,f
   });
 });
 
+
+describe("the toolbar's theme", () => {
+  it("keeps the bar a slim strip under the system theme's 44 px controls, and leaves smaller controls alone", () => {
+    expect(toolbarTheme(themeForPreset("system", "light")).control.height).toBe(40);
+    const teal = themeForPreset("teal", "light");
+    expect(toolbarTheme(teal)).toBe(teal);
+  });
+});

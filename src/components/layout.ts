@@ -535,7 +535,7 @@ export const list: ComponentDef = {
       for (const k of ctx.visibleChildren(box.node)) {
         const own = k.type === "list-item";
         let kb = own ? ctx.layout(k, box.x, y, box.w) : ctx.layout(k, box.x + padX, y + padY, box.w - padX * 2);
-        // Inset (iOS) rows are a comfortable tap however short their content: a short one sits in the middle of ITEM_TAP.
+        // Inset rows are a comfortable tap however short their content: a short one sits in the middle of ITEM_TAP.
         let h = own ? kb.h : kb.h + padY * 2;
         if (inset && !own && h < ITEM_TAP) {
           kb = ctx.layout(k, box.x + padX, y + (ITEM_TAP - kb.h) / 2, box.w - padX * 2);
@@ -570,7 +570,7 @@ export const list: ComponentDef = {
       g.fill();
       return;
     }
-    // Inset (iOS grouped): the rows sit on one raised card, with a card's close shadow and faint wide one.
+    // Inset (grouped): the rows sit on one raised card, with a card's close shadow and faint wide one.
     g.save();
     g.shadowColor = theme.colors.shadow;
     g.shadowBlur = 10;
@@ -584,12 +584,12 @@ export const list: ComponentDef = {
   paintOver(box, ctx) {
     const { g, theme } = ctx;
     const inset = isInset(theme);
-    // Separators are lighter than the frame, so rows read as one group (inset: full hairlines, as iOS draws them).
+    // Separators are lighter than the frame, so rows read as one group (inset: full-strength hairlines).
     g.save();
     if (!inset) g.globalAlpha *= 0.7;
     g.fillStyle = theme.colors.line;
     const rows = (box.data as { rows?: ListRow[] } | undefined)?.rows ?? [];
-    // Each starts where a row's text does: the row below's, or in an inset list the row above's, as iOS ends each row with its own.
+    // Each starts where a row's text does: the row below's, or in an inset list the row above's, so each row ends with its own.
     rows.slice(1).forEach((r, i) => {
       const x = inset ? rows[i]!.inset : r.inset;
       g.fillRect(box.x + x, r.y, box.w - x, 1);
@@ -700,7 +700,7 @@ list-item "Groceries" detail="Food" trailing="$142"
     box.h = y - box.y + padY;
     // On a phone a pressable row is a comfortable tap: it grows to ITEM_TAP, its text in the middle
     // (a row with elements under its title is taller than that already, so it only grows at the bottom).
-    // Every row of an inset (iOS) list is that tall, pressable or not, on any screen.
+    // Every row of an inset list is that tall, pressable or not, on any screen.
     if ((isInset(t) || (p.has("on") && ctx.screenWidth() < PHONE_WIDTH)) && box.h < ITEM_TAP) {
       if (!below) data.top = padY + (ITEM_TAP - box.h) / 2;
       box.h = ITEM_TAP;

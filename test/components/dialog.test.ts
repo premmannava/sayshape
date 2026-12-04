@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dialog } from "../../src/components/dialog";
-import { render } from "../../src/testing";
+import { render } from "../teal";
 import { lightTheme } from "../../src/theme";
 
 const SPEC = `state confirm=false deleted=0 closed=0

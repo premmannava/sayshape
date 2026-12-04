@@ -1,6 +1,6 @@
 /*
  * "Editorial meets developer studio": warm paper, deep navy ink, coral for
- * emphasis and SayShape's teal for links and focus. The site stays quiet so
+ * emphasis and SayShape's blue (its default theme's accent) for links and focus. The site stays quiet so
  * the interfaces the engine draws (each in its own look) are the loudest
  * things on a page. Dark mode is its own navy palette, not an inversion.
  */
@@ -20,14 +20,14 @@
   --vp-c-border: #d6cfc3;
   --vp-c-gutter: #ece7de;
 
-  --vp-c-brand-1: #0e766c;
-  --vp-c-brand-2: #0a5f57;
-  --vp-c-brand-3: #0e766c;
-  --vp-c-brand-soft: rgba(14, 118, 108, 0.12);
+  --vp-c-brand-1: #0066cc;
+  --vp-c-brand-2: #0055b3;
+  --vp-c-brand-3: #0066cc;
+  --vp-c-brand-soft: rgba(0, 102, 204, 0.12);
   /* Code blocks sit on white with a border: the highlighting theme's colors need it for 4.5:1. */
   --vp-code-block-bg: #ffffff;
-  --vp-code-color: #0a5f57;
-  --vp-code-bg: rgba(14, 118, 108, 0.09);
+  --vp-code-color: #0055b3;
+  --vp-code-bg: rgba(0, 102, 204, 0.09);
 
   --vp-button-brand-bg: #171b32;
   --vp-button-brand-hover-bg: #2a3050;
@@ -87,7 +87,7 @@
   --sayshape-shadow: 0 1px 0 rgba(23, 27, 50, 0.05), 0 14px 32px -20px rgba(23, 27, 50, 0.35);
 
   /* Spec highlighting (spec view and playground editor) */
-  --tk-tag: #0e766c;
+  --tk-tag: #0066cc;
   --tk-kw: #171b32;
   --tk-prop: #4e5268;
   --tk-str: #9a4b12;
@@ -107,13 +107,13 @@
   --vp-c-border: #353a4f;
   --vp-c-gutter: #0c0e15;
 
-  --vp-c-brand-1: #5cc9bb;
-  --vp-c-brand-2: #86d9ce;
-  --vp-c-brand-3: #5cc9bb;
-  --vp-c-brand-soft: rgba(92, 201, 187, 0.14);
-  --vp-code-color: #86d9ce;
+  --vp-c-brand-1: #0a84ff;
+  --vp-c-brand-2: #409cff;
+  --vp-c-brand-3: #0a84ff;
+  --vp-c-brand-soft: rgba(10, 132, 255, 0.14);
+  --vp-code-color: #409cff;
   --vp-code-block-bg: #151823;
-  --vp-code-bg: rgba(92, 201, 187, 0.1);
+  --vp-code-bg: rgba(10, 132, 255, 0.1);
 
   --vp-button-brand-bg: #f2efe8;
   --vp-button-brand-hover-bg: #ffffff;
@@ -147,7 +147,7 @@
   --sayshape-hl: var(--ss-mark-soft);
   --sayshape-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 16px 40px -20px rgba(0, 0, 0, 0.7);
 
-  --tk-tag: #5cc9bb;
+  --tk-tag: #409cff;
   --tk-kw: #f2efe8;
   --tk-prop: #c9c7d3;
   --tk-str: #f2b37b;

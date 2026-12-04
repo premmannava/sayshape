@@ -69,7 +69,7 @@ const frame = computed(() => {
   const f = frameColors(accent.value, page.value.bg);
   return f ? { "--chat-fill": f.fill, "--chat-on-fill": f.onFill, "--chat-focus": f.fill } : {};
 });
-const swatch = computed(() => accent.value ?? normalizeHex(theme.value.colors.accent) ?? "#176f69");
+const swatch = computed(() => accent.value ?? normalizeHex(theme.value.colors.accent) ?? "#0066cc");
 function pickAccent(e: Event) {
   accent.value = normalizeHex((e.target as HTMLInputElement).value);
 }

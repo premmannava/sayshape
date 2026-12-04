@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_INPUT_LINES } from "../src/components/input";
-import { render } from "../src/testing";
+import { render } from "./teal";
 import { lightTheme } from "../src/theme";
 
 const FORM = `state name="" email="" seats=null note="" pw="" sent=0

@@ -32,8 +32,9 @@ async function main(): Promise<void> {
   const visual = scene ? sceneSamples[scene] : cases.find((c) => c.name === name);
   if (!visual) throw new Error(`No visual case named "${scene ?? name}"`);
 
-  const themes = { light: lightTheme, dark: darkTheme, "studio-light": studioLightTheme, "studio-dark": studioDarkTheme, "system-light": systemLightTheme, "system-dark": systemDarkTheme };
-  const theme = themes[(params.get("theme") ?? "light") as keyof typeof themes] ?? lightTheme;
+  // light and dark are SayShape's default (the system theme), so the baselines show what hosts get; Teal by name.
+  const themes = { light: systemLightTheme, dark: systemDarkTheme, "teal-light": lightTheme, "teal-dark": darkTheme, "studio-light": studioLightTheme, "studio-dark": studioDarkTheme, "system-light": systemLightTheme, "system-dark": systemDarkTheme };
+  const theme = themes[(params.get("theme") ?? "light") as keyof typeof themes] ?? systemLightTheme;
   // The root has no surface of its own, so the page shows through: use the theme's.
   document.body.style.background = theme.colors.surface;
   // Canvas text doesn't trigger web font loading, so load every weight first.

@@ -7,8 +7,11 @@
 import { darkTheme, extendTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../../src/theme";
 import { colorList, contrast, deriveSeries, effectiveAccent, luminance, mix, over, TEXT_CONTRAST, UI_CONTRAST } from "./color";
 
-/** "system" is the Apple-style preset; following the device's light or dark is the System Mode, a separate setting. */
+/** "system" is the System preset; following the device's light or dark is the System Mode, a separate setting. */
 export type PresetId = "teal" | "purple" | "blue" | "neutral" | "studio" | "system";
+
+/** The preset used when nobody picks one: the system theme, SayShape's default. */
+export const DEFAULT_PRESET: PresetId = "system";
 export type Mode = "light" | "dark" | "system";
 export type Scheme = "light" | "dark";
 type Colors = Partial<Theme["colors"]>;
@@ -19,7 +22,7 @@ export interface Preset {
   /**
    * The themes it starts from: SayShape's own (lightTheme and darkTheme) unless it says otherwise.
    * Studio has its own font, corners and colors, so it starts from studioLightTheme and studioDarkTheme;
-   * System (Apple-style) has its own font, shapes and colors, so it starts from systemLightTheme and systemDarkTheme.
+   * System has its own font, shapes and colors, so it starts from systemLightTheme and systemDarkTheme.
    */
   base?: "studio" | "system";
   /** Changes to the base's light and dark colors. Teal changes nothing: it is SayShape's default. */
@@ -50,8 +53,8 @@ export const PRESETS: readonly Preset[] = [
   },
   // Inter, rounder corners and an indigo-to-violet accent, as its own pair of themes.
   { id: "studio", label: "Studio", base: "studio", light: {}, dark: {} },
-  // The look of Apple's own interfaces (the device's font, continuous corners, pill buttons, inset lists), as its own pair.
-  { id: "system", label: "System (Apple-style)", base: "system", light: {}, dark: {} },
+  // A clean, native-feeling look (the device's font, continuous corners, pill buttons, inset lists), as its own pair.
+  { id: "system", label: "System", base: "system", light: {}, dark: {} },
 ];
 
 export const presetById = (id: string): Preset | undefined => PRESETS.find((p) => p.id === id);

@@ -23,7 +23,7 @@ import { type PointerInfo, type TextLayerHost, type TextLine } from "../text-lay
 import { LineSelection, lineAtPoint, nearestLine } from "../text-layer/selection";
 import { blockBounds, ClickCounter, wordBounds } from "../text-layer/gesture";
 import { isVisible, walkBoxes } from "../layout";
-import { lightTheme, type Theme } from "../theme";
+import { defaultTheme, type Theme } from "../theme";
 import type { Box, Diagnostic, HitRegion, SayShapeNode, Value } from "../types";
 import { ensurePath2D, FakeCanvas, type DrawOp } from "./canvas";
 
@@ -251,7 +251,7 @@ export function render(spec: string, opts: RenderOptions = {}): Rendered {
     accessibility,
     selectText: opts.selectText === false ? false : layer,
     components: opts.components ?? coreComponents,
-    theme: opts.theme ?? lightTheme,
+    theme: opts.theme ?? defaultTheme(),
     width: opts.width ?? 600,
     padding: opts.padding,
     animate: opts.animate ?? false,
