@@ -20,7 +20,7 @@ import type { PartSemantics } from "../a11y/semantics";
 import type { PopupState } from "../popup";
 import type { Box, SayShapeNode } from "../types";
 import { MOTION } from "../design";
-import { fitText } from "./input";
+import { buttonRadius, fitText } from "./input";
 import { fillTint, iconProblems, iconProp, textWidth } from "./util";
 
 export const MAX_MENU_ITEMS = 20;
@@ -147,7 +147,9 @@ export const menu: ComponentDef = {
     const primary = p.oneOf("variant", ["secondary", "primary"], "secondary") === "primary" && !disabled;
     const open = ctx.isPopupOpen(box.node);
     const hover = ctx.tween(box.node, "menu:hover", !disabled && ctx.isHovered(box.node) ? 1 : 0, MOTION.hover);
-    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.md);
+    // The trigger is a button, shaped like one.
+    const radius = buttonRadius(theme, box.h - 1);
+    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, radius);
     g.fillStyle = primary ? c.accent : c.raised;
     g.fill();
     if (!primary) {
@@ -156,7 +158,7 @@ export const menu: ComponentDef = {
       g.stroke();
     }
     if (hover > 0 || open) {
-      ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.md);
+      ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, radius);
       fillTint(g, primary ? c.onAccent : c.ink, 0.06 * Math.max(hover, open ? 1 : 0));
     }
     const ink = disabled ? c.muted : primary ? c.onAccent : c.ink;
@@ -189,7 +191,7 @@ export const menu: ComponentDef = {
       }
     }
     if (ctx.isFocused(box.node)) {
-      ctx.roundRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4, theme.radius.md + 2);
+      ctx.roundRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4, theme.shapes?.buttons === "pill" ? (box.h + 4) / 2 : theme.radius.md + 2);
       g.strokeStyle = c.focus;
       g.lineWidth = 2;
       g.stroke();
