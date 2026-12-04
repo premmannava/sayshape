@@ -91,7 +91,7 @@ describe("hero: splitting the dinner bill", () => {
 
   it("the shares always add up to the bill plus tip, to the cent", () => {
     const r = show(heroSpec, 340);
-    for (const tip of [15, 17, 18, 19, 23, 25]) {
+    for (let tip = 15; tip <= 25; tip++) {
       r.set("tip", tip);
       for (const flip of [3, 0, 1, 4, 2]) {
         toggle(r, flip);
