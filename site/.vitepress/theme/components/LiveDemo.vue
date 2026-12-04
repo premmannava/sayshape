@@ -18,8 +18,6 @@ const root = ref<HTMLElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
 const dark = ref(false);
 const theme = computed(() => resolveTheme(props.look.preset, props.look.scheme ?? (dark.value ? "dark" : "light"), props.look.accent ? [props.look.accent] : null).theme);
-/** The surface behind the canvas takes the look's own page color, so a dark look sits on dark. */
-const surface = computed(() => theme.value.colors.surface);
 
 let observer: MutationObserver | null = null;
 onMounted(() => {
@@ -54,14 +52,14 @@ defineExpose({ sayshape, reset: () => sayshape.value?.setSpec(props.spec, { rese
 </script>
 
 <template>
-  <div ref="root" class="live" :style="{ background: surface }">
+  <div ref="root" class="live">
     <div class="sayshape-canvas-wrap"><canvas ref="canvas" :aria-label="label"></canvas></div>
     <p v-if="failed" class="live-failed">This demo couldn't start: {{ failed }}</p>
   </div>
 </template>
 
 <style scoped>
-.live { border-radius: inherit; padding: clamp(14px, 2.2vw, 24px); transition: background 0.3s }
+.live { border-radius: inherit }
 .live canvas { display: block }
 .live canvas:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; border-radius: 6px }
 @media (max-width: 560px) { .live { padding: 10px } }
