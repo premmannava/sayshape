@@ -43,65 +43,28 @@ Coding agents such as Claude Code, Codex and Antigravity call the server's tools
 
 ## Install
 
-The server is on npm as [`sayshape-mcp`](https://www.npmjs.com/package/sayshape-mcp). You need Node.js 20 or later; `npx` downloads it the first time. Which setup you need depends on your app:
+You need Node.js 20 or later. In a terminal, run:
+
+```bash
+npx -y sayshape-mcp install
+```
+
+It finds the AI apps on your computer, asks which to set up (all of them, unless you pick), adds SayShape to each, and tells you what it changed and what to do next, usually restarting the app. It knows Claude Desktop, Claude Code, Codex, Cursor, VS Code (with GitHub Copilot) and Antigravity. Claude on the web and ChatGPT [connect to an address instead](#hosted).
+
+- **One app:** `npx -y sayshape-mcp install cursor`. The names are `claude-desktop`, `claude-code`, `codex`, `cursor`, `vscode` and `antigravity`.
+- **No question:** add `--yes` to set up every app it finds.
+- **Your files are safe:** it reads each config file and adds one `sayshape` entry beside what's there. The original is saved next to it (`….sayshape-backup`) before the first change. A file that isn't valid JSON, or a `sayshape` entry you wrote yourself, is left as it is, with a message. Run it twice and it says it's already set up.
+- **Take it out:** `npx -y sayshape-mcp uninstall` removes the `sayshape` entry and nothing else.
+
+What you see depends on the app:
 
 | Your app | Where the server runs | What you see |
 |---|---|---|
 | Claude Desktop, VS Code, Goose and other MCP Apps clients | On your computer | The interface, inside the chat |
 | Claude on the web and phone, ChatGPT | At SayShape's public address, or one you host | The interface, inside the chat |
-| Claude Code, Codex, Antigravity | On your computer | A page the agent publishes or saves for you to open in a browser |
+| Claude Code, Codex, Antigravity | On your computer | A page the agent publishes or saves for you to open in a browser ([why](#coding-agents)) |
 
 Support differs between apps, versions and plans.
-
-### On your computer, inside the chat
-
-Add it to your chat app's MCP settings. In Claude Desktop that's Settings → Developer → Edit Config:
-
-```json
-{
-  "mcpServers": {
-    "sayshape": { "command": "npx", "args": ["-y", "sayshape-mcp"] }
-  }
-}
-```
-
-In VS Code, put it in `.vscode/mcp.json`:
-
-```json
-{
-  "servers": {
-    "sayshape": { "type": "stdio", "command": "npx", "args": ["-y", "sayshape-mcp"] }
-  }
-}
-```
-
-Then restart the app.
-
-### Coding agents: Claude Code, Codex, Antigravity {#coding-agent-setup}
-
-They add MCP servers in their own ways. The answer arrives as a page, not inside the chat ([what that means](#coding-agents)).
-
-**Claude Code**, in a terminal:
-
-```bash
-claude mcp add sayshape -- npx -y sayshape-mcp
-```
-
-**Codex**, in a terminal. It adds the server to `~/.codex/config.toml`:
-
-```bash
-codex mcp add sayshape -- npx -y sayshape-mcp
-```
-
-**Antigravity:** in the agent panel's **…** menu, choose **MCP Servers**, then **Manage MCP Servers**, then **View raw config**, and add this to `mcp_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "sayshape": { "command": "npx", "args": ["-y", "sayshape-mcp"] }
-  }
-}
-```
 
 ### Claude on the web and phone, and ChatGPT {#hosted}
 
@@ -127,6 +90,39 @@ npx -y sayshape-mcp@0.7.0 --http --host 0.0.0.0 --trust-proxy
 ```
 
 On Cloud Run, [`deploy/cloud-run/Dockerfile`](https://github.com/premmannava/sayshape/tree/main/deploy/cloud-run/Dockerfile) does this. Your address is then your host's address plus `/mcp`, such as `https://your-domain.example/mcp`; add it the same way. The [server's README](https://github.com/premmannava/sayshape/tree/main/mcp#host-it-publicly) explains each flag, the rate limit, the health check at `/`, and what the server logs. Don't add `--data` there: on a public address it would let anyone read the whole database, so the server refuses it.
+
+### Set it up by hand {#by-hand}
+
+For an app the installer doesn't know, or to see what it does, add the command `npx -y sayshape-mcp` as an MCP server in the app's settings.
+
+**Claude Desktop:** Settings → Developer → Edit Config (`claude_desktop_config.json`). **Cursor:** `~/.cursor/mcp.json`. **Antigravity:** in the agent panel's **…** menu, **MCP Servers**, then **Manage MCP Servers**, then **View raw config** (`mcp_config.json`). All three take:
+
+```json
+{
+  "mcpServers": {
+    "sayshape": { "command": "npx", "args": ["-y", "sayshape-mcp"] }
+  }
+}
+```
+
+**VS Code:** in GitHub Copilot's user file, `~/.copilot/mcp-config.json`, the same with `"type": "stdio"` in the entry, or for one project in `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "sayshape": { "type": "stdio", "command": "npx", "args": ["-y", "sayshape-mcp"] }
+  }
+}
+```
+
+**Claude Code** and **Codex**, in a terminal (Codex adds it to `~/.codex/config.toml`):
+
+```bash
+claude mcp add --scope user sayshape -- npx -y sayshape-mcp
+codex mcp add sayshape -- npx -y sayshape-mcp
+```
+
+Then restart the app.
 
 ### Options
 

@@ -230,7 +230,22 @@ This is a **source-level integration API**, not yet a published SDK. SayShape do
 
 ## Install
 
-You need Node.js 20 or later (22.13 or later for `--data`). `npx` downloads the server from npm the first time.
+You need Node.js 20 or later (22.13 or later for `--data`). In a terminal:
+
+```bash
+npx -y sayshape-mcp install
+```
+
+It finds the AI apps on this computer (Claude Desktop, Claude Code, Codex, Cursor, VS Code with GitHub Copilot, Antigravity), lists them, asks which to set up (all, by default), and adds a `sayshape` server that runs `npx -y sayshape-mcp` to each. Then it says what it changed and what to do next, usually restarting the app.
+
+- `install cursor` sets up one app (`claude-desktop`, `claude-code`, `codex`, `cursor`, `vscode`, `antigravity`); `--yes` skips the question.
+- Config files are parsed and merged, never rewritten from scratch: other servers and settings stay, the original is saved next to it (`….sayshape-backup`) before the first change, and a file that isn't valid JSON (or a `sayshape` entry of your own, with your own flags) is left alone with a message. Running it again says it's already set up.
+- Claude Code gets it for every folder (`claude mcp add --scope user`), and Codex through `codex mcp add`.
+- `npx -y sayshape-mcp uninstall` takes out the `sayshape` entry and nothing else.
+
+Where each app keeps its settings (from each app's docs): Claude Desktop, `claude_desktop_config.json` in `~/Library/Application Support/Claude`, `%APPDATA%\Claude` or `~/.config/Claude`; Cursor, `~/.cursor/mcp.json`; VS Code, GitHub Copilot's user file `~/.copilot/mcp-config.json` (or in `$COPILOT_HOME`); Antigravity, `~/.gemini/config/mcp_config.json`.
+
+To set it up by hand instead, or in another app, add the command `npx -y sayshape-mcp` as an MCP server.
 
 **Claude Desktop:** Settings → Developer → Edit Config, then add:
 
@@ -254,7 +269,9 @@ Quit Claude Desktop completely (Cmd+Q) and reopen it. If it can't find `npx`, us
 }
 ```
 
-**Apps that connect to a URL** (custom connectors in Claude on the web, ChatGPT developer mode): run it over HTTP and put it behind HTTPS (a reverse proxy or a tunnel). By default it listens only on 127.0.0.1; to host it for others, see [Host it publicly](#host-it-publicly).
+**Claude on the web and ChatGPT** connect to an address, not a program on your computer: add SayShape's public server, `https://mcp.sayshape.workers.dev/mcp`, as a custom connector (Claude) or an app in developer mode (ChatGPT). [The docs](https://premmannava.github.io/sayshape/docs/integration/mcp.html#hosted) say where.
+
+**To serve it at your own address**: run it over HTTP and put it behind HTTPS (a reverse proxy or a tunnel). By default it listens only on 127.0.0.1; to host it for others, see [Host it publicly](#host-it-publicly).
 
 ```bash
 npx -y sayshape-mcp --http 3001    # http://127.0.0.1:3001/mcp
