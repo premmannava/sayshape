@@ -88,7 +88,6 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
     <section class="section" aria-labelledby="examples-title">
       <div class="section-head">
         <h2 id="examples-title">Ask anything. See the answer.</h2>
-        <p>Each one is a real answer. Try the controls.</p>
       </div>
       <HomeShowcases />
     </section>
