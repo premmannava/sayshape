@@ -15,7 +15,7 @@
  *   again after it.
  */
 import { easeOut } from "../../ghost";
-import { mixColors, seriesColors } from "../../theme";
+import { mixColors, seriesColors, accentFillOf } from "../../theme";
 import {
   chartScale, chartSeries, flowLegend, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintLegend, paintSlotLabels, plotHeight,
   preciseText, slotLabels, labelRows, fieldTitle, tickLabels, traceLine, baselineGradient, type ChartGeometry, type ChartSlot, type Rect,
@@ -124,7 +124,7 @@ export const area: ChartKindDef = {
     const many = a.runs.length > 1;
     const palette = seriesColors(theme);
     // One series draws in the accent, as a line chart does.
-    const colorOf = (k: number) => (many ? palette[k % palette.length]! : c.accent);
+    const colorOf = (k: number) => (many ? palette[k % palette.length]! : accentFillOf(ctx.theme));
     const ox = box.x, oy = box.y;
     const base = g.globalAlpha;
     const fade = easeOut(reveal * 2.5);

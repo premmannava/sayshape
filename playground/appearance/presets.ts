@@ -1,13 +1,14 @@
 /**
  * The playground's style presets and how a preset, a mode and an optional
  * brand colors become a SayShape Theme. Themes are built with SayShape's own
- * extendTheme from a base pair (SayShape's light and dark themes, or Studio's),
+ * extendTheme from a base pair (SayShape's light and dark themes, Studio's or System's),
  * changing color tokens only.
  */
-import { darkTheme, extendTheme, lightTheme, studioDarkTheme, studioLightTheme, type Theme } from "../../src/theme";
+import { darkTheme, extendTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../../src/theme";
 import { colorList, contrast, deriveSeries, effectiveAccent, luminance, mix, over, TEXT_CONTRAST, UI_CONTRAST } from "./color";
 
-export type PresetId = "teal" | "purple" | "blue" | "neutral" | "studio";
+/** "system" is the Apple-style preset; following the device's light or dark is the System Mode, a separate setting. */
+export type PresetId = "teal" | "purple" | "blue" | "neutral" | "studio" | "system";
 export type Mode = "light" | "dark" | "system";
 export type Scheme = "light" | "dark";
 type Colors = Partial<Theme["colors"]>;
@@ -17,9 +18,10 @@ export interface Preset {
   label: string;
   /**
    * The themes it starts from: SayShape's own (lightTheme and darkTheme) unless it says otherwise.
-   * Studio has its own font, corners and colors, so it starts from studioLightTheme and studioDarkTheme.
+   * Studio has its own font, corners and colors, so it starts from studioLightTheme and studioDarkTheme;
+   * System (Apple-style) has its own font, shapes and colors, so it starts from systemLightTheme and systemDarkTheme.
    */
-  base?: "studio";
+  base?: "studio" | "system";
   /** Changes to the base's light and dark colors. Teal changes nothing: it is SayShape's default. */
   light: Colors;
   dark: Colors;
@@ -48,17 +50,23 @@ export const PRESETS: readonly Preset[] = [
   },
   // Inter, rounder corners and an indigo-to-violet accent, as its own pair of themes.
   { id: "studio", label: "Studio", base: "studio", light: {}, dark: {} },
+  // The look of Apple's own interfaces (the device's font, continuous corners, pill buttons, inset lists), as its own pair.
+  { id: "system", label: "System (Apple-style)", base: "system", light: {}, dark: {} },
 ];
 
 export const presetById = (id: string): Preset | undefined => PRESETS.find((p) => p.id === id);
 
-/** The light or dark theme a preset changes: SayShape's own, or Studio's for Studio. */
-export const baseTheme = (scheme: Scheme, preset?: Preset): Theme =>
-  preset?.base === "studio" ? (scheme === "dark" ? studioDarkTheme : studioLightTheme) : scheme === "dark" ? darkTheme : lightTheme;
+const BASES = {
+  default: { light: lightTheme, dark: darkTheme, names: { light: "lightTheme", dark: "darkTheme" } },
+  studio: { light: studioLightTheme, dark: studioDarkTheme, names: { light: "studioLightTheme", dark: "studioDarkTheme" } },
+  system: { light: systemLightTheme, dark: systemDarkTheme, names: { light: "systemLightTheme", dark: "systemDarkTheme" } },
+} as const;
+
+/** The light or dark theme a preset changes: SayShape's own, or the preset's own pair (Studio's, System's). */
+export const baseTheme = (scheme: Scheme, preset?: Preset): Theme => BASES[preset?.base ?? "default"][scheme];
 
 /** The name sayshape exports a preset's base theme under, for code that sets it up. */
-export const baseThemeName = (scheme: Scheme, preset?: Preset): string =>
-  preset?.base === "studio" ? (scheme === "dark" ? "studioDarkTheme" : "studioLightTheme") : scheme === "dark" ? "darkTheme" : "lightTheme";
+export const baseThemeName = (scheme: Scheme, preset?: Preset): string => BASES[preset?.base ?? "default"].names[scheme];
 
 export interface Resolved {
   theme: Theme;
@@ -112,7 +120,7 @@ export function resolveTheme(presetId: PresetId, scheme: Scheme, colors: readonl
   }
   // Keep only real differences, so the default exports as nothing to change.
   for (const k of Object.keys(changes) as Array<keyof Theme["colors"]>) {
-    if (changes[k]?.toLowerCase() === base.colors[k].toLowerCase()) delete changes[k];
+    if (changes[k]?.toLowerCase() === base.colors[k]?.toLowerCase()) delete changes[k];
   }
   return { theme: extendTheme(base, { colors: changes }), changes, requestedAccent: given[0] ?? null, accentAdjusted };
 }

@@ -23,7 +23,7 @@
 import type { PaintContext } from "../../component";
 import { easeOut, staggered } from "../../ghost";
 import { fieldOf, isList, isRecord } from "../../data";
-import { seriesColors, SERIES_COUNT } from "../../theme";
+import { seriesColors, SERIES_COUNT, accentFillOf } from "../../theme";
 import type { Value } from "../../types";
 import {
   chartScale, fieldTitle, fit, flowLegend, header, labelOf, MAX_CHART_ITEMS, numberAt, paintAxisGrid, plotHeight, preciseText, tickLabels,
@@ -247,7 +247,7 @@ export const scatter: ChartKindDef = {
     const ox = box.x, oy = box.y;
     const base = g.globalAlpha;
     const palette = seriesColors(theme);
-    const colorOf = (k: number) => (k < 0 ? c.accent : palette[k % palette.length]!);
+    const colorOf = (k: number) => (k < 0 ? accentFillOf(ctx.theme) : palette[k % palette.length]!);
     const fade = easeOut(reveal * 2.5);
 
     g.globalAlpha = base * fade;

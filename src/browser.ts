@@ -19,6 +19,6 @@
 export { SayShape } from "./engine";
 export { coreComponents } from "./components";
 export { sceneComponents } from "./components/scene";
-export { lightTheme, darkTheme, studioLightTheme, studioDarkTheme, extendTheme, type Theme } from "./theme";
+export { lightTheme, darkTheme, studioLightTheme, studioDarkTheme, systemLightTheme, systemDarkTheme, accentFillOf, extendTheme, type Theme } from "./theme";
 export { parse } from "./parser";
 export { Registry } from "./registry";

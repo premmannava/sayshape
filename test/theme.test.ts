@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { darkTheme, extendTheme, forcedColorsTheme, isDarkTheme, lightTheme, mixColors, parseColor, seriesColors, sliceColors, studioDarkTheme, studioLightTheme, themeFromCSS } from "../src/theme";
+import { darkTheme, extendTheme, forcedColorsTheme, isDarkTheme, lightTheme, mixColors, parseColor, seriesColors, sliceColors, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, themeFromCSS, accentFillOf } from "../src/theme";
 import type { Theme } from "../src/theme";
 
 const luma = (c: string) => { const [r, g, b] = parseColor(c)!; return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -111,12 +111,12 @@ const minApart = (colors: string[], vision: Vision) => {
   return m;
 };
 
-describe.each([["light", lightTheme], ["dark", darkTheme]] as Array<[string, Theme]>)("%s chart palette", (_name, theme) => {
+describe.each([["light", lightTheme], ["dark", darkTheme], ["system light", systemLightTheme], ["system dark", systemDarkTheme]] as Array<[string, Theme]>)("%s chart palette", (_name, theme) => {
   const series = seriesColors(theme);
   const c = theme.colors;
 
-  it("keeps series 1 as the accent", () => {
-    expect(c.series1).toBe(c.accent);
+  it("keeps series 1 as the accent (its fill version, where the theme has one)", () => {
+    expect(c.series1).toBe(accentFillOf(theme));
   });
 
   it("reaches 3:1 against the surface and the raised card", () => {
@@ -151,7 +151,7 @@ describe.each([["light", lightTheme], ["dark", darkTheme]] as Array<[string, The
 
 describe("warnFill", () => {
   it("is a brighter warn for fills, in every theme", () => {
-    for (const t of [lightTheme, darkTheme, studioLightTheme, studioDarkTheme]) {
+    for (const t of [lightTheme, darkTheme, studioLightTheme, studioDarkTheme, systemLightTheme, systemDarkTheme]) {
       const { warn, warnFill, surface, raised } = t.colors;
       expect(warnFill, t.name).not.toBe(warn);
       for (const bg of [surface, raised]) expect(contrastOf(warnFill, bg), `${t.name} warnFill on ${bg}`).toBeGreaterThanOrEqual(isDarkTheme(t) ? 3 : 2.9);
@@ -160,5 +160,34 @@ describe("warnFill", () => {
   it("turns into a system color in forced-colors mode", () => {
     const system: Record<string, string> = { Canvas: "rgb(0, 0, 0)", CanvasText: "rgb(255, 255, 255)", Highlight: "rgb(26, 235, 255)", HighlightText: "rgb(0, 0, 0)", GrayText: "rgb(63, 242, 63)" };
     expect(forcedColorsTheme(lightTheme, (n) => system[n]!).colors.warnFill).toBe("rgb(255, 255, 255)");
+  });
+});
+
+describe("accentFill", () => {
+  it("falls back to the accent where a theme has none", () => {
+    expect(accentFillOf(lightTheme)).toBe(lightTheme.colors.accent);
+    expect(accentFillOf(systemLightTheme)).toBe("#007AFF");
+    expect(accentFillOf(systemDarkTheme)).toBe(systemDarkTheme.colors.accent);
+  });
+  it("needs only 3:1, where white on it would fail as a label: that's why the accent stays deeper", () => {
+    const { accentFill, accent, onAccent, surface, raised } = systemLightTheme.colors;
+    for (const bg of [surface, raised]) expect(contrastOf(accentFill!, bg)).toBeGreaterThanOrEqual(3);
+    expect(contrastOf(onAccent, accentFill!)).toBeLessThan(4.5);
+    expect(contrastOf(onAccent, accent)).toBeGreaterThanOrEqual(4.5);
+  });
+  it("goes with a rebrand that names only the accent, and series 1 follows the new accent", () => {
+    const t = extendTheme(systemLightTheme, { colors: { accent: "#8A2BE2" } });
+    expect(t.colors.accentFill).toBeUndefined();
+    expect(accentFillOf(t)).toBe("#8A2BE2");
+    expect(t.colors.series1).toBe("#8A2BE2");
+    const both = extendTheme(systemLightTheme, { colors: { accent: "#5B2A86", accentFill: "#8A2BE2" } });
+    expect(both.colors.series1).toBe("#8A2BE2");
+  });
+  it("leaves the theme alone when something else changes", () => {
+    expect(extendTheme(systemLightTheme, { colors: { surface: "#FFFFFF" } }).colors.accentFill).toBe("#007AFF");
+  });
+  it("turns into the system highlight in forced-colors mode", () => {
+    const system: Record<string, string> = { Canvas: "rgb(0, 0, 0)", CanvasText: "rgb(255, 255, 255)", Highlight: "rgb(26, 235, 255)", HighlightText: "rgb(0, 0, 0)", GrayText: "rgb(63, 242, 63)" };
+    expect(accentFillOf(forcedColorsTheme(systemLightTheme, (n) => system[n]!))).toBe("rgb(26, 235, 255)");
   });
 });

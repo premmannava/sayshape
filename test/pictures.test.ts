@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coreComponents, darkTheme, forcedColorsTheme, languageGuide, lightTheme, parse, Registry, studioDarkTheme, studioLightTheme, type Theme } from "../src";
+import { coreComponents, darkTheme, forcedColorsTheme, languageGuide, lightTheme, parse, Registry, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src";
 import { PICTURE_PROPS } from "../src/component";
 import { pictureRadius, ZOOM_MS, ZOOM_TO } from "../src/components/media";
 import { applyLook, LOOK_OPTIONS, LOOK_PROPS, type Look } from "../src/look";
@@ -147,7 +147,7 @@ describe("pictures: crop and shape", () => {
 });
 
 describe("pictures: words over a photo", () => {
-  const BASE = [["light", lightTheme], ["dark", darkTheme], ["studio-light", studioLightTheme], ["studio-dark", studioDarkTheme]] as Array<[string, Theme]>;
+  const BASE = [["light", lightTheme], ["dark", darkTheme], ["studio-light", studioLightTheme], ["studio-dark", studioDarkTheme], ["system-light", systemLightTheme], ["system-dark", systemDarkTheme]] as Array<[string, Theme]>;
   const LOOKS: Look[] = [
     ...LOOK_PROPS.flatMap((p) => Object.keys(LOOK_OPTIONS[p]).map((o) => ({ [p]: o }) as Look)),
     { mood: "bold", type: "editorial", shape: "round", density: "airy" },

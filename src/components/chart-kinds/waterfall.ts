@@ -17,6 +17,7 @@
  * - The scale always includes 0, like a bar chart.
  */
 import { easeOut, staggered } from "../../ghost";
+import { accentFillOf } from "../../theme";
 import {
   barPath, chartData, preciseText, chartScale, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintPremiumBar, paintSlotLabels, plotHeight,
   slotLabels, labelRows, tickLabels, valueStyle, valueText, type ChartGeometry, type ChartSlot, type Format, type Rect,
@@ -180,14 +181,14 @@ export const waterfall: ChartKindDef = {
       const full = s.bars?.[0];
       const bar = w.bars[i];
       if (!full || !bar) return;
-      const color = bar.tone === "total" ? c.accent : bar.tone === "down" ? c.bad : c.good;
+      const color = bar.tone === "total" ? accentFillOf(ctx.theme) : bar.tone === "down" ? c.bad : c.good;
       // A rise grows up from where it starts; a fall grows down.
       const up = bar.rising;
       const grow = reveal < 1 ? staggered(reveal, i, n) : 1;
       const h = ctx.tween(box.node, `waterfall:${i}`, full.h, 440) * grow;
       if (h <= 0.25) return;
       const b = { x: full.x, y: up ? full.y + full.h - h : full.y, w: full.w, h };
-      barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(5, b.w / 2, b.h), up);
+      barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(5, b.w / 2, b.h), up, ctx.theme.shapes?.corners);
       const over = !!hot && hot.x - ox >= full.x && hot.x - ox <= full.x + full.w && hot.y - oy >= full.y && hot.y - oy <= full.y + full.h;
       paintPremiumBar(ctx, { x: ox + b.x, y: oy + b.y, w: b.w, h: b.h }, color, up ? "up" : "down", ctx.tween(box.node, `waterfall:hover:${i}`, over ? 1 : 0, 165));
       if (bar.label) {

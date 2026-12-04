@@ -527,16 +527,23 @@ export const list: ComponentDef = {
   layout(box, ctx) {
     // A list-item brings its own padding; anything else gets the same, so every row lines up.
     const { listPadX: padX, listPadY: padY } = sizesOf(ctx.theme);
+    const inset = isInset(ctx.theme);
     const place = () => {
       const rows: ListRow[] = [];
       box.children.length = 0;
       let y = box.y;
       for (const k of ctx.visibleChildren(box.node)) {
         const own = k.type === "list-item";
-        const kb = own ? ctx.layout(k, box.x, y, box.w) : ctx.layout(k, box.x + padX, y + padY, box.w - padX * 2);
+        let kb = own ? ctx.layout(k, box.x, y, box.w) : ctx.layout(k, box.x + padX, y + padY, box.w - padX * 2);
+        // Inset (iOS) rows are a comfortable tap however short their content: a short one sits in the middle of ITEM_TAP.
+        let h = own ? kb.h : kb.h + padY * 2;
+        if (inset && !own && h < ITEM_TAP) {
+          kb = ctx.layout(k, box.x + padX, y + (ITEM_TAP - kb.h) / 2, box.w - padX * 2);
+          h = ITEM_TAP;
+        }
         box.children.push(kb);
         rows.push({ y, inset: padX + (own ? ((kb.data as { iconW?: number } | undefined)?.iconW ?? 0) : 0) });
-        y += own ? kb.h : kb.h + padY * 2;
+        y += h;
       }
       box.data = { rows };
       box.h = y - box.y;
@@ -556,26 +563,48 @@ export const list: ComponentDef = {
     const { g, theme } = ctx;
     // Hairline: no panel, only the frame drawn over the rows.
     if (theme.surfaces === "lines") return;
-    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.md);
+    const inset = isInset(theme);
+    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, inset ? theme.radius.lg : theme.radius.md);
     g.fillStyle = theme.colors.raised;
+    if (!inset) {
+      g.fill();
+      return;
+    }
+    // Inset (iOS grouped): the rows sit on one raised card, with a card's close shadow and faint wide one.
+    g.save();
+    g.shadowColor = theme.colors.shadow;
+    g.shadowBlur = 10;
+    g.shadowOffsetY = 2;
     g.fill();
+    g.shadowBlur = 1;
+    g.shadowOffsetY = 1;
+    g.fill();
+    g.restore();
   },
   paintOver(box, ctx) {
     const { g, theme } = ctx;
-    // Separators are lighter than the frame, so rows read as one group.
+    const inset = isInset(theme);
+    // Separators are lighter than the frame, so rows read as one group (inset: full hairlines, as iOS draws them).
     g.save();
-    g.globalAlpha *= 0.7;
+    if (!inset) g.globalAlpha *= 0.7;
     g.fillStyle = theme.colors.line;
     const rows = (box.data as { rows?: ListRow[] } | undefined)?.rows ?? [];
-    rows.slice(1).forEach((r) => g.fillRect(box.x + r.inset, r.y, box.w - r.inset, 1));
+    // Each starts where a row's text does: the row below's, or in an inset list the row above's, as iOS ends each row with its own.
+    rows.slice(1).forEach((r, i) => {
+      const x = inset ? rows[i]!.inset : r.inset;
+      g.fillRect(box.x + x, r.y, box.w - x, 1);
+    });
     g.restore();
     if (box.data?.embeddedInCard) return;
-    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.md);
+    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, inset ? theme.radius.lg : theme.radius.md);
     g.strokeStyle = theme.colors.line;
     g.lineWidth = 1;
     g.stroke();
   },
 };
+
+/** The theme's lists are inset grouped (theme.shapes.lists, the system theme): one raised card, every row at least ITEM_TAP tall. */
+const isInset = (theme: Theme) => theme.shapes?.lists === "inset";
 
 /** Between the title and the detail when they share a line (theme.listInline). */
 const ITEM_INLINE_GAP = 10;
@@ -671,7 +700,8 @@ list-item "Groceries" detail="Food" trailing="$142"
     box.h = y - box.y + padY;
     // On a phone a pressable row is a comfortable tap: it grows to ITEM_TAP, its text in the middle
     // (a row with elements under its title is taller than that already, so it only grows at the bottom).
-    if (p.has("on") && ctx.screenWidth() < PHONE_WIDTH && box.h < ITEM_TAP) {
+    // Every row of an inset (iOS) list is that tall, pressable or not, on any screen.
+    if ((isInset(t) || (p.has("on") && ctx.screenWidth() < PHONE_WIDTH)) && box.h < ITEM_TAP) {
       if (!below) data.top = padY + (ITEM_TAP - box.h) / 2;
       box.h = ITEM_TAP;
     }
@@ -702,7 +732,8 @@ list-item "Groceries" detail="Food" trailing="$142"
       const highlight = ctx.tween(box.node, "list:hover", hovered ? 1 : 0, MOTION.hover);
       const pressed = ctx.tween(box.node, "list:press", ctx.isPressed(box.node) ? 1 : 0, MOTION.press);
       if (highlight || pressed) {
-        ctx.roundRect(box.x + 2, box.y + 1, box.w - 4, box.h - 2, theme.radius.sm);
+        // Inset lists: the card's own corner, 2 px in, so the first and last rows' tint stays inside the card.
+        ctx.roundRect(box.x + 2, box.y + 1, box.w - 4, box.h - 2, isInset(theme) ? Math.max(theme.radius.sm, theme.radius.lg - 2) : theme.radius.sm);
         fillTint(g, c.ink, 0.03 * highlight + 0.045 * pressed);
       }
     }

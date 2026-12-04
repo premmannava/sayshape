@@ -156,7 +156,7 @@ export interface PaintContext {
    * reach, trimmed where it would cover a neighbour's drawn box, while the focus
    * ring and handlers keep the box as drawn. Wider, the region is the box.
    */
-  addHit(box: Box, opts?: { detail?: unknown; focusable?: boolean; drags?: boolean; claimsSwipe?: boolean; reach?: number }): void;
+  addHit(box: Box, opts?: { detail?: unknown; focusable?: boolean; drags?: boolean; claimsSwipe?: boolean; reach?: number; ringRadius?: number }): void;
   hover: HitTarget | null;
   /** Pointer position in canvas CSS pixels, or null when outside. */
   pointer: { x: number; y: number } | null;

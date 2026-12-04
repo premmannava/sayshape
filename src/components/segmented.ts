@@ -101,15 +101,43 @@ text "Showing the {lower(view)}" tone=muted`,
     const { cells, font, width } = box.data as { cells: Array<{ option: string; x: number; w: number }>; font: string; width: number };
     const chosen = p.bound();
     const current = cells.find((cell) => isOption(cell.option, chosen))?.option ?? cells[0]?.option;
+    const ios = theme.shapes?.controls === "ios";
+    const dark = isDarkTheme(theme);
     ctx.roundRect(box.x, box.y, width, H, theme.radius.md);
-    fillTint(g, c.ink, 0.06);
+    // iOS: a grey track, a touch stronger on dark, as Apple's own.
+    if (ios) fillTint(g, c.muted, dark ? 0.24 : 0.12);
+    else fillTint(g, c.ink, 0.06);
     g.font = font;
     g.textAlign = "center";
     g.textBaseline = "middle";
     for (const cell of cells) {
       const on = cell.option === current;
       const part = partBox(box, box.x + cell.x, box.y + INSET, cell.w, H - INSET * 2);
-      if (on) {
+      if (on && ios) {
+        // iOS: a raised thumb, white (on dark a grey lifted toward the ink) with a soft two-layer shadow.
+        const tileX = ctx.tween(box.node, "segmented:x", part.x, MOTION.navigation);
+        const tileW = ctx.tween(box.node, "segmented:w", part.w, MOTION.navigation);
+        for (const [blur, offsetY] of [[8, 3], [1, 1]] as const) {
+          ctx.roundRect(tileX, part.y, tileW, part.h, Math.max(2, theme.radius.md - INSET));
+          g.save();
+          g.shadowColor = c.shadow;
+          g.shadowBlur = blur;
+          g.shadowOffsetY = offsetY;
+          g.fillStyle = c.raised;
+          g.fill();
+          g.restore();
+        }
+        if (dark) fillTint(g, c.ink, 0.3);
+        else {
+          // A hairline edge keeps the white thumb apart from a white card around the track.
+          g.save();
+          g.globalAlpha *= 0.8;
+          g.lineWidth = 1;
+          g.strokeStyle = c.line;
+          g.stroke();
+          g.restore();
+        }
+      } else if (on) {
         // The chosen option is a small raised tile: lighter than the track in both themes.
         const tileX = ctx.tween(box.node, "segmented:x", part.x, MOTION.navigation);
         const tileW = ctx.tween(box.node, "segmented:w", part.w, MOTION.navigation);
@@ -148,7 +176,9 @@ text "Showing the {lower(view)}" tone=muted`,
           fillTint(g, c.ink, 0.05 * hover);
         }
       }
-      g.fillStyle = on ? c.ink : c.muted;
+      // iOS: every label in ink, the chosen one heavier (each is measured at that weight).
+      if (ios) g.font = on ? font : themeFont(theme, 500, 13);
+      g.fillStyle = on || ios ? c.ink : c.muted;
       g.fillText(fitText(g, cell.option, Math.max(0, cell.w - 10)), part.x + part.w / 2, part.y + part.h / 2 + 1);
       ctx.addHit(part, { detail: cell.option, reach: ICON_TAP });
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { darkTheme, extendTheme, lightTheme, studioDarkTheme, studioLightTheme, type Theme } from "../src";
+import { darkTheme, extendTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src";
 import { applyLook } from "../src/look";
 import { boldHeroTheme, HERO_BOLD_WASH } from "../src/components/layout";
 import { contrastRatio } from "../src/scrim";
@@ -10,7 +10,7 @@ import { render } from "../src/testing";
 // accent into a gradient), instead of the faint wash that read as a flat tint.
 const brand = (t: Theme) => extendTheme(t, { colors: { accent: "#2F7FE0", accent2: "#5AB8F5" } });
 const THEMES: Array<[string, Theme]> = [
-  ["light", lightTheme], ["dark", darkTheme], ["studio light", studioLightTheme], ["studio dark", studioDarkTheme],
+  ["light", lightTheme], ["dark", darkTheme], ["studio light", studioLightTheme], ["studio dark", studioDarkTheme], ["system light", systemLightTheme], ["system dark", systemDarkTheme],
   ["brand light", brand(lightTheme)], ["brand dark", brand(darkTheme)],
 ];
 const SPEC = (mood: string) => `look mood=${mood}\ncard variant=hero\n  text "Today" style=title\n  text "Sunny, 72°" tone=muted`;

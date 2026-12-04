@@ -32,6 +32,14 @@ export interface Theme {
      * those in the accent alone.
      */
     accent2: string;
+    /**
+     * The accent for fills that carry no text: a switch that's on, a checked
+     * box, a radio's dot, a slider's track, a progress bar, a carousel's dots,
+     * a chart's only series. Only needs 3:1 (WCAG 1.4.11), so it can be
+     * brighter than the accent, which text and labelled buttons also use.
+     * Missing: the accent (read it through accentFillOf).
+     */
+    accentFill?: string;
     onAccent: string;
     good: string;
     warn: string;
@@ -143,6 +151,22 @@ export interface Theme {
    * gives only the gradient.
    */
   fills?: Partial<Record<FillName, { from: string; to: string }>>;
+  /**
+   * How shapes are drawn, one trait at a time; each missing trait draws as
+   * the default themes do. Only the system theme sets them today.
+   * corners: continuous rounds every corner along a smooth curve (a
+   * squircle) instead of a circular arc. buttons: pill makes buttons fully
+   * rounded at the ends. controls: ios draws switches and segmented controls
+   * the way iOS does. lists: inset sets a list's rows on one grouped card.
+   */
+  shapes?: ThemeShapes;
+}
+
+export interface ThemeShapes {
+  corners?: "continuous";
+  buttons?: "pill";
+  controls?: "ios";
+  lists?: "inset";
 }
 
 /**
@@ -407,6 +431,115 @@ export const studioDarkTheme: Theme = {
   },
 };
 
+/**
+ * The platform's interface face: San Francisco on Apple devices, Segoe UI on
+ * Windows, Roboto on Android. Always installed, so never fetched (San
+ * Francisco's license doesn't allow shipping it). The look line's type=system
+ * uses it too.
+ */
+export const SYSTEM_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif';
+
+/**
+ * System: the look of Apple's own interfaces. The device's own font, a grey
+ * grouped page with white cards on it, continuous corners, pill buttons,
+ * iOS switches and segmented controls, inset grouped lists, and Apple's
+ * system colors, darkened only where text needs 4.5:1 or a chart series
+ * needs 3:1 and to be told apart in color blindness. Its blue is split:
+ * #007AFF fills what carries no text (accentFill), a deeper blue carries
+ * text and labelled buttons, since white on #007AFF reads at only 4:1. The
+ * dark version is iOS's: a black page with #1C1C1E cards.
+ */
+const systemBase = {
+  space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
+  radius: { sm: 8, md: 12, lg: 18 },
+  font: {
+    family: SYSTEM_FONT,
+    mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+  },
+  text: { caption: 12, body: 15, lead: 17, title: 22, display: 34 },
+  control: { height: 44 },
+  shapes: { corners: "continuous", buttons: "pill", controls: "ios", lists: "inset" } as ThemeShapes,
+  slide: {
+    space: { xs: 6, sm: 12, md: 22, lg: 36, xl: 48 },
+    radius: { sm: 12, md: 16, lg: 24 },
+    text: { caption: 18, body: 24, lead: 28, title: 34, display: 54 },
+    control: { height: 56 },
+    heading: { cover: 66, slide: 44 },
+  },
+};
+
+export const systemLightTheme: Theme = {
+  name: "system-light",
+  ...systemBase,
+  colors: {
+    surface: "#F2F2F7",
+    raised: "#FFFFFF",
+    ink: "#1D1D1F",
+    muted: "#6E6E73",
+    line: "#E5E5EA",
+    control: "#7C7C80",
+    accent: "#0066CC",
+    accent2: "#0066CC",
+    accentFill: "#007AFF",
+    onAccent: "#FFFFFF",
+    good: "#1F7A35",
+    warn: "#B8430A",
+    warnFill: "#E07000",
+    bad: "#D70015",
+    focus: "#007AFF",
+    land: "#E5E5EA",
+    landHighlight: "#B3D4FF",
+    landHover: "#D1D1D6",
+    debug: "#C96800",
+    shadow: "rgba(0, 0, 0, 0.06)",
+    scrim: "rgba(0, 0, 0, 0.4)",
+    series1: "#007AFF",
+    series2: "#C96800",
+    series3: "#B469D2",
+    series4: "#0F8796",
+    series5: "#F02D87",
+    series6: "#785A1E",
+  },
+};
+
+export const systemDarkTheme: Theme = {
+  name: "system-dark",
+  ...systemBase,
+  colors: {
+    surface: "#000000",
+    raised: "#1C1C1E",
+    ink: "#F5F5F7",
+    muted: "#98989F",
+    line: "#38383A",
+    control: "#7C7C80",
+    accent: "#0A84FF",
+    accent2: "#0A84FF",
+    onAccent: "#000000",
+    good: "#30D158",
+    warn: "#FFB340",
+    warnFill: "#FF9F0A",
+    bad: "#FF6961",
+    focus: "#0A84FF",
+    land: "#2C2C2E",
+    landHighlight: "#0A3A73",
+    landHover: "#3A3A3C",
+    debug: "#FF9F0A",
+    shadow: "rgba(0, 0, 0, 0.5)",
+    scrim: "rgba(0, 0, 0, 0.6)",
+    series1: "#0A84FF",
+    series2: "#FF9F0A",
+    series3: "#C378D2",
+    series4: "#00C3D2",
+    series5: "#FF5AA5",
+    series6: "#A5873C",
+  },
+};
+
+/** The accent for fills that carry no text: the theme's accentFill, or its accent. */
+export function accentFillOf(theme: Theme): string {
+  return theme.colors.accentFill ?? theme.colors.accent;
+}
+
 /** The chart series colors, in order. */
 export function seriesColors(theme: Theme): string[] {
   const c = theme.colors;
@@ -439,9 +572,12 @@ export function sliceColors(theme: Theme): string[] {
  * still open in its own color.
  */
 function followAccent(from: Theme["colors"], to: Theme["colors"], patch: Partial<Theme["colors"]>): void {
-  if (patch.accent !== undefined && patch.series1 === undefined && from.series1 === from.accent) to.series1 = to.accent;
+  if (patch.accent === undefined) return;
+  // A rebrand that names only the accent fills in that accent too, not the old theme's brighter one.
+  if (patch.accentFill === undefined) delete to.accentFill;
+  if (patch.series1 === undefined && from.series1 === (from.accentFill ?? from.accent)) to.series1 = to.accentFill ?? to.accent;
   // A rebrand that names only the accent gets a flat accent, not half of the old gradient.
-  if (patch.accent !== undefined && patch.accent2 === undefined) to.accent2 = to.accent;
+  if (patch.accent2 === undefined) to.accent2 = to.accent;
 }
 
 /**
@@ -548,7 +684,7 @@ export function forcedColorsTheme(base: Theme, resolve: (systemColor: string) =>
       ...base.colors,
       surface: canvas, raised: canvas,
       ink: text, muted: text, line: text, control: text,
-      accent: highlight, accent2: highlight, onAccent: resolve("HighlightText"), focus: highlight,
+      accent: highlight, accent2: highlight, accentFill: highlight, onAccent: resolve("HighlightText"), focus: highlight,
       good: text, warn: text, warnFill: text, bad: text,
       land: canvas, landHighlight: highlight, landHover: resolve("GrayText"),
       debug: text, shadow: "transparent",

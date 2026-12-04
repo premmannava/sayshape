@@ -1,7 +1,7 @@
 /**
  * "Copy theme code": TypeScript that sets up the theme the playground is
  * showing, with sayshape's public API only (extendTheme, the base themes such
- * as lightTheme or studioLightTheme, SayShape#setTheme). It writes the effective colors, after any
+ * as lightTheme, studioLightTheme or systemLightTheme, SayShape#setTheme). It writes the effective colors, after any
  * contrast adjustment, not the ones asked for.
  */
 import type { Theme } from "../../src/theme";

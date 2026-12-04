@@ -185,7 +185,7 @@ export const stacked: ChartKindDef = {
         const y1 = zero + (r.y - zero) * grow, y2 = zero + (r.y + r.h - zero) * grow;
         const top = Math.min(y1, y2), h = Math.abs(y2 - y1);
         if (h <= 0.25) continue;
-        if (seg.end) barPath(g, ox + r.x, oy + top, r.w, h, Math.min(6, r.w / 2, h), seg.up);
+        if (seg.end) barPath(g, ox + r.x, oy + top, r.w, h, Math.min(6, r.w / 2, h), seg.up, ctx.theme.shapes?.corners);
         else { g.beginPath(); g.rect(ox + r.x, oy + top, r.w, h); }
         const color = palette[seg.series % palette.length]!;
         const fill = d.highlight && !d.highlight.includes(i) ? mutedBar(theme, color) : color;

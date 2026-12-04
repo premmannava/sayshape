@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { darkTheme, extendTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, type Theme } from "../src/theme";
+import { darkTheme, extendTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 import { applyLook } from "../src/look";
 import { FILLS, fillGradient, fillOf, fillSamples, fillSource, onFillTheme } from "../src/fills";
 import { worstContrast } from "../src/contrast";
@@ -10,7 +10,7 @@ import { coreComponents } from "../src/components";
 
 const brand = (t: Theme) => extendTheme(t, { colors: { accent: "#2F7FE0", accent2: "#5AB8F5" } });
 const THEMES: Array<[string, Theme]> = [
-  ["light", lightTheme], ["dark", darkTheme], ["studio light", studioLightTheme], ["studio dark", studioDarkTheme],
+  ["light", lightTheme], ["dark", darkTheme], ["studio light", studioLightTheme], ["studio dark", studioDarkTheme], ["system light", systemLightTheme], ["system dark", systemDarkTheme],
   ["bold light", applyLook(lightTheme, { mood: "bold" })], ["bold dark", applyLook(darkTheme, { mood: "bold" })],
   ["brand light", brand(lightTheme)], ["brand dark", brand(darkTheme)],
 ];

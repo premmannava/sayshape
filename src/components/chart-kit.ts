@@ -471,27 +471,7 @@ export function paintPremiumBar(
   }
 }
 
-/** A bar rounded only at its free end (the top of a rising bar, the bottom of a falling one), square on the axis. */
-export function barPath(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, up: boolean): void {
-  const rr = Math.max(0, Math.min(r, w / 2, h));
-  g.beginPath();
-  if (up) {
-    g.moveTo(x, y + h);
-    g.lineTo(x, y + rr);
-    g.arcTo(x, y, x + rr, y, rr);
-    g.lineTo(x + w - rr, y);
-    g.arcTo(x + w, y, x + w, y + rr, rr);
-    g.lineTo(x + w, y + h);
-  } else {
-    g.moveTo(x, y);
-    g.lineTo(x + w, y);
-    g.lineTo(x + w, y + h - rr);
-    g.arcTo(x + w, y + h, x + w - rr, y + h, rr);
-    g.lineTo(x + rr, y + h);
-    g.arcTo(x, y + h, x, y + h - rr, rr);
-  }
-  g.closePath();
-}
+export { barPath } from "../corners";
 
 export function paintLegend(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: number, colorOf: (k: number) => string): void {
   const { g, theme } = ctx;
