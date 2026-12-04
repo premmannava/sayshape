@@ -55,7 +55,7 @@ describe("landing page demos", () => {
   }
 
   it("four showcases in the default look, each a different mix of elements", () => {
-    expect(showcases.map((s) => s.id)).toEqual(["weekend-away", "monthly-budget", "order-tracking", "sales-this-week"]);
+    expect(showcases.map((s) => s.id)).toEqual(["weekend-away", "pick-a-laptop", "order-tracking", "sales-this-week"]);
     expect(showcases.every((s) => s.look.preset === "system")).toBe(true);
     const kinds = showcases.map((s) => new Set(s.spec.split("\n").map((l) => l.trim().split(/\s/)[0])));
     for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) expect(kinds[i]).not.toEqual(kinds[j]);
