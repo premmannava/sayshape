@@ -47,10 +47,6 @@
       "types": "./dist/types/components/scene/index.d.ts",
       "import": "./dist/scene.js"
     },
-    "./slides": {
-      "types": "./dist/types/components/slides/index.d.ts",
-      "import": "./dist/slides.js"
-    },
     "./device": {
       "types": "./dist/types/components/device/index.d.ts",
       "import": "./dist/device.js"
@@ -109,8 +105,6 @@
     "pick-eval": "vite-node scripts/pick-eval.ts --",
     "colors-eval": "vite-node scripts/colors-eval.ts --",
     "guide:size": "vite-node scripts/guide-size.ts",
-    "adaptive:size": "vite-node scripts/adaptive-size.ts",
-    "adaptive:smoke": "vite-node scripts/adaptive-smoke.ts --",
     "site:docs": "vite-node scripts/gen-site-docs.ts",
     "site:dev": "npm run site:docs && npm --prefix site run dev",
     "site:build": "npm run site:docs && npm --prefix site run build",

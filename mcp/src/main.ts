@@ -21,10 +21,8 @@
  *   sayshape-mcp --select-touch    let a long press on a touch screen select a word (off by default for now)
  *   sayshape-mcp --scene         experimental: let models paint pictures and animations (off by default)
  *   sayshape-mcp --logo https://cdn.example.com/logo.png   a logo in the corner of every slide of a deck
- *                                (slide decks need no flag; --slides is accepted and does nothing)
+ *                                (slide decks need no flag)
  *   sayshape-mcp --behavior      experimental: rules that tick and, with --scene, shapes people drag (off by default)
- *   sayshape-mcp --adaptive-guides  does nothing: models always get a small map of SayShape up front (reports
- *                                writable at once) and one sayshape_docs call for the rest; kept so existing setups start
  *   sayshape-mcp --image-hosts cdn.example.com,*.images.example.com
  *                                the only hosts images may load from (https only; left out, the sites
  *                                models know image addresses on, COMMON_IMAGE_HOSTS in src/images.ts)
@@ -123,7 +121,7 @@ async function main(): Promise<void> {
       "Usage: sayshape-mcp [--data database.db] [--mcp-result result.json ...]",
       "                    [--http [port] [--host address] [--rate-limit n] [--trust-proxy [hops]] [--allow-public-data]]",
       "                    [--theme-picker] [--theme teal|purple|blue|neutral|studio|system] [--accent color | --colors list]",
-      "                    [--no-model-colors] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--scene] [--behavior] [--layout-first] [--adaptive-guides] [--logo <https url>]",
+      "                    [--no-model-colors] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--scene] [--behavior] [--layout-first] [--logo <https url>]",
       "                    [--image-hosts host1,host2,... | --no-image-hosts] [--widget-dir folder [--widget-inline] [--widget-host name]]",
       "",
       "  --widget-dir <folder>  for chat apps that can't draw interfaces but can show a widget made from a file:",
@@ -161,11 +159,8 @@ async function main(): Promise<void> {
       "  --select-touch    let a long press on a touch screen select a word, with the phone's own handles (off by default until checked on real phones)",
       "  --scene          experimental: scenes, pictures and animations the model paints (off by default)",
       "  --logo <url>     an https image drawn small in the corner of every slide of a deck (its host is allowed like --image-hosts)",
-      "  --slides         does nothing: slide decks (deck, slide) are always on; kept so existing setups still start",
       "  --behavior       experimental: rules that tick (timers, simulations) and, with --scene, dragging (off by default)",
       "  --layout-first   tell models to write the layout first and the data last, so an interface draws while it is written (off by default)",
-      "  --adaptive-guides  does nothing: models always get a small map of SayShape up front, with reports writable at once,",
-      "                   and one sayshape_docs call for the rest; kept so existing setups still start",
       "  --image-hosts    the only hosts images may load from, comma-separated; *.example.com allows its subdomains",
       "                   (https only, and the host must send CORS headers; left out, images load from the",
       "                   well-known sites models know addresses on, such as upload.wikimedia.org and images.unsplash.com)",

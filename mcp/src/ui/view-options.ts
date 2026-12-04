@@ -23,7 +23,6 @@
  *                       (off by default until checked on real phones); --no-select-touch says off explicitly
  *   --scene             turn on experimental scenes: pictures and animations the model paints (off by default)
  *   --logo <https url>  a logo in the corner of every slide of a deck; its host is added to --image-hosts
- *   --slides            accepted and ignored: slide decks are always on
  *   --behavior          turn on experimental behavior: rules that tick, and dragging in scenes (off by default)
  *   (reports)           the server turns on presets for the view whenever it offers reports (setAdaptiveGuides, on by default)
  *   --image-hosts <list>  the only hosts images may load from, comma-separated: cdn.example.com,*.images.example.com
@@ -126,7 +125,6 @@ export function parseViewArgs(args: readonly string[]): ViewOptions {
   if (args.includes("--no-model-colors")) out.modelColors = false;
   if (args.includes("--scene")) out.scene = true;
   if (args.includes("--behavior")) out.behavior = true;
-  // --slides is still accepted so existing setups keep starting, but decks no longer need it.
   const at = args.indexOf("--theme");
   if (at >= 0) {
     const name = args[at + 1];

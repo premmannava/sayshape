@@ -122,14 +122,14 @@ const ownEngine = (textOnly: boolean, fileMode: boolean): boolean => !textOnly |
  * language (and the report syntax, where reports are drawn) in place of the quick start, and sayshape_docs
  * returns one guide for every capability and element asked for together. The view and widget files draw
  * reports (the engine's presets); the CDN page's pinned engine has no reports, so it's never offered them.
- * The command line always leaves it on (--adaptive-guides is still accepted); false, for tests and the
+ * The command line always leaves it on; false, for tests and the
  * size comparison, gives the quick start and the per-element docs as they were. Call before createServer.
  */
 export function setAdaptiveGuides(on: boolean): void {
   adaptiveOn = on;
 }
 
-/** Whether reports are offered and read: with --adaptive-guides, on a client drawing with this server's own engine. */
+/** Whether reports are offered and read: with adaptive guides, on a client drawing with this server's own engine. */
 const reportsFor = (textOnly: boolean, fileMode: boolean): boolean => adaptiveOn && ownEngine(textOnly, fileMode);
 
 /** The host's switches, as guide options, for the map and the guides sayshape_docs builds. */
@@ -287,7 +287,7 @@ export function quickStart(withData = false, withMcp = false, textOnly = false, 
   ].join("\n");
 }
 
-/** The topics sayshape_docs keeps beside the capabilities with --adaptive-guides: the ones that aren't capabilities. */
+/** The topics sayshape_docs keeps beside the capabilities (adaptive guides): the ones that aren't capabilities. */
 function extraTopics(withData: boolean, withMcp = false, textOnly = false, fileMode = false, pressesSaved = false): Record<string, string> {
   const caps = new Set(availableCapabilities(registry, adaptiveOptions(textOnly, fileMode)).map((c) => c.name));
   return Object.fromEntries(Object.entries(topics(withData, withMcp, textOnly, fileMode, pressesSaved)).filter(([n]) => !caps.has(n) && !CAPABILITY_TOPICS.has(n)));
@@ -302,7 +302,7 @@ function emitLine(textOnly: boolean, pressesSaved: boolean): string {
 const CHAT_LINE = "IN A CHAT: under 600px. Title, filters, a few KPIs in grid min=140, one main chart; no nested cards. Caption estimates.";
 
 /**
- * With --adaptive-guides, what every model gets up front in show_interface's description, in place of the
+ * With adaptive guides, what every model gets up front in show_interface's description, in place of the
  * quick start: the map (how the pieces connect, the capabilities and elements, the report syntax where
  * reports are drawn) and how to ask sayshape_docs for the rest, once.
  */
@@ -319,7 +319,7 @@ ${emitLine(textOnly, pressesSaved)}`,
 }
 
 /**
- * With --adaptive-guides: one guide for every capability and element asked for, from the same assembler as
+ * With adaptive guides: one guide for every capability and element asked for, from the same assembler as
  * sayshape/model, plus any of the other topics; names that can't be used are listed with what to ask for
  * instead. Nothing usable and no "full": the problems and the map, never the whole guide by accident.
  */
@@ -951,7 +951,7 @@ export function createServer(opts: ServerOptions): McpServer {
   }
 
   const csp = imageCsp(opts.view?.imageHosts ?? []);
-  // With --adaptive-guides the view draws reports: the model is told it may write them.
+  // With adaptive guides the view draws reports: the model is told it may write them.
   // With street tiles the view draws them under maps: set here, with fetch_tile, so the two always agree.
   const viewOpts: ViewOptions = { ...(opts.view ?? DEFAULT_VIEW_OPTIONS), ...(adaptiveOn ? { presets: true } : {}), ...(opts.streets ? { streets: true } : {}) };
   registerAppResource(server, "SayShape interface", UI_URI, { mimeType: RESOURCE_MIME_TYPE, description: "Draws a SayShape spec with the SayShape engine." }, async () => ({

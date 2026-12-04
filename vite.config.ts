@@ -50,8 +50,6 @@ export default defineConfig(({ mode, command }) => {
           "map-tiles": resolve(__dirname, "src/components/map/tiles/index.ts"),
           // Experimental and opt-in: hosts that don't import it don't have scenes.
           scene: resolve(__dirname, "src/components/scene/index.ts"),
-          // Experimental and opt-in too: deck and slide, a trial for slide decks.
-          slides: resolve(__dirname, "src/components/slides/index.ts"),
           // Experimental and opt-in: hosts that don't import it don't have device frames.
           device: resolve(__dirname, "src/components/device/index.ts"),
           testing: resolve(__dirname, "src/testing/index.ts"),

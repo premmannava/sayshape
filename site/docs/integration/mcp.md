@@ -151,7 +151,7 @@ The [server's README](https://github.com/premmannava/sayshape/tree/main/mcp#read
 
 ## Slide decks {#slide-decks}
 
-Ask for a presentation and the model writes a [`deck`](../language/slides) of slides, shown one at a time in the conversation with arrows, dots and the keyboard. There is no flag to turn on: the quick start tells every model about decks. (`--slides`, which an earlier version needed, is still accepted and does nothing, so existing setups keep starting.) Start the server with `--logo` to put your logo in the corner of every slide.
+Ask for a presentation and the model writes a [`deck`](../language/slides) of slides, shown one at a time in the conversation with arrows, dots and the keyboard. There is no flag to turn on: the quick start tells every model about decks. Start the server with `--logo` to put your logo in the corner of every slide.
 
 Where the chat app can download files, the toolbar saves a deck as a **PDF** or a **PowerPoint file**, with a page per slide. Each page is a picture of the slide as the engine draws it, so the file looks exactly like the chat, and nothing in it can be edited. In chat apps that can show full screen, **Present** fills the screen with the deck.
 
