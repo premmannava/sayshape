@@ -11,8 +11,9 @@
  * (PUBLIC_MCP, deploy/cloud-run/Dockerfile; docs/integration/mcp has it too).
  * The engine, not the MCP server, is the part with no dependencies.
  */
-import { onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
+import { prefersReducedMotion } from "../sayshape/runtime";
 import HomeHero from "./HomeHero.vue";
 import HomeShowcases from "./HomeShowcases.vue";
 
@@ -43,10 +44,30 @@ async function copy(id: string, text: string) {
   copiedTimer = window.setTimeout(() => { copied.value = ""; }, 1800);
 }
 onBeforeUnmount(() => clearTimeout(copiedTimer));
+
+// Scroll reveals: each .reveal fades up once, the first time it comes into view.
+// Hidden only once this script runs (the .reveals class), so without JavaScript
+// or with reduced motion everything simply shows.
+const home = ref<HTMLElement | null>(null);
+let revealer: IntersectionObserver | null = null;
+onMounted(() => {
+  const el = home.value;
+  if (!el || prefersReducedMotion() || typeof IntersectionObserver === "undefined") return;
+  revealer = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("in");
+      revealer?.unobserve(e.target);
+    }
+  }, { rootMargin: "0px 0px -10% 0px" });
+  el.querySelectorAll(".reveal").forEach((r) => revealer!.observe(r));
+  el.classList.add("reveals");
+});
+onBeforeUnmount(() => revealer?.disconnect());
 </script>
 
 <template>
-  <div class="home">
+  <div ref="home" class="home">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
         <h1 id="hero-title">Let your AI show, not&nbsp;tell.</h1>
@@ -66,19 +87,19 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
 
     <section class="why" aria-label="Why SayShape">
       <ul class="cards">
-        <li class="card">
+        <li class="card reveal" style="--i: 0">
           <h2>Answers you can use</h2>
           <p>Slide, tap and change things, and the answer updates without asking again.</p>
         </li>
-        <li class="card">
+        <li class="card reveal" style="--i: 1">
           <h2>Free and open</h2>
           <p>No new account or API key. Your AI does the writing. MIT licensed.</p>
         </li>
-        <li class="card">
+        <li class="card reveal" style="--i: 2">
           <h2>Safe by design</h2>
           <p>An answer can only describe a screen. It can never run code on your computer.</p>
         </li>
-        <li class="card">
+        <li class="card reveal" style="--i: 3">
           <h2>Nothing stored</h2>
           <p>No accounts, no cookies, no tracking. SayShape keeps nothing you send. <a :href="href('/privacy')">Privacy</a></p>
         </li>
@@ -86,19 +107,19 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
     </section>
 
     <section class="section" aria-labelledby="examples-title">
-      <div class="section-head">
+      <div class="section-head reveal">
         <h2 id="examples-title">What your AI could show you.</h2>
       </div>
       <HomeShowcases />
     </section>
 
     <section class="section dev" aria-labelledby="dev-title">
-      <div class="dev-text">
+      <div class="dev-text reveal">
         <h2 id="dev-title">Build it into your own app.</h2>
         <p>The engine is one npm package with no dependencies. Pass it your model’s stream and it draws each line as it arrives, then hands your code the actions people take. A spec can’t run code, so a model can’t either.</p>
         <p><a class="more" :href="href('/docs/integration/embedding')">Read the embedding guide</a></p>
       </div>
-      <div class="code">
+      <div class="code reveal" style="--i: 1">
         <div class="code-row">
           <pre tabindex="0" role="region" aria-label="Install the engine"><code>{{ LIB }}</code></pre>
           <button type="button" class="cmd-copy" :aria-label="copied === 'lib' ? 'Copied' : 'Copy the npm command'" @click="copy('lib', LIB)">{{ copied === "lib" ? "Copied" : "Copy" }}</button>
@@ -111,8 +132,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
     </section>
 
     <section class="section closing" aria-labelledby="close-title">
-      <h2 id="close-title">Give your AI a way to show you.</h2>
-      <div class="cmd" role="group" aria-labelledby="close-title">
+      <h2 id="close-title" class="reveal">Give your AI a way to show you.</h2>
+      <div class="cmd reveal" style="--i: 1" role="group" aria-labelledby="close-title">
         <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
         <button type="button" class="cmd-copy" :aria-label="copied === 'close' ? 'Copied' : 'Copy the install command'" @click="copy('close', INSTALL)">{{ copied === "close" ? "Copied" : "Copy" }}</button>
       </div>
@@ -202,5 +223,21 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
   .code-row pre { padding: 16px 16px 16px 16px }
   .code-row:first-child pre { padding-right: 96px }
   .code-row.snippet pre { padding-top: 60px; font-size: 12.5px }
+}
+
+/* Load-in: the hero's text arrives in order. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+.hero-text > *, .install > * { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both }
+.hero-text > :nth-child(2) { animation-delay: 0.08s }
+.install > :nth-child(1) { animation-delay: 0.16s }
+.install > :nth-child(2) { animation-delay: 0.22s }
+.install > :nth-child(3) { animation-delay: 0.28s }
+.install > :nth-child(4) { animation-delay: 0.34s }
+.hero-text > .install { animation: none }
+/* Scroll reveals (see the script): hidden until seen, then they rise in, cards one after another. */
+.reveals .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--i, 0) * 80ms) }
+.reveals .reveal.in { opacity: 1; transform: none }
+@media (prefers-reduced-motion: reduce) {
+  .hero-text > *, .install > * { animation: none }
 }
 </style>

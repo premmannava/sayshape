@@ -54,7 +54,7 @@ async function onKey(e: KeyboardEvent, i: number) {
 
     <div id="gx-panel" class="gx-panel" role="tabpanel" :aria-labelledby="`gx-tab-${current.id}`">
       <p class="gx-ask"><span>{{ current.ask }}</span></p>
-      <LiveDemo class="gx-live" :spec="current.spec" :look="current.look" :label="`The answer to “${current.ask}”, drawn by SayShape`" />
+      <LiveDemo class="gx-live" stream :spec="current.spec" :look="current.look" :label="`The answer to “${current.ask}”, drawn by SayShape`" />
     </div>
   </div>
 </template>
