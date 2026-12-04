@@ -98,8 +98,9 @@ await hostClient.close();
 const fragments = Object.fromEntries(Object.entries({ ...files, order: hostFile }).map(([k, f]) => [k, readFileSync(f, "utf8")]));
 check(!/<!doctype|<html|<head|<body/i.test(fragments.chart) && !/localStorage|sessionStorage|indexedDB/i.test(fragments.chart), "the fragment has no document wrapper and no browser storage names");
 
-const LIGHT = "rgb(255, 255, 255)";
-const DARK = "rgb(18, 25, 28)";
+// The default (system) theme's surfaces: #F2F2F7 in light, #000000 in dark.
+const LIGHT = "rgb(242, 242, 247)";
+const DARK = "rgb(0, 0, 0)";
 const rgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number);
 
 // A page like a sandboxed widget frame: the fragment inside a bare document, and a Content Security

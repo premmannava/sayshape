@@ -451,7 +451,7 @@ async function verifyMcp(browser) {
     check(!!uri && /html/.test(ui?.mimeType ?? ""), `serves the view as an HTML resource (${uri}, ${ui?.mimeType})`);
     check(html.length > 100_000 && /<script>/.test(html) && /data:font\/woff2;base64/.test(html), `the view is self-contained: script and fonts inlined (${(html.length / 1024).toFixed(0)} KB)`);
     check(!/\b(src|href)=["']https?:/i.test(html), "the view loads nothing from another origin");
-    check(/<meta name="sayshape-view" content="[^"]*theme=teal/.test(html), "the default theme is teal");
+    check(/<meta name="sayshape-view" content="[^"]*theme=system/.test(html), "the default theme is system");
     check(stderr().trim() === "", "a normal run writes nothing to stderr", stderr());
   } finally {
     await client.close();

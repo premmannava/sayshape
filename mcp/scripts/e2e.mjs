@@ -191,9 +191,10 @@ try {
   // Code's wheel-boundary logic sees the extra scrollHeight but the iframe
   // itself cannot move, trapping trackpad/mouse-wheel scrolling over the UI.
   // Keep this as a browser regression using the real, built MCP App view.
-  await page.addStyleTag({ content: "iframe { max-height: 260px !important; }" });
+  // 200 px: well under the interface's own height in every theme, so it clearly overflows.
+  await page.addStyleTag({ content: "iframe { max-height: 200px !important; }" });
   // Wait for the frame to be laid out at the capped height before measuring inside it.
-  await frame.waitForFunction(() => innerHeight <= 262, undefined, { timeout: 2000 }).catch(() => {});
+  await frame.waitForFunction(() => innerHeight <= 202, undefined, { timeout: 2000 }).catch(() => {});
   const constrained = await frame.evaluate(() => ({
     scrollable: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     overflow: getComputedStyle(document.body).overflowY,
