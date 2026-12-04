@@ -53,11 +53,11 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
         <h1 id="hero-title">Let your AI show, not&nbsp;tell.</h1>
         <p class="lede">SayShape lets the AI you already use answer with an interface you can work with, drawn on the screen as the model writes it.</p>
         <div class="install">
-          <p id="install-label" class="install-label">Add it to Claude, Cursor, VS Code and other AI apps on your computer:</p>
-          <div class="cmd" role="group" aria-labelledby="install-label">
-            <code>{{ INSTALL }}</code>
+          <div class="cmd" role="group" aria-label="Install command" aria-describedby="install-note">
+            <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
             <button type="button" class="cmd-copy" :aria-label="copied === 'hero' ? 'Copied' : 'Copy the install command'" @click="copy('hero', INSTALL)">{{ copied === "hero" ? "Copied" : "Copy" }}</button>
           </div>
+          <p id="install-note" class="note">Finds Claude, Cursor, VS Code, Claude Code and Codex on your computer and sets them up. Needs Node.js 20+.</p>
           <p class="quiet">On Claude on the web or ChatGPT, add <code class="addr">{{ PUBLIC_MCP }}</code> as a custom connector. <a :href="href('/docs/integration/mcp')">Setup for every app</a></p>
         </div>
       </div>
@@ -93,10 +93,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
     <section class="section closing" aria-labelledby="close-title">
       <h2 id="close-title">Give your AI a way to show you.</h2>
       <div class="cmd" role="group" aria-labelledby="close-title">
-        <code>{{ INSTALL }}</code>
+        <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
         <button type="button" class="cmd-copy" :aria-label="copied === 'close' ? 'Copied' : 'Copy the install command'" @click="copy('close', INSTALL)">{{ copied === "close" ? "Copied" : "Copy" }}</button>
       </div>
-      <p class="quiet">Open source under the MIT license. <a :href="REPO">Read the source on GitHub</a> or <a :href="href('/chat')">try it with a live model</a>.</p>
+      <p class="quiet"><a :href="REPO">Read the source on GitHub</a>, or <a :href="href('/chat')">try it with a live model</a>.</p>
     </section>
   </div>
 </template>
@@ -116,11 +116,13 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 .hero-text { position: sticky; top: calc(var(--vp-nav-height, 64px) + 48px); padding-top: 8px }
 .lede { margin: 24px 0 0; max-width: 34ch; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.5; color: var(--vp-c-text-2) }
 .install { margin-top: 40px }
-.install-label { margin: 0 0 10px; font-size: 15px; font-weight: 500; color: var(--vp-c-text-1) }
+.note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--vp-c-text-2) }
 .quiet { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--vp-c-text-2) }
 .addr { padding: 0; background: none; font: 13px var(--vp-font-family-mono); color: var(--vp-c-text-1); overflow-wrap: anywhere }
 
 .cmd { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 56px; padding: 6px 6px 6px 20px; border-radius: 12px; background: var(--ss-code-bg) }
+/* The prompt is drawn, not part of the text, so selecting or copying the command leaves it out. */
+.prompt { flex: none; margin-right: -4px; font: 15px/1.6 var(--vp-font-family-mono); color: var(--ss-code-com); user-select: none }
 .cmd code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: pre; padding: 0; background: none; font: 15px/1.6 var(--vp-font-family-mono); color: var(--ss-code-ink) }
 .cmd-copy { flex: none; min-width: 72px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.1); color: var(--ss-code-ink); font: 500 14px var(--vp-font-family-base); cursor: pointer }
 .cmd-copy:hover { background: rgba(255, 255, 255, 0.18) }
@@ -157,12 +159,16 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
   .hero-demo { margin-top: 8px }
 }
 @media (max-width: 560px) {
-  .hero { padding-top: 28px; gap: 48px }
-  .install { margin-top: 32px }
+  /* The live answer starts within the first screen on a phone. */
+  .hero { padding-top: 20px; gap: 32px }
+  h1 { font-size: 40px }
+  .lede { margin-top: 16px; font-size: 17px }
+  .install { margin-top: 24px }
+  .quiet { margin-top: 10px; font-size: 13px }
   .section-head { margin-bottom: 28px }
   .section-head p, .dev-text p { font-size: 16px }
   .cmd { padding-left: 16px; gap: 8px }
-  .cmd code { font-size: 14px }
+  .cmd code, .prompt { font-size: 14px }
   .code-row pre { padding: 16px 16px 16px 16px }
   .code-row:first-child pre { padding-right: 96px }
   .code-row.snippet pre { padding-top: 60px; font-size: 12.5px }

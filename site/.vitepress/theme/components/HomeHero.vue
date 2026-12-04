@@ -5,59 +5,33 @@
  * line as it lands), then a cursor drags two sliders through the engine's own
  * pointer handling. No model runs on this site, and nothing is sent anywhere.
  *
- * The screen's final height is measured first and reserved, so the page
- * doesn't jump as lines land. One button pauses, resumes and replays.
- * Touching the screen ends the recording and hands it over. With reduced
- * motion the finished screen is shown at once.
+ * It plays once, on its own. The screen's final height is measured first
+ * and reserved, so the page doesn't jump as lines land. Touching the screen
+ * ends the recording and hands it over. With reduced motion the finished
+ * screen is shown at once.
  */
-import { computed, onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
 import { heroAsk, heroDrags, heroSpec } from "../../../examples/home";
 import { useSayShape } from "../sayshape/useSayShape";
 import { prefersReducedMotion, type SayShape } from "../sayshape/runtime";
-import { highlightSpec } from "../sayshape/highlight";
 
 type Phase = "asking" | "writing" | "using" | "done";
 
 const LINES = heroSpec.split("\n");
 const phase = ref<Phase>("asking");
 const typed = ref("");
-const paused = ref(false);
-const specOpen = ref(false);
-const sent = ref("");
 const reserve = ref(0);
 const cursor = ref({ x: 0, y: 0, on: false, pressing: false });
 
 const root = ref<HTMLElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
-const specHtml = highlightSpec(heroSpec);
-
-/** Announced on phase changes only, never per line. */
-const status = computed(() =>
-  sent.value ? sent.value
-  : phase.value === "asking" ? "Asking"
-  : phase.value === "writing" ? "The AI is writing its answer"
-  : `${LINES.length} lines, drawn as they arrived. Try the sliders.`);
-const running = computed(() => phase.value !== "done" && !paused.value);
-const playLabel = computed(() => (running.value ? "Pause" : phase.value === "done" ? "Replay" : "Resume"));
 
 let run = { cancelled: false };
 
-/** Wait, counting only the time the demo isn't paused. Resolves false if this run was cancelled. */
+/** Wait; resolves false if this run was cancelled meanwhile. */
 function wait(ms: number, mine: { cancelled: boolean }): Promise<boolean> {
-  return new Promise((done) => {
-    let left = ms;
-    let last = performance.now();
-    const tick = () => {
-      if (mine.cancelled) return done(false);
-      const now = performance.now();
-      if (!paused.value) left -= now - last;
-      last = now;
-      if (left <= 0) return done(true);
-      setTimeout(tick, Math.min(40, left));
-    };
-    tick();
-  });
+  return new Promise((done) => setTimeout(() => done(!mine.cancelled), ms));
 }
 
 /** A slider's track, in stage coordinates, from the engine's own hit regions. */
@@ -91,8 +65,6 @@ async function play() {
   run.cancelled = true;
   const mine = (run = { cancelled: false });
   const still = prefersReducedMotion();
-  paused.value = false;
-  sent.value = "";
   cursor.value = { ...cursor.value, on: false, pressing: false };
 
   measure(ui);
@@ -154,32 +126,22 @@ function takeOver(e: Event) {
   cursor.value = { ...cursor.value, on: false, pressing: false };
   typed.value = heroAsk;
   if (phase.value === "asking" || phase.value === "writing") sayshape.value?.setSpec(heroSpec);
-  paused.value = false;
   phase.value = "done";
 }
 
-function onPlay() {
-  if (phase.value === "done") { void play(); return; }
-  paused.value = !paused.value;
-}
-
 const { sayshape } = useSayShape(canvas, (ui) => {
-  // "Share the plan" can only send a named action; a real app would decide what sharing does.
-  const offAction = ui.on("action", ({ name }) => {
-    sent.value = `The screen sent “${name}” to the page. In your app, your code decides what that does.`;
-  });
   const c = canvas.value!;
   c.addEventListener("pointerdown", takeOver);
   c.addEventListener("keydown", takeOver);
   void play();
-  return () => { offAction(); c.removeEventListener("pointerdown", takeOver); c.removeEventListener("keydown", takeOver); };
+  return () => { c.removeEventListener("pointerdown", takeOver); c.removeEventListener("keydown", takeOver); };
 }, { lazy: root, padding: "auto" });
 
 onBeforeUnmount(() => { run.cancelled = true; });
 </script>
 
 <template>
-  <figure ref="root" class="hh">
+  <div ref="root" class="hh">
     <p class="hh-ask"><span>{{ typed || " " }}</span></p>
     <div ref="stage" class="hh-stage" :style="reserve ? { minHeight: `${reserve}px` } : undefined">
       <div class="sayshape-canvas-wrap"><canvas ref="canvas" aria-label="The AI's answer: an app launch budget planner with three sliders, drawn by SayShape"></canvas></div>
@@ -187,19 +149,11 @@ onBeforeUnmount(() => { run.cancelled = true; });
         <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2l17 11-7.5 1.6L15 22.5l-3.4 1.5-3.6-8.1L2 21z" fill="#171B32" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" /></svg>
       </span>
     </div>
-    <figcaption class="hh-foot">
-      <span class="hh-status" aria-live="polite">{{ status }}</span>
-      <span class="hh-actions">
-        <button type="button" class="hh-btn" :aria-expanded="specOpen" aria-controls="hero-spec" @click="specOpen = !specOpen">{{ specOpen ? "Hide the spec" : "Show the spec" }}</button>
-        <button type="button" class="hh-btn" @click="onPlay">{{ playLabel }}</button>
-      </span>
-    </figcaption>
-    <div v-if="specOpen" id="hero-spec" class="hh-spec" tabindex="0" role="region" aria-label="The SayShape spec the AI wrote"><pre><code v-html="specHtml"></code></pre></div>
-  </figure>
+  </div>
 </template>
 
 <style scoped>
-.hh { margin: 0; display: flex; flex-direction: column }
+.hh { display: flex; flex-direction: column }
 .hh-ask { display: flex; justify-content: flex-end; margin: 0 0 20px; padding-left: 15% }
 .hh-ask span { padding: 12px 18px; border-radius: 20px 20px 6px 20px; background: var(--vp-c-bg-alt); color: var(--vp-c-text-1); font-size: 16px; line-height: 1.45 }
 .hh-stage { position: relative; border-radius: 20px; background: var(--sayshape-panel); padding: clamp(8px, 1.6vw, 20px); box-shadow: 0 0 0 1px var(--vp-c-divider), 0 30px 60px -40px var(--ss-shadow) }
@@ -209,23 +163,6 @@ onBeforeUnmount(() => { run.cancelled = true; });
 .hh-cursor.pressing { transition: transform 0.05s linear, opacity 0.2s }
 .hh-cursor.on { opacity: 1 }
 .hh-cursor svg { display: block; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25)) }
-
-.hh-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 10px }
-.hh-status { flex: 1 1 240px; font-size: 14px; line-height: 1.45; color: var(--vp-c-text-2) }
-.hh-actions { display: inline-flex; gap: 4px; margin: 0 -10px 0 auto }
-.hh-btn { min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--vp-c-text-1); font: 500 14px var(--vp-font-family-base); cursor: pointer }
-.hh-btn:hover { color: var(--vp-c-brand-1) }
-.hh-btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 0 }
-
-.hh-spec { margin-top: 8px; max-height: 360px; overflow: auto; border-radius: 14px; background: var(--ss-code-bg) }
-.hh-spec:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px }
-.hh-spec pre { margin: 0; padding: 16px 18px; font: 12.5px/1.7 var(--vp-font-family-mono); color: var(--ss-code-ink); white-space: pre }
-.hh-spec :deep(.tk-tag) { color: var(--ss-code-tag) }
-.hh-spec :deep(.tk-kw) { color: var(--ss-code-kw) }
-.hh-spec :deep(.tk-prop) { color: var(--ss-code-ink) }
-.hh-spec :deep(.tk-str) { color: var(--ss-code-str) }
-.hh-spec :deep(.tk-expr) { color: var(--ss-code-expr) }
-.hh-spec :deep(.tk-com) { color: var(--ss-code-com) }
 
 @media (max-width: 560px) {
   .hh-ask { padding-left: 8%; margin-bottom: 14px }
