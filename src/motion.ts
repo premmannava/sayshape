@@ -6,6 +6,7 @@
  * at its real value; only subsequent changes animate.
  */
 import { easeOut } from "./ghost";
+import type { Box } from "./types";
 
 interface Track { from: number; to: number; start: number; duration: number }
 
@@ -129,4 +130,108 @@ export function lineShift(before: string, after: string): (old: number) => numbe
   while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
   const shift = b.length - a.length;
   return (n) => (n <= head ? n : n > a.length - tail ? n + shift : null);
+}
+
+/** How long an element already on screen takes to slide to where a change put it. */
+export const MOVE_MS = 280;
+/** How long an element that a change took away takes to fade out where it was. */
+export const EXIT_MS = 180;
+
+/** What's left of a move or exit at `at`: 1 when it begins, 0 once it's over (eased). */
+export function remaining(start: number, at: number, ms: number): number {
+  return 1 - easeOut(Math.max(0, Math.min(1, (at - start) / ms)));
+}
+
+/** An element sliding from where it was: its offset (dx, dy) when the slide began, shrinking to 0. */
+export interface Slide { dx: number; dy: number; start: number }
+/** An element a change took away, drawn fading where it was: its last box, and where its parent was then. */
+export interface Exit { box: Box; px: number; py: number; start: number }
+
+/**
+ * Motion on change: after a layout that a state change caused, elements
+ * already on screen slide from their old place (by element id: `each` copies
+ * carry their item's key) and elements a list or an if took away fade out
+ * where they were. Painting only: boxes, hits and the accessibility tree are
+ * the new layout's from the start.
+ */
+export class ChangeMotion {
+  private placed = new Map<string, Box>();
+  private roots: Box[] = [];
+  private slides = new Map<string, Slide>();
+  private exits = new Map<string, Exit[]>();
+  /** When the last move or exit that has begun is over. */
+  until = 0;
+
+  /** Stop every move and exit (a new spec), keeping where things are. */
+  clear(): void {
+    this.slides.clear();
+    this.exits.clear();
+    this.until = 0;
+  }
+
+  /** Forget everything (motion off). */
+  reset(): void {
+    this.clear();
+    this.placed.clear();
+    this.roots = [];
+  }
+
+  slideOf(id: string): Slide | undefined {
+    return this.slides.size ? this.slides.get(id) : undefined;
+  }
+
+  /** The elements fading out that were children of this element. */
+  exitsUnder(id: string): Exit[] | undefined {
+    return this.exits.size ? this.exits.get(id) : undefined;
+  }
+
+  /**
+   * Take a new layout. With `animate`, what moved starts sliding and what went
+   * (where `exits` allows) starts fading. Returns whether anything began. (A
+   * slide or device scales its children about its own corner, so their places
+   * move with it as anything else's do.)
+   */
+  update(roots: Box[], at: number, animate: boolean, exits: (box: Box) => boolean): boolean {
+    const next = new Map<string, Box>();
+    const add = (b: Box): void => { if (!next.has(b.node.id)) next.set(b.node.id, b); for (const k of b.children) add(k); };
+    for (const r of roots) add(r);
+    for (const [id, s] of this.slides) if (at >= s.start + MOVE_MS || !next.has(id)) this.slides.delete(id);
+    for (const [id, list] of this.exits) {
+      const left = list.filter((e) => at < e.start + EXIT_MS && !next.has(e.box.node.id));
+      if (!next.has(id) || !left.length) this.exits.delete(id); else this.exits.set(id, left);
+    }
+    let began = false;
+    if (animate && this.placed.size) {
+      const prev = this.placed;
+      // px, py: how far the element's parent has to come (old place minus new), so its children aren't moved twice.
+      const move = (b: Box, px: number, py: number): void => {
+        const id = b.node.id;
+        const was = next.get(id) === b && id !== "root" ? prev.get(id) : undefined;
+        const ax = was ? was.x - b.x : px, ay = was ? was.y - b.y : py;
+        const rx = ax - px, ry = ay - py;
+        if (was && (Math.abs(rx) > 0.5 || Math.abs(ry) > 0.5)) {
+          // Already sliding: start from where it's drawn now.
+          const s = this.slides.get(id), k = s ? remaining(s.start, at, MOVE_MS) : 0;
+          this.slides.set(id, { dx: rx + (s ? s.dx * k : 0), dy: ry + (s ? s.dy * k : 0), start: at });
+          began = true;
+          this.until = Math.max(this.until, at + MOVE_MS);
+        }
+        for (const k of b.children) move(k, ax, ay);
+      };
+      for (const r of roots) move(r, 0, 0);
+      const gone = (b: Box, parent: Box | null): void => {
+        if (next.has(b.node.id)) { for (const k of b.children) gone(k, b); return; }
+        if (!parent || !next.has(parent.node.id) || !exits(b)) return;
+        const list = this.exits.get(parent.node.id) ?? [];
+        list.push({ box: b, px: parent.x, py: parent.y, start: at });
+        this.exits.set(parent.node.id, list);
+        began = true;
+        this.until = Math.max(this.until, at + EXIT_MS);
+      };
+      for (const r of this.roots) gone(r, null);
+    }
+    this.placed = next;
+    this.roots = roots;
+    return began;
+  }
 }

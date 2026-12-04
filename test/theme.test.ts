@@ -137,6 +137,7 @@ describe.each([["light", lightTheme], ["dark", darkTheme]] as Array<[string, The
   });
 
   it("keeps pie and donut slices apart too", () => {
+    // Every pie up to six slices; past them, slices are numbered and only neighbours are held apart (test/a11y/beyond.test.ts).
     const slices = sliceColors(theme);
     expect(minApart(slices, "normal")).toBeGreaterThanOrEqual(10);
     for (const v of ["protanopia", "deuteranopia", "tritanopia"] as const) expect(minApart(slices, v), v).toBeGreaterThanOrEqual(6);

@@ -28,6 +28,8 @@ const SPECS: Record<string, string> = {
   "3-series line": `${sales}\nchart "Revenue, last year and target" kind=line items=sales x=month y=revenue,last_year,target format=money\n`,
   "pie with 9 items": `${regions(9)}\nchart "Sales by region" kind=pie items=regions x=name y=total format=money\n`,
   donut: `${regions(4)}\nchart "Sales by region" kind=donut items=regions x=name y=total format=money\n`,
+  "pie with 15 items": `${regions(15)}\nchart "Sales by region" kind=pie items=regions x=name y=total format=money\n`,
+  "donut with 20 items": `${regions(20)}\nchart "Sales by region" kind=donut items=regions x=name y=total format=money\n`,
   "pie with a negative value": `state rows=[{k: "A", v: 3}, {k: "B", v: -1}]\nchart "Mixed" kind=pie items=rows x=k y=v\n`,
 };
 
@@ -203,12 +205,14 @@ describe("pie data", () => {
   });
 
   it(`keeps the ${MAX_SLICES - 1} largest and sums the rest into Other`, () => {
-    const d = pieData(rows([5, 1, 9, 2, 8, 3, 7, 4, 6]), "k", "v");
-    expect(d.slices.map((s) => s.value)).toEqual([5, 9, 8, 7, 6, 10]);
+    // 1..18 in a shuffled order: the 14 largest (5..18) stay in list order, 1+2+3+4 fold into Other.
+    const values = [5, 1, 18, 9, 2, 17, 8, 3, 16, 7, 4, 15, 6, 14, 10, 13, 11, 12];
+    const d = pieData(rows(values), "k", "v");
+    expect(d.slices.map((s) => s.value)).toEqual([...values.filter((v) => v >= 5), 10]);
     expect(d.slices.at(-1)).toEqual({ label: "Other", value: 10, other: true });
     expect(d.folded).toBe(4);
     expect(d.slices.reduce((t, s) => t + s.value, 0)).toBe(d.total);
-    expect(pieData(rows([1, 2, 3, 4, 5, 6]), "k", "v").slices).toHaveLength(6);
+    expect(pieData(rows(values.slice(0, 15)), "k", "v").slices).toHaveLength(15);
   });
 
   it("refuses negative values and nothing above zero", () => {
@@ -266,6 +270,71 @@ describe("pie and donut geometry", () => {
   });
 });
 
+describe("numbered slices", () => {
+  const pie = (n: number, kind = "pie") => `${regions(n)}\nchart "Sales by region" kind=${kind} items=regions x=name y=total format=money\n`;
+
+  it("leaves pies of up to six slices unnumbered", () => {
+    const g = geo(render(pie(6)));
+    expect(g.pie!.marks).toBeUndefined();
+    expect(g.legend[0]!.label).toBe("Region number 1");
+  });
+
+  it.each(WIDTHS)("numbers all 15 slices at %ipx, inside the chart, apart from each other, and the legend to match", (width) => {
+    for (const kind of ["pie", "donut"]) {
+      const ui = render(pie(15, kind), { width });
+      const g = geo(ui), b = boxOf(ui);
+      const marks = g.pie!.marks!.items;
+      expect(g.pie!.slices).toHaveLength(15);
+      expect(marks.map((k) => k.text)).toEqual(Array.from({ length: 15 }, (_, i) => String(i + 1)));
+      expect(g.legend.map((l) => l.label)).toEqual(Array.from({ length: 15 }, (_, i) => `${i + 1}. Region number ${i + 1}`));
+      for (const k of marks) {
+        expect(k.x).toBeGreaterThan(0);
+        expect(k.x).toBeLessThan(b.w);
+        expect(k.y).toBeGreaterThan(g.plot.y);
+        expect(k.y).toBeLessThan(g.plot.y + g.plot.h);
+        // Outside the ring, so a number never sits on another slice's color.
+        expect(Math.hypot(k.x - g.pie!.cx, k.y - g.pie!.cy)).toBeGreaterThan(g.pie!.r);
+      }
+      for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+        const a = marks[i]!, c = marks[j]!;
+        expect(Math.abs(a.x - c.x) >= 14 || Math.abs(a.y - c.y) >= 14, `numbers ${a.text} and ${c.text}`).toBe(true);
+      }
+      for (const k of marks) expect(ui.drawOps.some((o) => o.op === "fillText" && o.args[0] === k.text), `number ${k.text} drawn`).toBe(true);
+      ui.destroy();
+    }
+  });
+
+  it.each(WIDTHS)("spreads the numbers of thin slices crowded together round the ring at %ipx, with leader lines", (width) => {
+    const rows = `state rows=[{k: "Big", v: 10000}, ${Array.from({ length: 14 }, (_, i) => `{k: "S${i}", v: 1}`).join(", ")}]`;
+    for (const kind of ["pie", "donut"]) {
+      const marks = geo(render(`${rows}\nchart kind=${kind} items=rows x=k y=v\n`, { width })).pie!.marks!.items;
+      expect(marks.some((k) => k.leader)).toBe(true);
+      // A number's box is about its caption's height tall and two digits wide: none of them overlap.
+      for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+        const a = marks[i]!, c = marks[j]!;
+        expect(Math.abs(a.x - c.x) >= 14 || Math.abs(a.y - c.y) >= 14, `numbers ${a.text} and ${c.text}`).toBe(true);
+      }
+    }
+  });
+
+  it("hovers a slice past the sixth like any other: accent slice and legend marker, its name and share in the tip", () => {
+    const ui = render(pie(15), { width: 600 });
+    const g = geo(ui), b = boxOf(ui), s = g.pie!.slices[10]!;
+    const mid = (s.start + s.end) / 2, at = g.pie!.r * 0.7;
+    ui.drawOps.length = 0;
+    ui.hover(b.x + g.pie!.cx + Math.sin(mid) * at, b.y + g.pie!.cy - Math.cos(mid) * at);
+    expect(ui.drawOps.some((o) => o.op === "fillText" && o.args[0] === "Region number 11")).toBe(true);
+    expect(ui.drawOps.filter((o) => o.op === "fill" && o.fillStyle === lightTheme.colors.accent).length).toBeGreaterThanOrEqual(2);
+    ui.destroy();
+  });
+
+  it("folds past 15 into Other, numbered like the rest", () => {
+    const g = geo(render(pie(20)));
+    expect(g.pie!.slices).toHaveLength(15);
+    expect(g.legend.at(-1)!.label).toBe("15. Other");
+  });
+});
+
 describe.each(Object.entries(SPECS))("%s", (_name, spec) => {
   it.each(WIDTHS)("fits its box at %ipx, with no text outside it", (width) => {
     const ui = render(spec, { width });
@@ -278,7 +347,8 @@ describe.each(Object.entries(SPECS))("%s", (_name, spec) => {
 
   it.each([lightTheme, darkTheme].map((t) => [t.name, t] as const))("paints only theme colors in %s", (_n, theme: Theme) => {
     const ui = render(spec, { theme });
-    const palette = new Set<string>([...Object.values(theme.colors), ...sliceColors(theme)]);
+    const slices = geo(ui).pie?.slices.length;
+    const palette = new Set<string>([...Object.values(theme.colors), ...sliceColors(theme, slices)]);
     for (const op of ui.drawOps) expect(palette.has(op.fillStyle || op.strokeStyle)).toBe(true);
     ui.destroy();
   });
@@ -295,10 +365,12 @@ describe.each(Object.entries(SPECS))("%s", (_name, spec) => {
 });
 
 describe("harmonized pie and donut colors", () => {
-  it.each([lightTheme, darkTheme].map((t) => [t.name, t] as const))("uses six complementary muted colors in %s", (_name, theme: Theme) => {
-    const shades = sliceColors(theme);
-    expect(shades).toHaveLength(6);
-    expect(new Set(shades).size).toBe(6);
+  it.each([lightTheme, darkTheme].map((t) => [t.name, t] as const))("gives every slice its own muted color in %s", (_name, theme: Theme) => {
+    expect(sliceColors(theme)).toHaveLength(6);
+    const shades = sliceColors(theme, MAX_SLICES);
+    expect(shades).toHaveLength(MAX_SLICES);
+    expect(new Set(shades).size).toBe(MAX_SLICES);
+    expect(shades.slice(0, 6)).toEqual(sliceColors(theme));
     expect(shades).not.toContain(theme.colors.accent);
   });
 

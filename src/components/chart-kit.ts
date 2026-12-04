@@ -75,6 +75,10 @@ export interface LegendItem {
   detailX?: number;
   /** Centre line of the entry's text. */
   y: number;
+  /** The whole entry, pressed to hide or show its slice or series (ChartGeometry.toggle). */
+  hit?: Rect;
+  /** Its slice or series is hidden, so the entry is drawn faded. */
+  hidden?: boolean;
 }
 
 export interface PieSlice {
@@ -88,6 +92,8 @@ export interface PieSlice {
   color: number;
   /** True for the slice that sums the smallest items. */
   other?: boolean;
+  /** Hidden from its legend entry: no arc, and left out of the shares and total. */
+  hidden?: boolean;
 }
 
 /** Layers written under a bar or line chart (chart-layers.ts), placed on its plot. */
@@ -138,8 +144,13 @@ export type ChartGeometry = {
   /** Line charts: the runs of every series, in y's order (the first is `segments`). */
   seriesSegments: Array<Array<Array<{ x: number; y: number }>>>;
   /** The series drawn, in y's order: their names and colors. */
-  series: Array<{ field: string; label: string; color: number }>;
+  series: Array<{ field: string; label: string; color: number; hidden?: boolean }>;
   labelY: number;
+  /**
+   * Legend entries that hide and show what they name when pressed (a pie's slices, a
+   * bar, hbar or line chart's series), first in the legend: whether each is hidden now.
+   */
+  toggle?: boolean[];
   /** Below the plot: series names (2 or more series), or slices with value and share. */
   legend: LegendItem[];
   legendFont: string;
@@ -160,6 +171,13 @@ export type ChartGeometry = {
     total: number;
     /** Donut: the total in the middle, as drawn, and its font. */
     center?: { text: string; font: string; caption: string; captionFont: string; lh: number };
+    /**
+     * More slices than series colors: each slice's number, centred at x, y beside
+     * the ring (the legend numbers them the same), so slices whose colors are
+     * alike still tell apart. `leader` runs from the ring to a number nudged off
+     * its slice to make room.
+     */
+    marks?: { font: string; items: Array<{ text: string; x: number; y: number; leader: { x1: number; y1: number; x2: number; y2: number } | null }> };
   };
 };
 
@@ -426,7 +444,7 @@ export function header(box: { w: number }, kind: Kind, title: string, ctx: Ctx) 
  * Series names side by side below the plot, starting a new line when the
  * next one doesn't fit; a name wider than the whole box is cut to fit.
  */
-export function flowLegend(entries: Array<{ label: string; color: number }>, width: number, top: number, ctx: Ctx): { items: LegendItem[]; bottom: number } {
+export function flowLegend(entries: Array<{ label: string; color: number; hidden?: boolean }>, width: number, top: number, ctx: Ctx): { items: LegendItem[]; bottom: number } {
   const t = ctx.theme, m = ctx.measure;
   const font = themeFont(t, 400, t.text.caption + 1);
   const lh = Math.round(t.text.caption * 1.4);
@@ -437,7 +455,7 @@ export function flowLegend(entries: Array<{ label: string; color: number }>, wid
     const shownLabel = fit(e.label, Math.max(0, width - lead), font, m);
     const w = lead + m.width(shownLabel, font);
     if (x > 0 && x + w > width) { x = 0; y += lh; }
-    items.push({ color: e.color, swatch: { x, y: y + (lh - SWATCH) / 2, w: SWATCH, h: SWATCH }, label: e.label, shownLabel, labelX: x + lead, y: y + lh / 2 });
+    items.push({ color: e.color, swatch: { x, y: y + (lh - SWATCH) / 2, w: SWATCH, h: SWATCH }, label: e.label, shownLabel, labelX: x + lead, y: y + lh / 2, hit: { x, y, w, h: lh }, ...(e.hidden ? { hidden: true } : {}) });
     x += w + t.space.md;
   }
   return { items, bottom: y + lh };
@@ -498,7 +516,9 @@ export function paintLegend(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: num
   const c = theme.colors;
   g.font = d.legendFont;
   g.textBaseline = "middle";
+  const base = g.globalAlpha;
   for (const it of d.legend) {
+    g.globalAlpha = it.hidden ? base * HIDDEN_ALPHA : base;
     ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, 3);
     g.fillStyle = colorOf(it.color);
     g.fill();
@@ -511,7 +531,11 @@ export function paintLegend(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: num
       g.fillText(it.detail, ox + it.detailX, oy + it.y);
     }
   }
+  g.globalAlpha = base;
 }
+
+/** How strongly a hidden slice's legend entry is drawn. */
+const HIDDEN_ALPHA = 0.35;
 
 /** The title above any chart, left-aligned, one line per wrapped line. */
 export function paintTitle(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: number): void {

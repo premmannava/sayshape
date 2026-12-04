@@ -179,5 +179,12 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
   if (L) summary += layersSummary(L, v);
   if (geo?.highlight?.length) summary += ` Highlighted: ${geo.highlight.map((i) => geo.slots[i]?.label).filter(Boolean).join(", ")}.`;
   const extra = L?.lines ?? [];
-  return figure(summary, tableParts(name, [x, ...seriesNames, ...extra.map((ln) => ln.label)], d.slots.map((s, i) => [s.label, ...s.values.map(v), ...extra.map((ln) => v(ln.values[i] ?? null))])));
+  // Legend entries that hide or show their slice or series are buttons.
+  const legend: PartSemantics[] = (geo?.toggle ?? []).map((hidden, i) => ({ detail: `legend:${i}`, role: "button", name: `${hidden ? "Show" : "Hide"} ${geo?.pie?.slices[i]?.label ?? geo?.legend[i]?.label ?? ""}` }));
+  // With on= or bind=, each bar, point or slice is a button (the arrow keys move between them).
+  const pressable = (p.has("on") || p.has("bind")) && geo && geo.custom === undefined && (!!geo.pie || geo.kind === "bar" || geo.kind === "hbar" || geo.kind === "line");
+  const marks: PartSemantics[] = !pressable ? [] : geo.pie
+    ? geo.pie.slices.flatMap((s, i) => (s.hidden || s.end <= s.start ? [] : [{ detail: `item:${i}`, role: "button" as const, name: `${s.label}, ${v(s.value)}` }]))
+    : geo.slots.flatMap((s, i) => (s.values.every((n) => n === null) ? [] : [{ detail: `item:${i}`, role: "button" as const, name: `${s.label}, ${s.values.filter((n) => n !== null).map(v).join(", ")}` }]));
+  return figure(summary, [...tableParts(name, [x, ...seriesNames, ...extra.map((ln) => ln.label)], d.slots.map((s, i) => [s.label, ...s.values.map(v), ...extra.map((ln) => v(ln.values[i] ?? null))])), ...legend, ...marks]);
 }

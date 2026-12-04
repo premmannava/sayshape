@@ -75,6 +75,7 @@ describe("bind= inside each, for every component that binds", () => {
     ["schedule", `schedule items={[{id: "a", start: "09:00", title: "Standup"}]} view=day bind=r.v`, "v", "", "press"],
     ["board", `board items={[{id: "a", stage: "Open", title: "Ticket"}]} stage=stage bind=r.v`, "v", "", "press"],
     ["tree", `tree items={[{id: "a", name: "Top"}]} bind=r.v`, "v", "", "press"],
+    ["chart", `chart kind=bar items={[{k: "A", n: 1}]} x=k y=n bind=r.v`, "v", "", "last"],
     ["flow", `flow items={[{id: "a", label: "Start"}]} bind=r.v`, "v", "", "press"],
     ["carousel", `carousel bind=r.v min=400\n      card\n        text "a"\n      card\n        text "b"`, "v", 0, "last"],
     ["dialog", `dialog "About {r.name}" bind=r.v\n      text "Inside"`, "v", true, "press"],

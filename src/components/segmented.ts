@@ -78,7 +78,10 @@ text "Showing the {lower(view)}" tone=muted`,
   layout(box, ctx) {
     const p = ctx.props(box.node);
     const options = optionsOf(p.str("options"));
-    const font = themeFont(ctx.theme, 600, 13);
+    // Medium weight between caption and body size, as today's segmented controls are: one font for
+    // every option, so the chosen one changes color, never width.
+    const t = ctx.theme;
+    const font = themeFont(t, 500, Math.round((t.text.caption + t.text.body) / 2));
     const natural = options.map((o) => ctx.measure.width(o, font) + sizesOf(ctx.theme).segmentedPadX * 2);
     const total = natural.reduce((a, b) => a + b, 0) + INSET * 2;
     // As wide as its labels need, up to the whole width; squeezed evenly when there's less room.
@@ -101,7 +104,11 @@ text "Showing the {lower(view)}" tone=muted`,
     const { cells, font, width } = box.data as { cells: Array<{ option: string; x: number; w: number }>; font: string; width: number };
     const chosen = p.bound();
     const current = cells.find((cell) => isOption(cell.option, chosen))?.option ?? cells[0]?.option;
-    ctx.roundRect(box.x, box.y, width, H, theme.radius.md);
+    // A pill: the track and the chosen tile fully rounded, unless the theme's corners are nearly
+    // square (look shape=sharp, about 3px), which a segmented control follows like everything else.
+    const pill = theme.radius.md >= 6;
+    const tileR = (h: number) => (pill ? h / 2 : Math.max(2, theme.radius.md - INSET));
+    ctx.roundRect(box.x, box.y, width, H, pill ? H / 2 : theme.radius.md);
     fillTint(g, c.ink, 0.06);
     g.font = font;
     g.textAlign = "center";
@@ -113,29 +120,18 @@ text "Showing the {lower(view)}" tone=muted`,
         // The chosen option is a small raised tile: lighter than the track in both themes.
         const tileX = ctx.tween(box.node, "segmented:x", part.x, MOTION.navigation);
         const tileW = ctx.tween(box.node, "segmented:w", part.w, MOTION.navigation);
-        ctx.roundRect(tileX, part.y, tileW, part.h, Math.max(2, theme.radius.md - INSET));
+        ctx.roundRect(tileX, part.y, tileW, part.h, tileR(part.h));
+        // A soft lift, wider than it is deep, so the tile floats rather than sits in a box.
         g.save();
         g.shadowColor = c.shadow;
-        g.shadowBlur = 2;
+        g.shadowBlur = 6;
         g.shadowOffsetY = 1;
         g.fillStyle = c.raised;
         g.fill();
         g.restore();
-        // Tiny upper highlight adds material definition to the moving tile.
-        if (tileW > 22) {
-          g.beginPath();
-          g.moveTo(tileX + 10, part.y + 1.5);
-          g.lineTo(tileX + tileW - 10, part.y + 1.5);
-          g.save();
-          g.strokeStyle = c.ink;
-          g.lineWidth = 1;
-          g.globalAlpha *= 0.075;
-          g.stroke();
-          g.restore();
-        }
         if (isDarkTheme(theme)) fillTint(g, c.ink, 0.1);
         g.save();
-        g.globalAlpha *= isDarkTheme(theme) ? 0.5 : 0.8;
+        g.globalAlpha *= isDarkTheme(theme) ? 0.4 : 0.5;
         g.lineWidth = 1;
         g.strokeStyle = c.line;
         g.stroke();
@@ -144,13 +140,13 @@ text "Showing the {lower(view)}" tone=muted`,
         const hover = ctx.tween(box.node, "segmented:hover:" + cell.option,
           ctx.isHovered(box.node, cell.option) ? 1 : 0, MOTION.hover);
         if (hover > 0) {
-          ctx.roundRect(part.x, part.y, part.w, part.h, Math.max(2, theme.radius.md - INSET));
+          ctx.roundRect(part.x, part.y, part.w, part.h, tileR(part.h));
           fillTint(g, c.ink, 0.05 * hover);
         }
       }
       g.fillStyle = on ? c.ink : c.muted;
       g.fillText(fitText(g, cell.option, Math.max(0, cell.w - 10)), part.x + part.w / 2, part.y + part.h / 2 + 1);
-      ctx.addHit(part, { detail: cell.option, reach: ICON_TAP });
+      ctx.addHit(part, { detail: cell.option, reach: ICON_TAP, radius: tileR(part.h) });
     }
   },
   press(ctx) {

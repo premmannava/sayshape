@@ -450,7 +450,7 @@ rating bind=stars
 
 ### `chart`
 
-A chart of a list of records: bar or line for one or more numbers per item, such as revenue and last year's revenue by month, stacked for each item's total split into parts, such as revenue by product per month, area for an amount over time, hbar for a ranking with long names, such as top customers, pie or donut for how one number splits across items, such as sales by region, funnel for how many get through each stage, such as leads to won deals, waterfall for how changes add up to a total, such as revenue minus costs, bullet for each KPI against its target, such as quarterly goals, heatmap for one number across two dimensions, such as retention by cohort, scatter for how two numbers relate, such as price against rating, treemap for how a total splits across many parts, such as costs by line item, or sankey for how amounts flow from sources to where they end up, such as budget to departments to projects. It redraws when the list changes, and shows at most 200 items, 6 series and 6 slices (smaller slices are summed into Other).
+A chart of a list of records: bar or line for one or more numbers per item, such as revenue and last year's revenue by month, stacked for each item's total split into parts, such as revenue by product per month, area for an amount over time, hbar for a ranking with long names, such as top customers, pie or donut for how one number splits across items, such as sales by region, funnel for how many get through each stage, such as leads to won deals, waterfall for how changes add up to a total, such as revenue minus costs, bullet for each KPI against its target, such as quarterly goals, heatmap for one number across two dimensions, such as retention by cohort, scatter for how two numbers relate, such as price against rating, treemap for how a total splits across many parts, such as costs by line item, or sankey for how amounts flow from sources to where they end up, such as budget to departments to projects. It redraws when the list changes, and shows at most 200 items, 6 series and 15 slices (smaller slices are summed into Other; past 6, slices are numbered beside the ring and in the legend).
 
 | Prop | Type | Description |
 |---|---|---|
@@ -472,13 +472,15 @@ A chart of a list of records: bar or line for one or more numbers per item, such
 | `values` | boolean | bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits. |
 | `highlight` | string | bar, hbar, stacked: one item's x value, e.g. highlight="Mar"; its bar keeps full color, the others fade. |
 | `curve` | `straight` / `smooth` | line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only. |
+| `bind` | state | bar, hbar, line, pie and donut: state that receives the pressed item's x value (a slice's name), e.g. bind=picked. |
+| `on` | action | bar, hbar, line, pie and donut: what happens when an item's bar, point or slice is pressed, after bind= receives its x value, e.g. go:detail or emit:open. Separate several with ; |
 | `format` | `number` / `money` / `percent` | How values read: number (37,000), money ($37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number. |
 
 Children: `chart-line`, `chart-rule`, `chart-band`, `chart-note`.
 
 ```
-state sales=[{month: "Jan", revenue: 12000, last_year: 10000}, {month: "Feb", revenue: 18000, last_year: 14000}, {month: "Mar", revenue: 15000, last_year: 16000}]
-chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year labels="This year,Last year" format=money
+state picked="" sales=[{month: "Jan", revenue: 12000, last_year: 10000}, {month: "Feb", revenue: 18000, last_year: 14000}, {month: "Mar", revenue: 15000, last_year: 16000}]
+chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year labels="This year,Last year" format=money bind=picked
 ```
 
 ### `chart-line`
@@ -743,6 +745,8 @@ An on/off switch with a label, for settings that take effect right away.
 | `bind` | state, required | The true/false state name this switch reads and writes. |
 | `on` | action | Actions to run after it is switched, e.g. emit:changed. Separate several with ; |
 | `detail` | string | A muted line under the label. |
+| `required` | condition | When true it must be on, as check's required=. |
+| `error` | string | Its message, as check's error=. |
 
 ```
 state updates=true
@@ -759,6 +763,8 @@ One choice among several. Give each radio in a group the same bind= and its own 
 | `bind` | state, required | The state name the group shares; it holds the chosen value. |
 | `value` | string, required | What bind= is set to when this radio is chosen. |
 | `on` | action | Actions to run after it is chosen, e.g. emit:changed. Separate several with ; |
+| `required` | condition | On the group's last radio: when true, a choice must be made, as check's required=. |
+| `error` | string | On the group's last radio: its message, as check's error=. |
 
 ```
 state size=m
@@ -782,6 +788,8 @@ A field that opens a list to pick one option from, for choices like a department
 | `placeholder` | string | Shown while nothing (or a value no option has) is chosen. |
 | `unavailable` | name | A field that, when true, greys an option out so it can't be chosen, e.g. unavailable=full. |
 | `disabled` | condition | Expression; when true the field is greyed out and doesn't open. |
+| `required` | condition | When true, a select left with nothing chosen says Required (or error=) once its list has been opened and closed. |
+| `error` | string | Its message once it's been used: for a required select left empty, else shown while not empty. |
 | `on` | action | Actions to run after an option is chosen, with bind= already set, e.g. emit:changed. Separate several with ; |
 
 ```
@@ -801,7 +809,8 @@ A field that opens a month calendar to pick one date, kept in bind= as YYYY-MM-D
 | `max` | string | The latest date that can be chosen, YYYY-MM-DD, included. |
 | `range` | boolean | Pick a start and an end date: bind= holds {from, to} as YYYY-MM-DD, starting from a record in state like period={from: "", to: ""}. The calendar offers Last 7 days and Last 30 days. filter(orders, 'date', period) keeps the items from the start to the end, both included, and all of them while it's empty. |
 | `placeholder` | string | Shown while no date is chosen. |
-| `required` | boolean | When true, the calendar has no Clear button. |
+| `required` | boolean | When true, a date (both ends for a range) must be picked, as select's required=, and there's no Clear. |
+| `error` | string | Its message, as select's error=. |
 | `disabled` | condition | Expression; when true the field is greyed out and doesn't open. |
 | `on` | action | Actions to run after the date changes, with bind= already set, e.g. emit:changed. Separate several with ; |
 

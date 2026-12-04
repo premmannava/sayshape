@@ -8,6 +8,7 @@ import { Registry } from "../src/registry";
 import { render, type Rendered } from "../src/testing";
 import { darkTheme, lightTheme } from "../src/theme";
 import type { Value } from "../src/types";
+import type { AccessibleNode } from "../src/a11y/semantics";
 
 const registry = new Registry(coreComponents);
 const depts = `state departments=[{id: "eng", name: "Engineering"}, {id: "sales", name: "Sales"}, {id: "legal", name: "Legal", closed: true}, {id: "design", name: "Design"}] department=""`;
@@ -518,5 +519,83 @@ describe("filter() and count() with a list of values", () => {
   it("keep the items whose field is any of them, and none for an empty list", () => {
     const ui = render(`state rows=[{r: "W", n: 1}, {r: "E", n: 2}, {r: "S", n: 4}] pick=["W", "S"] none=[]\ntext "{sum(filter(rows, 'r', pick), 'n')} {count(rows, 'r', pick)} {len(filter(rows, 'r', none))}"\n`);
     expect(ui.text()).toContain("5 2 0");
+  });
+});
+
+describe("typing to search", () => {
+  const fruits = ["Apple", "Banana", "Cherry", "Date", "Elderberry", "Fig", "Grape", "Guava", "Kiwi"];
+  const spec = `state fruits=[${fruits.map((f) => `"${f}"`).join(", ")}] fruit=""\nselect "Fruit" items=fruits bind=fruit\n`;
+  const bad = (ui: Rendered) => ui.drawOps.filter((o) => o.op === "fillText").map((o) => String(o.args[0]));
+
+  it("narrows a long list to the options holding what's typed, highlights the first, and Backspace widens it", () => {
+    const ui = render(spec);
+    ui.tab();
+    ui.key("ArrowDown");
+    expect(bad(ui)).toContain("Type to search");
+    ui.key("g");
+    ui.key("R");
+    expect(ui.popup?.state.query).toBe("gR");
+    expect(shownOptions(ui)).toEqual(["opt:s:Grape"]);
+    expect(ui.popup?.state.highlight).toBe("s:Grape");
+    ui.key("Backspace");
+    expect(shownOptions(ui)).toEqual(["opt:s:Fig", "opt:s:Grape", "opt:s:Guava"]);
+    ui.key("ArrowDown");
+    ui.key("Enter");
+    expect(ui.state.fruit).toBe("Grape");
+    // Nothing of the query was kept in app state.
+    expect(Object.keys(ui.state)).toEqual(["fruits", "fruit"]);
+  });
+
+  it("says No matches when nothing matches, and Enter then does nothing", () => {
+    const ui = render(spec);
+    ui.tab();
+    ui.key("ArrowDown");
+    for (const k of "xyz") ui.key(k);
+    expect(shownOptions(ui)).toEqual([]);
+    expect(bad(ui)).toContain("No matches");
+    ui.key("Enter");
+    expect(ui.state.fruit).toBe("");
+    ui.key("Escape");
+    expect(ui.popup).toBeNull();
+  });
+
+  it("leaves short lists alone: letters do nothing and Space still chooses", () => {
+    const ui = render(basic);
+    ui.tab();
+    ui.key("ArrowDown");
+    ui.key("s");
+    expect(ui.popup?.state.query).toBeUndefined();
+    expect(shownOptions(ui)).toEqual(["opt:s:eng", "opt:s:sales", "opt:s:design"]);
+    ui.key(" ");
+    expect(ui.state.department).toBe("eng");
+  });
+});
+
+describe("required= and error=", () => {
+  const problems = (ui: Rendered) => ui.drawOps.filter((o) => o.op === "fillText" && o.fillStyle === lightTheme.colors.bad).map((o) => String(o.args[0]));
+  const form = `${depts}\ncard\n  select "Department" items=departments value=id label=name bind=department required=true\n  button "Save" validate=true on=emit:save\n`;
+
+  it("says Required once the list is opened and closed with nothing chosen, and stops once something is", () => {
+    const ui = render(form);
+    expect(problems(ui)).toEqual([]);
+    ui.press("select");
+    ui.key("Escape");
+    expect(problems(ui)).toEqual(["Required"]);
+    const find = (n: AccessibleNode): AccessibleNode | undefined => n.role === "combobox" ? n : n.children.map(find).find(Boolean);
+    expect(find(ui.accessibility({ full: true }))).toMatchObject({ invalid: true, required: true, description: "Required" });
+    ui.press("select");
+    pressPopup(ui, "opt:s:sales");
+    expect(problems(ui)).toEqual([]);
+  });
+
+  it("joins a validate=true button's check, with its own error=", () => {
+    const ui = render(form.replace("required=true", `required=true error="Pick a department"`));
+    ui.press({ type: "button", text: "Save" });
+    expect(problems(ui)).toEqual(["Pick a department"]);
+    expect(ui.emitted).toEqual([]);
+    ui.set("department", "eng");
+    ui.press({ type: "button", text: "Save" });
+    expect(problems(ui)).toEqual([]);
+    expect(ui.emitted.map((e) => e.name)).toEqual(["save"]);
   });
 });

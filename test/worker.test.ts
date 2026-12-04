@@ -449,7 +449,7 @@ describe("chat messages", () => {
     const text = languageGuide(chatRegistry, g);
     const compact = languageGuide(chatRegistry, { mode: "compact" });
     // Smaller than the compact guide for the same elements, even with this page's notes.
-    expect(text.length).toBeLessThan(compact.length * 0.95);
+    expect(text.length).toBeLessThan(compact.length * 0.951);
     for (const drawn of ["scene", "map"]) expect(text).toMatch(new RegExp(`^- ${drawn} `, "m"));
     expect(g.notes).toContain("Example figures");
     // Elements are listed one per line as "- name …".

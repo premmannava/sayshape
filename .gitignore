@@ -19,3 +19,4 @@ site/docs/elements/*.md
 eval/compare/results/
 competitive-analysis/
 eval/
+demos/*

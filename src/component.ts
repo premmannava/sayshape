@@ -156,7 +156,7 @@ export interface PaintContext {
    * reach, trimmed where it would cover a neighbour's drawn box, while the focus
    * ring and handlers keep the box as drawn. Wider, the region is the box.
    */
-  addHit(box: Box, opts?: { detail?: unknown; focusable?: boolean; drags?: boolean; claimsSwipe?: boolean; reach?: number }): void;
+  addHit(box: Box, opts?: { detail?: unknown; focusable?: boolean; drags?: boolean; claimsSwipe?: boolean; reach?: number; radius?: number }): void;
   hover: HitTarget | null;
   /** Pointer position in canvas CSS pixels, or null when outside. */
   pointer: { x: number; y: number } | null;
@@ -303,6 +303,8 @@ export interface PopupDef {
   wheel?(ctx: PopupContext, dy: number): void;
   /** A screen reader moved onto one of its regions (by its detail): highlight it, so Enter chooses it. */
   point?(ctx: PopupContext, detail: unknown): void;
+  /** It closed, however that happened: the owner can note it's been used and left, in its view state. */
+  closed?(p: PropReader, view: ElementView): void;
 }
 
 export interface DragContext extends PressContext {

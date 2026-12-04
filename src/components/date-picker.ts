@@ -27,6 +27,10 @@
  *   and runs on=. Last 7 days and Last 30 days end today; Clear writes
  *   {from: "", to: ""}. filter(rows, 'date', period) keeps the rows inside
  *   it, and every row while it's empty.
+ * - required= and error= say what's wrong under the field, as select does:
+ *   once the calendar has been opened and closed, or a validate=true button
+ *   checked it, while the value is still the one it was left with. Required
+ *   means a date, or with range=true both ends.
  */
 import { MOTION } from "../design";
 import type { ComponentDef, LayoutContext, PaintContext, PopupContext, PressContext, PropReader } from "../component";
@@ -38,7 +42,8 @@ import type { PopupState } from "../popup";
 import type { PartSemantics } from "../a11y/semantics";
 import { fieldOf, isRecord, makeRecord } from "../data";
 import type { Box, Rect, Value } from "../types";
-import { fieldBox, fitText, ICON_TAP, paintField } from "./input";
+import { fieldBox, fitText, ICON_TAP, paintField, paintProblem, problemHeight, problemLines } from "./input";
+import { valueStamp } from "../editor";
 import { sizesOf } from "../theme";
 import { chevron, fillTint, onProp, partBox, runOn } from "./util";
 
@@ -365,7 +370,8 @@ export const datePicker: ComponentDef = {
       description: "Pick a start and an end date: bind= holds {from, to} as YYYY-MM-DD, starting from a record in state like period={from: \"\", to: \"\"}. The calendar offers Last 7 days and Last 30 days. filter(orders, 'date', period) keeps the items from the start to the end, both included, and all of them while it's empty.",
     },
     placeholder: { type: "string", default: "Choose a date", description: "Shown while no date is chosen." },
-    required: { type: "boolean", default: false, description: "When true, the calendar has no Clear button." },
+    required: { type: "boolean", default: false, description: "When true, a date (both ends for a range) must be picked, as select's required=, and there's no Clear." },
+    error: { type: "string", description: "Its message, as select's error=." },
     disabled: { type: "condition", description: "Expression; when true the field is greyed out and doesn't open." },
     on: onProp("after the date changes, with bind= already set"),
   },
@@ -386,6 +392,7 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
       : p.str("placeholder", r ? "Choose dates" : "Choose a date");
     const name = p.text() || ctx.textBefore() || p.str("placeholder") || (r ? "Dates" : "Date");
     const cal = ctx.popup ? shown(ctx.popup as PopupState) : null;
+    const problem = (box.data as { problem?: string } | undefined)?.problem;
     const parts: PartSemantics[] = [{
       detail: undefined,
       role: "combobox",
@@ -393,6 +400,8 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
       value: { text },
       expanded: ctx.popupOpen,
       disabled: p.cond("disabled") || undefined,
+      required: p.bool("required") || undefined,
+      ...(problem ? { invalid: true, description: problem } : {}),
       controls: cal ? "days" : undefined,
       active: cal ? `day:${formatDate(cal.focus)}` : undefined,
     }];
@@ -417,7 +426,14 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    box.h = fieldBox(box, p, ctx.theme.control.height, ctx.theme).y - box.y + ctx.theme.control.height;
+    const field = fieldBox(box, p, ctx.theme.control.height, ctx.theme);
+    // What's wrong shows only once the calendar has been opened and closed, while the value is still the one it was left with.
+    const v = ctx.view?.(box.node);
+    const problem = v?.touched && v.stamp === dateStamp(p) && !p.cond("disabled") ? dateProblem(p) : "";
+    const lines = problemLines(problem, box.w, ctx);
+    box.data = { problem, lines };
+    box.h = field.y - box.y + field.h + problemHeight(lines, ctx.theme);
+    if (lines.length) box.band = field.y - box.y + field.h;
     warnAbout(box, p, ctx);
   },
   paint(box, ctx) {
@@ -444,6 +460,8 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
     const focus = ctx.tween(box.node, "date:field:focus", isOpen || ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
     const hover = ctx.tween(box.node, "date:field:hover", !disabled && ctx.isHovered(box.node) ? 1 : 0, MOTION.hover);
     paintField(g, theme, focus, hover);
+    const d = box.data as { problem?: string; lines?: string[] } | undefined;
+    if (d?.problem && d.lines) paintProblem(ctx, box, field, d.lines);
     const shownAs = r ?? v;
     const text = r?.kind === "range" ? displayRange(r.from, r.to)
       : !r && v.kind === "date" ? displayDate(v.date)
@@ -474,7 +492,18 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
     return false;
   },
   cursor: () => "pointer",
+  validate(p, v) {
+    if (p.cond("disabled")) return "";
+    v.touched = 1;
+    v.stamp = dateStamp(p);
+    return dateProblem(p);
+  },
   popup: {
+    closed(p, v) {
+      if (p.cond("disabled")) return;
+      v.touched = 1;
+      v.stamp = dateStamp(p);
+    },
     measure(owner, ctx) {
       const p = ctx.props(owner.node);
       if (p.cond("disabled") || !p.raw("bind")) return null;
@@ -549,6 +578,17 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
     },
   },
 };
+
+/** What's wrong with the date, as select says it: none (or half a range) while required= (error=, or Required), else its own error=. */
+function dateProblem(p: PropReader): string {
+  const error = p.str("error", "").trim();
+  if (!p.bool("required")) return error;
+  const chosen = p.bool("range") ? rangeOf(p.bound()).kind === "range" : valueOf(p).kind === "date";
+  return chosen ? "" : error || "Required";
+}
+
+/** The value as its message stamp reads it: a write from elsewhere hides the message. */
+const dateStamp = (p: PropReader) => valueStamp(JSON.stringify(p.bound() ?? ""));
 
 /** Problems a model can fix, said once per spec by the engine. */
 function warnAbout(box: Box, p: PropReader, ctx: LayoutContext): void {

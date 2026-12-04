@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { darkTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, type Theme } from "../../src";
-import { parseColor, seriesColors, sliceColors } from "../../src/theme";
+import { parseColor, SERIES_COUNT, seriesColors, sliceColors } from "../../src/theme";
+import { MAX_SLICES } from "../../src/components/chart";
+
 import { applyLook, CHAT_DENSITY, LOOK_OPTIONS, LOOK_PROPS, type AppliedLook, type Look } from "../../src/look";
 import { themeFromTokens, type HostTokens } from "../../src/host-tokens";
 import { render } from "../../src/testing";
@@ -93,6 +95,14 @@ describe.each(THEMES)("%s theme: neighbouring chart series", (_name, theme) => {
   it(`pie and donut slices side by side, round the ring, are at least ${ADJACENT_APART} apart`, () => {
     const s = sliceColors(theme);
     for (let k = 0; k < s.length; k++) expect(apart(s[k]!, s[(k + 1) % s.length]!), `slice ${k + 1} and ${(k + 1) % s.length + 1}`).toBeGreaterThanOrEqual(ADJACENT_APART);
+  });
+  // Up to six slices the colors are the six above. Past them a pie also numbers its slices, so only neighbours
+  // (and the last, which meets the first) are held apart. Pies of 3 to 5 close their ring on two of the six,
+  // which aren't checked against each other.
+  it.each(Array.from({ length: MAX_SLICES - SERIES_COUNT }, (_, i) => SERIES_COUNT + 1 + i))(`a pie of %i slices keeps neighbours at least ${ADJACENT_APART} apart, round the ring`, (n) => {
+    const s = sliceColors(theme, n);
+    expect(s).toHaveLength(n);
+    for (let k = 0; k < n; k++) expect(apart(s[k]!, s[(k + 1) % n]!), `slice ${k + 1} and ${(k + 1) % n + 1}`).toBeGreaterThanOrEqual(ADJACENT_APART);
   });
 });
 
