@@ -1,7 +1,7 @@
 /**
  * The specs the landing page plays and renders with the real engine: the
  * hero's dinner bill split, which streams in line by line, and the four
- * everyday answers in the gallery below it (taken from catalog.ts).
+ * example answers in the gallery below it (taken from catalog.ts).
  *
  * They are saved answers, written the way a model would write them; no model
  * runs on the site. test/home.test.ts checks that each one parses with no
@@ -65,10 +65,10 @@ export interface Showcase {
 }
 
 export const showcases: Showcase[] = [
-  showcase("cafe-order", "Café order", "I'm at the corner café. What should I get?"),
-  showcase("avocado-toast", "Recipe", "How do I make avocado toast for four?"),
   showcase("weekend-away", "Weekend away", "Find us a place for a weekend away."),
-  showcase("brew-guide", "Brewing coffee", "How should I brew my coffee at home?"),
+  showcase("monthly-budget", "Monthly budget", "Where did my money go this month?"),
+  showcase("order-tracking", "Order tracking", "Where is my order?"),
+  showcase("sales-this-week", "Sales this week", "How did sales go this week?"),
 ];
 
 /** An everyday example from the gallery, in the default look, following the site's light/dark. */
