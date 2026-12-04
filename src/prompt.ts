@@ -81,7 +81,7 @@ export interface GuideOptions {
    */
   workedExamples?: boolean | readonly WorkedExampleName[];
   /**
-   * Experimental behavior (docs/plans/behavior.md): explain `every` rules,
+   * Experimental behavior: explain `every` rules,
    * and a scene shape's drag=. Pass the same as the engine's behavior option.
    * Off (default), the guide is exactly what it was.
    */

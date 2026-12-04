@@ -76,7 +76,7 @@ const EPS = 0.01;
 describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
   describe("accessibility", () => {
     it("describes itself to screen readers (semantics)", () => {
-      expect(typeof def.semantics, "add semantics to its ComponentDef: see docs/plans/accessibility.md").toBe("function");
+      expect(typeof def.semantics, "add semantics to its ComponentDef: see ComponentDef.semantics in src/component.ts and docs/internals.md").toBe("function");
     });
 
     it("gives every place Tab can land a node in the accessibility tree", () => {

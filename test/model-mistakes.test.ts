@@ -1,5 +1,5 @@
 /**
- * Mistakes models made in the stress benchmark (eval/compare/stress.ts) that used to pass
+ * Mistakes models made in a model benchmark that used to pass
  * silently: each now either works or gets a diagnostic, so the repair step can fix it.
  */
 import { describe, expect, it } from "vitest";

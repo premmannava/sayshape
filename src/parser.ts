@@ -89,7 +89,7 @@ export interface ParseOptions {
    */
   knownNames?: readonly string[];
   /**
-   * Experimental, opt-in behavior (docs/plans/behavior.md): read `every`
+   * Experimental, opt-in behavior: read `every`
    * rule lines and props that need it (a scene shape's drag=). Off, the
    * language and the result are exactly what they were.
    */

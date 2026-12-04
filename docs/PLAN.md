@@ -37,7 +37,7 @@ Time estimates are rough, for one developer working with AI assistance, and will
 | No host commands | "Add to cart" and "checkout" must run trusted app code |
 | One screen per spec | Apps move between catalog, product, cart and checkout |
 | No ~~text input~~ (done), ~~images~~ (done), scrolling, overlays | Search, product photos, long lists, dialogs |
-| ~~No accessibility layer~~ (done: [plan](plans/accessibility.md)) | Screen readers can't see a canvas |
+| ~~No accessibility layer~~ (done) | Screen readers can't see a canvas |
 | No model connection | Everything is still simulated |
 
 The phases below close these gaps in the order that unblocks the most.
@@ -116,8 +116,6 @@ text "{len(cart.items)} items"
 
 ### 2.2 Lists: `each`
 
-The detailed plan for 2.1 and 2.2, including the design, steps, risks and decisions to confirm, is in [`plans/lists-and-data.md`](plans/lists-and-data.md).
-
 ```
 each items={products.data.items} as=p key={p.id}
   card
@@ -129,7 +127,7 @@ each items={products.data.items} as=p key={p.id}
 
 ### Status of 2.1 and 2.2
 
-Built as planned in [`plans/lists-and-data.md`](plans/lists-and-data.md), with these differences:
+Built as planned, with these differences:
 
 - Copies are made inside layout (`shownChildren`), where containers ask for their children, rather than in a separate expand step. Same result, fewer moving parts.
 - Besides the 500-item limit per `each`, a screen copies at most 10,000 elements, because nested lists multiply.
@@ -205,11 +203,11 @@ screen name=product title="{product.data.name}"
 
 | Capability | Approach |
 |---|---|
-| **Text input** | While a field is focused, place a real, transparent `<input>` exactly over its box. The browser handles typing, IME for other languages, autocorrect, password managers and mobile keyboards. SayShape paints the field and mirrors its value. **Built** (`input`, `src/dom-editor.ts`, [plan](plans/text-input.md)); multi-line text and validation are still to do. |
+| **Text input** | While a field is focused, place a real, transparent `<input>` exactly over its box. The browser handles typing, IME for other languages, autocorrect, password managers and mobile keyboards. SayShape paints the field and mirrors its value. **Built** (`input`, `src/dom-editor.ts`); multi-line text and validation are still to do. |
 | **Images** | Async loading with placeholder and fade-in, a cache, `ratio=` to reserve space before load, and an allowlist of image hosts. CORS-enabled images only, so the canvas stays readable for tests. **Built** (`image`, `imageHosts`, `loadImage`): the page's origin is always allowed, other hosts must be https and listed. |
 | **Scrolling** | Scroll containers that clip children, handle wheel, touch and keyboard scrolling, and only lay out what is visible (virtualization) for long lists. |
 | **Overlays** | A layer above the page for dialogs, dropdowns, tooltips and toasts, with focus trapping and Escape to close. |
-| **Accessibility mirror** | A hidden DOM tree that mirrors the canvas: a role, a label and a state for each element, focus kept in sync, and live regions so screen readers hear updates. Same idea as Flutter's semantics tree. **Built** (`src/a11y/`, [plan](plans/accessibility.md)): every component describes itself (`ComponentDef.semantics`), axe passes on every visual case. |
+| **Accessibility mirror** | A hidden DOM tree that mirrors the canvas: a role, a label and a state for each element, focus kept in sync, and live regions so screen readers hear updates. Same idea as Flutter's semantics tree. **Built** (`src/a11y/`): every component describes itself (`ComponentDef.semantics`), axe passes on every visual case. |
 | **Pointer gestures** | Drag for sliders and scroll areas, long press, and touch targets at least 44 px. **Drag built** (`drag` and `key` hooks, pointer capture, `touch-action: pan-y pinch-zoom`) and used by `slider`. Long press and a 44 px minimum for every target are still to do. |
 
 ### 3.2 Components

@@ -1,5 +1,5 @@
 /**
- * Experimental behavior (docs/plans/behavior.md): `every` rules that change
+ * Experimental behavior: `every` rules that change
  * state on an interval, and dragging shapes in scenes. Off, nothing changes;
  * on, rules only write state, never fight the person, pause out of sight,
  * and never run in a burst; dragging writes through x= and y=.

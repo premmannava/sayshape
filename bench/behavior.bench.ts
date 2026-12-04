@@ -1,5 +1,5 @@
 /**
- * Behavior benchmarks (docs/plans/behavior.md): what one rule tick costs on
+ * Behavior benchmarks: what one rule tick costs on
  * a small screen and on the 1,001- and 5,005-element screens of
  * engine.bench.ts, at intervals of 16, 33 and 50 ms; what a drag move costs;
  * and whether turning behavior on costs anything when a spec has no rules.

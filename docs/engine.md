@@ -131,11 +131,11 @@ scene "Two machines on a line" w=440 h=200
 text "Selected: {find(machines, 'id', sel).name}"
 ```
 
-Hits are exact through the scene's scaling and every move, turn and scale: rectangles, circles, ovals, polygons and filled paths by their outline (filled as the canvas fills them), lines and unfilled paths within a few pixels, labels by their box. Inside the scene's `each`, `key=` keeps focus on the same item when the list changes order. The last drawn wins, and a pressable shape inside a pressable group wins over the group. Pressable shapes are buttons inside the scene's figure for screen readers, with `selected=` read as pressed. Not built: arrow keys between shapes, and tooltips outside the scene's box. Dragging shapes comes with [behavior](#behavior-experimental-off-by-default). The playground's "Factory monitor (scene)" sample (`?scene=1`) puts it together; [docs/plans/interactive-scenes.md](plans/interactive-scenes.md) has the design and its limits.
+Hits are exact through the scene's scaling and every move, turn and scale: rectangles, circles, ovals, polygons and filled paths by their outline (filled as the canvas fills them), lines and unfilled paths within a few pixels, labels by their box. Inside the scene's `each`, `key=` keeps focus on the same item when the list changes order. The last drawn wins, and a pressable shape inside a pressable group wins over the group. Pressable shapes are buttons inside the scene's figure for screen readers, with `selected=` read as pressed. Not built: arrow keys between shapes, and tooltips outside the scene's box. Dragging shapes comes with [behavior](#behavior-experimental-off-by-default). The playground's "Factory monitor (scene)" sample (`?scene=1`) puts it together.
 
 `reviewScenes(parsed)` (the drawing check the MCP server sends back with `--scene`) also warns about labels too small to read and pressable shapes too small to tap on a phone, labels too close in color to what's under them in light or dark mode, pressable shapes on top of each other or outside the picture, and a scene whose formulas use `t` but whose `duration` is 0, so it never moves. Small labels come back as one summary and labels with the same contrast problem as one warning, so a scene full of small text can't push the other problems out of the list.
 
-How well scenes hold up with real models, in a real browser, with a screen reader's view and under load, and what's still missing, is in [docs/plans/interactive-scenes-validation.md](plans/interactive-scenes-validation.md). `npm run scene-eval` scores a model on eight interactive-scene requests (`eval/scenes.ts`; `--score <dir>` scores saved answers), `npx playwright test visual/scene.spec.ts` checks the factory monitor in Chrome at five widths and in four themes, and `npm run bench:scene-browser` times scenes of 4 to 500 objects in a real browser.
+`npm run scene-eval` scores a model on eight interactive-scene requests (`eval/scenes.ts`; `--score <dir>` scores saved answers), `npx playwright test visual/scene.spec.ts` checks the factory monitor in Chrome at five widths and in four themes, and `npm run bench:scene-browser` times scenes of 4 to 500 objects in a real browser.
 
 ## Behavior (experimental, off by default)
 
@@ -145,7 +145,7 @@ With `behavior: true`, a spec can have things that change by themselves, and (wi
 
 **Dragging in scenes.** `drag=true` on a `rect`, `circle`, `ellipse`, `label`, `group` or `use` lets people drag it. Its own `x=` and `y=` say what it moves: `x={px}` moves `px`, `x={clamp(u, 40, 560)}` moves `u` between 40 and 560, `x={p.x}` moves an item of the scene's `each`, and any other formula holds that axis still. It stays inside the picture. A press that doesn't move runs its `on=`. Tab reaches it, and arrow keys move it (Home and End too when it moves one way). To screen readers it's a slider when it moves one way, and a "movable" part that says where it is when it moves both ways. On a phone, a shape that moves up or down takes the swipe instead of the page; the drawing check warns when such shapes cover over a third of the picture.
 
-The playground's behavior samples (`?behavior=1`, and `&scene=1` for the last two): a countdown, stock running down with Play and Pause, a falling ball, and a point on a curve. Design and limits: [docs/plans/behavior.md](plans/behavior.md); validation: [docs/plans/behavior-validation.md](plans/behavior-validation.md).
+The playground's behavior samples (`?behavior=1`, and `&scene=1` for the last two): a countdown, stock running down with Play and Pause, a falling ball, and a point on a curve.
 
 ## Slides
 
@@ -305,7 +305,7 @@ A host can give a brand color, or a list of up to six, instead of picking colors
 
 ## Accessibility
 
-A canvas is one picture to assistive technology, so SayShape keeps a hidden **accessibility mirror** beside it: an invisible DOM element over each element it draws, with a role, a name and a state, kept in step as the screen changes. Screen readers, keyboards and phones' touch exploration work through it. The plan and its design are in [`docs/plans/accessibility.md`](plans/accessibility.md).
+A canvas is one picture to assistive technology, so SayShape keeps a hidden **accessibility mirror** beside it: an invisible DOM element over each element it draws, with a role, a name and a state, kept in step as the screen changes. Screen readers, keyboards and phones' touch exploration work through it.
 
 - **Every element describes itself**: buttons, links, checkboxes, switches, radios (grouped by `bind=`), sliders and steppers with their values, text fields with what's typed, headings, images by their description, lists, tabs, breadcrumbs, pagination, tables with headers and sort order, and select and date-picker as comboboxes whose open list reads the highlighted option.
 - **Charts have text alternatives**: a summary worked out from the data ("3 items. Highest: Mar, $1,600. Lowest: Feb, $900.") and the numbers as a table.
