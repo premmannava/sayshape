@@ -3,7 +3,7 @@ layout: page
 pageClass: landing
 title: Let your AI show, not tell
 titleTemplate: SayShape
-description: Give the AI you already use the ability to answer with interactive charts, comparisons, dashboards and tools people can actually use. Open source.
+description: SayShape lets the AI you already use answer with an interface you can work with, drawn on the screen as the model writes it. Open source.
 ---
 
 <Landing />
