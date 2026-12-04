@@ -920,7 +920,7 @@ export class SayShape {
       const clip = region?.clip;
       if (clip) { g.save(); g.beginPath(); g.rect(clip.x - 4, clip.y - 4, clip.w + 8, clip.h + 8); g.clip(); }
       // Round what's drawn, not the larger area a finger can press.
-      this.paintFocusRing(g, region?.ring ?? f.box);
+      this.paintFocusRing(g, region?.ring ?? f.box, region?.ringRadius);
       if (clip) g.restore();
     }
     this.paintPopup(g, ctx);
@@ -1174,7 +1174,7 @@ export class SayShape {
         // Draw small, hit big: on a phone, a region asking for reach is grown to it (trimmed after paint).
         const grown = this.phone && o.reach ? reachOut(box, o.reach) : null;
         if (grown) this.grew = true;
-        this.hits.push({ box: grown ?? (focusable ? atLeastTarget(box) : box), ...(grown ? { ring: box } : {}), detail: o.detail, focusable, ...(xf ? { local: { box: laid, transform: xf } } : {}), ...(clip ? { clip: clip.rect, clipOwner: clip.owner } : {}), ...(o.drags === false ? { drags: false } : {}), ...(o.claimsSwipe ? { claimsSwipe: true } : {}) });
+        this.hits.push({ box: grown ?? (focusable ? atLeastTarget(box) : box), ...(grown ? { ring: box } : {}), detail: o.detail, focusable, ...(xf ? { local: { box: laid, transform: xf } } : {}), ...(clip ? { clip: clip.rect, clipOwner: clip.owner } : {}), ...(o.drags === false ? { drags: false } : {}), ...(o.claimsSwipe ? { claimsSwipe: true } : {}), ...(o.ringRadius !== undefined ? { ringRadius: o.ringRadius * (xf?.scale ?? 1) } : {}) });
       },
       isHovered: (n, d) => same(this.hover, n, d),
       isFocused: (n, d) => this.keyboardMode && same(this.focus, n, d),
@@ -1556,17 +1556,17 @@ export class SayShape {
     return Math.max(Math.min(h, 80), Math.min(h, window.innerHeight - top));
   }
 
-  private paintFocusRing(g: CanvasRenderingContext2D, b: Box): void {
+  private paintFocusRing(g: CanvasRenderingContext2D, b: Box, radius = this.theme.radius.md): void {
     // A crisp ring with a soft halo outside it: clear on any surface without looking heavy.
     g.save();
     g.strokeStyle = this.theme.colors.focus;
-    themedRectPath(g, this.theme, b.x - 3.5, b.y - 3.5, b.w + 7, b.h + 7, this.theme.radius.md + 3.5);
+    themedRectPath(g, this.theme, b.x - 3.5, b.y - 3.5, b.w + 7, b.h + 7, radius + 3.5);
     g.globalAlpha = 0.22;
     g.lineWidth = 4;
     g.stroke();
     g.globalAlpha = 1;
     g.lineWidth = 1.75;
-    themedRectPath(g, this.theme, b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5, this.theme.radius.md + 2.5);
+    themedRectPath(g, this.theme, b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5, radius + 2.5);
     g.stroke();
     g.restore();
   }

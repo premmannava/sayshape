@@ -732,7 +732,8 @@ list-item "Groceries" detail="Food" trailing="$142"
       const highlight = ctx.tween(box.node, "list:hover", hovered ? 1 : 0, MOTION.hover);
       const pressed = ctx.tween(box.node, "list:press", ctx.isPressed(box.node) ? 1 : 0, MOTION.press);
       if (highlight || pressed) {
-        ctx.roundRect(box.x + 2, box.y + 1, box.w - 4, box.h - 2, theme.radius.sm);
+        // Inset lists: the card's own corner, 2 px in, so the first and last rows' tint stays inside the card.
+        ctx.roundRect(box.x + 2, box.y + 1, box.w - 4, box.h - 2, isInset(theme) ? Math.max(theme.radius.sm, theme.radius.lg - 2) : theme.radius.sm);
         fillTint(g, c.ink, 0.03 * highlight + 0.045 * pressed);
       }
     }

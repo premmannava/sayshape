@@ -188,3 +188,20 @@ describe("iOS controls", () => {
     plain.destroy();
   });
 });
+
+describe("a capsule button's focus ring", () => {
+  const ringOf = (theme: Theme) => {
+    const ui = render(`button "Save" on=emit:save\n`, { theme, animate: false });
+    const hit = ui.hits.find((h) => h.box.node.type === "button")!;
+    const out = { ringRadius: hit.ringRadius, h: ui.findAll("button")[0]!.box!.h };
+    ui.destroy();
+    return out;
+  };
+  it("follows the capsule under buttons: pill", () => {
+    const { ringRadius, h } = ringOf(systemLightTheme);
+    expect(ringRadius).toBe(h / 2);
+  });
+  it("is left to the engine in the default themes", () => {
+    expect(ringOf(lightTheme).ringRadius).toBeUndefined();
+  });
+});

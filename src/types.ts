@@ -82,6 +82,8 @@ export interface HitRegion {
    * box is what the pointer reaches.
    */
   ring?: Box;
+  /** The focus ring's corner radius, from addHit's ringRadius (a capsule button's half height). Missing: the theme's radius.md. */
+  ringRadius?: number;
 }
 
 /** What the pointer or keyboard focus is currently on. */

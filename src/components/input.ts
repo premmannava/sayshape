@@ -221,7 +221,8 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
       g.fillText(fitText(g, p.text(), box.w - labelPad(theme)), box.x + box.w / 2, box.y + box.h / 2 + 1);
     }
     g.restore();
-    if (!disabled) ctx.addHit(box, { reach: ICON_TAP });
+    // A capsule's focus ring follows the capsule; other buttons keep the engine's usual ring.
+    if (!disabled) ctx.addHit(box, { reach: ICON_TAP, ...(theme.shapes?.buttons === "pill" ? { ringRadius: buttonRadius(theme, box.h) } : {}) });
   },
   press(ctx) {
     const node = ctx.target.node;
