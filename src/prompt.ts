@@ -350,7 +350,7 @@ const isStateLine = (l: string) => /^state\s/.test(l);
 
 /**
  * A component's example as a complete spec. Components that only go inside a
- * parent (pin, tab, list-item) are wrapped in the parent's own example line,
+ * parent (tab, list-item) are wrapped in the parent's own example line,
  * along with that example's state, so the snippet parses as it would in use.
  */
 export function componentExampleSpec(def: ComponentDef, all: readonly ComponentDef[]): string {

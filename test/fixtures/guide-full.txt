@@ -108,7 +108,7 @@ EVERY ELEMENT ACCEPTS
 ELEMENTS AT A GLANCE
 - layout: column, row, overlap, grid, card, list, list-item, accordion, divider, spacer, each, timeline, step, carousel, scroll, deck, slide
 - content: text, image, code, badge, avatar, callout, icon, tile
-- data: stat, rating, chart, chart-line, chart-rule, chart-band, chart-note, meter, table, table-column, compare, compare-row, details, detail, schedule, board, tree, flow, map, pin
+- data: stat, rating, chart, chart-line, chart-rule, chart-band, chart-note, meter, table, table-column, compare, compare-row, details, detail, schedule, board, tree, flow
 - input: button, link, check, switch, radio, select, date-picker, stepper, slider, input, segmented, menu, menu-item
 - navigation: screen, tabs, tab, breadcrumb, pagination
 - feedback: progress, skeleton, empty, dialog
@@ -891,41 +891,6 @@ ELEMENTS
           list-item "Hire two in support"
           list-item "Open the Denver office"
 
-  map  — Canvas map with pin markers, data-driven country choropleths and proportional bubble maps. For data maps, give items plus geographic and numeric field names; Canvas handles colors, sizing and legends.
-    kind=<markers|choropleth|bubble>  markers uses pin children; choropleth colors countries from dataset rows; bubble plots sized locations from dataset rows.
-    items=<expression>  Data rows for kind=choropleth or kind=bubble, e.g. items=sales. Do not embed individual rows in map specs.
-    region=<name>  Country-name column for choropleth, e.g. region=country.
-    value=<name>  Numeric column used for country shading or proportional bubble area.
-    lat=<name>  Latitude column for bubble maps.
-    lon=<name>  Longitude column for bubble maps.
-    label=<name>  Location-name column for bubble maps.
-    legend=<boolean>  Show a Canvas legend; defaults on for choropleth and bubble, off for markers.
-    legendTitle=<string>  Legend title, e.g. Revenue ($) or Project value.
-    highlight=<string>  Comma-separated country names to tint, e.g. Japan,Brazil.
-    bind=<state>  State name that receives the clicked country or marker label.
-    fit=<world|pins>  Initial framing: whole world, or zoom to the current pin locations. Re-fits when the pins change.
-    cluster=<boolean>  Group nearby pins into clickable counts. Zooming in separates them.
-    interactive=<boolean>  Enable mouse-wheel zoom and drag pan.
-    controls=<boolean>  Show Canvas zoom in, zoom out and reset controls. Opt in to preserve the original minimal map appearance.
-    route=<boolean>  Join the pins with a line in the order they are written, for a trip or a delivery run.
-    basemap=<streets|none>  Where the app has street maps: streets draws roads and water under the pins and zooms to street level (fit=pins then frames places in one town); none keeps the plain map. Never write tile addresses.
-    children: pin
-    example:
-      state selected=""
-      map bind=selected fit=pins cluster=true controls=true
-        pin "Phoenix" lat=33.4484 lon=-112.074 detail="Status: delayed | Contract: 120000" tone=bad size=8
-
-  pin "<text>"  — A labelled point on a Canvas map. The optional detail is shown in a multiline hover tooltip.
-    "<text>" (required)  The place name shown next to the pin.
-    lat=<number, required>  Latitude in degrees (-90 to 90).
-    lon=<number, required>  Longitude in degrees (-180 to 180).
-    detail=<string>  Tooltip details; separate lines with |. Supports interpolated dataset expressions.
-    tone=<ink|accent|good|warn|bad|muted>  Theme color: ink, accent, good, warn, bad or muted.
-    size=<number>  Marker radius in CSS pixels, clamped to 2..18. Supports expressions.
-    only inside: map
-    example:
-      pin "Phoenix" lat=33.4484 lon=-112.074 tone=bad size=9 detail="Status: delayed | Value: 120000"
-
 PICK BY WHAT YOU'RE SHOWING (use these instead of rebuilding them from stats, progress bars, text or a plain bar chart)
 - a headline number with its change and recent trend: stat change="+12%" spark=weekly
 - a target or forecast on bars: chart kind=bar holding chart-rule y=50000
@@ -949,7 +914,6 @@ PICK BY WHAT YOU'RE SHOWING (use these instead of rebuilding them from stats, pr
 - a pipeline or task board by stage: board stage=status move=true
 - a nested breakdown, or an org chart (kind=org): tree items=rows parent=parent
 - a process, journey or decision tree: flow items=steps next=next kind=kind
-- places on a map: map holding pin
 - a badge over a card: overlap
 - steps in order with their status, such as a delivery: timeline holding step status=done|current|upcoming
 - cards to page through, such as photos: carousel bind=page

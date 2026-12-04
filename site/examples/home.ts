@@ -116,7 +116,7 @@ grid min=260
     ask: "Plan a weekend in Sedona for four people.",
     look: { preset: "purple" },
     lookName: "Purple",
-    spec: `state nights=2 people=4 day="sat" picked="" stops=[{name: "Pink jeep tour, Sedona", place: "Sedona", lat: 34.8697, lon: -111.761, cost: 95, on: true, drive: "In Sedona"}, {name: "Jerome ghost town", place: "Jerome", lat: 34.7489, lon: -112.1138, cost: 0, on: true, drive: "40 minutes from Sedona"}, {name: "Lowell Observatory, Flagstaff", place: "Flagstaff", lat: 35.2029, lon: -111.6646, cost: 30, on: true, drive: "45 minutes from Sedona"}, {name: "Grand Canyon South Rim", place: "Grand Canyon", lat: 36.0617, lon: -112.1077, cost: 0, on: false, drive: "About 2 hours from Sedona"}]
+    spec: `state nights=2 people=4 day="sat" stops=[{name: "Pink jeep tour, Sedona", cost: 95, on: true}, {name: "Jerome ghost town", cost: 0, on: true}, {name: "Lowell Observatory, Flagstaff", cost: 30, on: true}, {name: "Grand Canyon South Rim", cost: 0, on: false}]
 derive extras={sum(filter(stops, 'on', true), 'cost') * people}
 derive hotel={nights * 245}
 derive food={nights * people * 60}
@@ -144,10 +144,7 @@ grid min=280
   column
     text "Activities" style=lead
     each items=stops as=s
-      check "{s.name}{s.cost ? ' · ' + money(s.cost) + ' each' : ' · free'}" bind=s.on
-    map fit=pins bind=picked controls=true route=true
-      each items=stops as=s
-        pin "{s.place}" lat={s.lat} lon={s.lon} size=7 detail="{s.name}|{s.drive}" tone={s.on ? "accent" : "muted"}`,
+      check "{s.name}{s.cost ? ' · ' + money(s.cost) + ' each' : ' · free'}" bind=s.on`,
   },
   {
     id: "orders",
@@ -155,7 +152,7 @@ grid min=280
     ask: "Show our open orders and help me find delayed shipments.",
     look: { preset: "neutral" },
     lookName: "Neutral",
-    spec: `state show="All" sel="A-1047" orders=[{id: "A-1042", customer: "Northwind", city: "Denver", lat: 39.74, lon: -104.99, due: "Nov 6", status: "Delayed", stage: 2}, {id: "A-1043", customer: "Bluebird Co", city: "Austin", lat: 30.27, lon: -97.74, due: "Nov 9", status: "On time", stage: 3}, {id: "A-1047", customer: "Kestrel", city: "Chicago", lat: 41.88, lon: -87.63, due: "Nov 5", status: "Delayed", stage: 2}, {id: "A-1051", customer: "Harbor & Pine", city: "Seattle", lat: 47.61, lon: -122.33, due: "Nov 11", status: "On time", stage: 1}, {id: "A-1052", customer: "Larkspur", city: "Atlanta", lat: 33.75, lon: -84.39, due: "Nov 7", status: "Delayed", stage: 3}, {id: "A-1055", customer: "Juniper Labs", city: "Phoenix", lat: 33.45, lon: -112.07, due: "Nov 12", status: "On time", stage: 1}]
+    spec: `state show="All" sel="A-1047" orders=[{id: "A-1042", customer: "Northwind", city: "Denver", due: "Nov 6", status: "Delayed", stage: 2}, {id: "A-1043", customer: "Bluebird Co", city: "Austin", due: "Nov 9", status: "On time", stage: 3}, {id: "A-1047", customer: "Kestrel", city: "Chicago", due: "Nov 5", status: "Delayed", stage: 2}, {id: "A-1051", customer: "Harbor & Pine", city: "Seattle", due: "Nov 11", status: "On time", stage: 1}, {id: "A-1052", customer: "Larkspur", city: "Atlanta", due: "Nov 7", status: "Delayed", stage: 3}, {id: "A-1055", customer: "Juniper Labs", city: "Phoenix", due: "Nov 12", status: "On time", stage: 1}]
 derive shown={show == "All" ? orders : filter(orders, 'status', show)}
 derive o={find(orders, 'id', sel)}
 grid min=90
@@ -163,9 +160,6 @@ grid min=90
   stat label="Delayed" value={count(orders, 'status', 'Delayed')}
   stat label="On time" value="{round(count(orders, 'status', 'On time') / count(orders) * 100)}%"
 segmented bind=show options="All,Delayed,On time"
-map fit=pins bind=sel
-  each items=shown as=s
-    pin "{s.id}" lat={s.lat} lon={s.lon} detail="{s.customer} · {s.city}" tone={s.status == "Delayed" ? "bad" : "good"}
 grid min=280
   column
     details "{o.id} · {o.customer}" subtitle="{o.city} · due {o.due}"

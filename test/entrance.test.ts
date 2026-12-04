@@ -4,7 +4,6 @@ import { ENTER_MS, enterPose, ENTER_SCALE, lineShift, MAX_STAGGER_STEPS, MotionS
 import { render, type Rendered } from "../src/testing";
 import type { Box, SayShapeNode } from "../src/types";
 import { componentExampleSpec } from "../src/prompt";
-import { mapComponents } from "../src/components/map";
 import { sceneComponents } from "../src/components/scene";
 
 const registry = new Registry(coreComponents);
@@ -339,7 +338,7 @@ describe("motion: what is drawn moves", () => {
 });
 
 describe("motion: every element", () => {
-  const all = [...coreComponents, ...mapComponents, ...sceneComponents];
+  const all = [...coreComponents, ...sceneComponents];
   const reg = new Registry(all);
   const types = new Set(all.map((c) => c.type));
 

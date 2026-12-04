@@ -10,10 +10,10 @@ SayShape is an **early prototype, version 0.1**. This page separates what's buil
 ## Built
 
 - The engine: parser, expressions, actions, layout, painting, hit testing, keyboard focus (including parts of elements), popups and the inspector.
-- 66 elements ([reference](../components/)): layout (including slide decks), content (including callout, tiles for cards, seats and keys, scrolling regions, dialogs and menus), data (stat with a change and sparkline, rating, details for one record, charts: multi-series bar, horizontal bar and line, stacked bars, area, pie, donut, funnel, waterfall, bullet, heatmap, scatter, treemap and sankey, meters as a ring or a gauge, tables with sorting and selection, schedules of shifts, bookings and Gantt-style plans, boards of cards by stage, trees (lists that open and close, and org charts), flows laid out automatically, the world map), input (buttons, checks, switches, radios, select, date picker, stepper, slider, text input), navigation (screens, tabs, breadcrumb, pagination) and feedback (progress, skeleton, empty).
+- 65 elements ([reference](../components/)): layout (including slide decks), content (including callout, tiles for cards, seats and keys, scrolling regions, dialogs and menus), data (stat with a change and sparkline, rating, details for one record, charts: multi-series bar, horizontal bar and line, stacked bars, area, pie, donut, funnel, waterfall, bullet, heatmap, scatter, treemap and sankey, meters as a ring or a gauge, tables with sorting and selection, schedules of shifts, bookings and Gantt-style plans, boards of cards by stage, trees (lists that open and close, and org charts), flows laid out automatically), input (buttons, checks, switches, radios, select, date picker, stepper, slider, text input), navigation (screens, tabs, breadcrumb, pagination) and feedback (progress, skeleton, empty).
 - State with lists and records, host data, `each` with keys and nesting, `bind=` and actions on paths, `add`, `remove` and `clear`, `if` blocks, `derive` lines, list and formatting functions, screens with `go:` and `back`, `notify:` messages, and images from allowed hosts.
 - The model guide (full and compact, with profiles), `sayshape/model` (streaming, cleaning, checking, one repair, bounded refinement), an evaluation script, and `sayshape/testing`.
-- Accessibility: a hidden mirror of the canvas for screen readers, keyboard focus that follows it, chart and map text alternatives, contrast, high-contrast mode and reduced motion ([Accessibility](./accessibility)).
+- Accessibility: a hidden mirror of the canvas for screen readers, keyboard focus that follows it, chart text alternatives, contrast, high-contrast mode and reduced motion ([Accessibility](./accessibility)).
 - Unit, contract, streaming, fuzz and visual tests, benchmarks, a component scaffold and CI.
 
 ## Not built yet
@@ -43,15 +43,6 @@ SayShape is an **early prototype, version 0.1**. This page separates what's buil
 | `slide` | Laid out at 960 by 540 and scaled; tall content shrinks to 60%, then is cut off with a warning to split the slide. An agenda lists six titles at most, then "and N more" |
 
 Numbers, money and dates are formatted in US English. Weeks start on Sunday.
-
-## Measured results
-
-The landing page's two numbers come from one limited, recorded comparison, and nothing more general:
-
-- **What:** 7 requests (a signups chart with a week/month toggle, a spending tracker, a sign-up form, a to-do list, a budget tracker, a product table with a search box and a mortgage calculator), each answered by Claude Sonnet 5.5 in SayShape, in HTML and in A2UI at the same moment, in November 2026. The recordings are on the [Compare](../../compare) page, which replays each answer at the speed it arrived.
-- **Output tokens:** estimated as characters ÷ 4, because they come from the recorded text. Medians: SayShape 171, A2UI 628, HTML 1,299, so HTML took 7.6 times as many.
-- **Time:** from the request until the model's output was complete. Medians: SayShape 2.4 s, HTML 13.2 s, A2UI 17.2 s. From the unrounded medians (2.43 s and 13.18 s), HTML took 5.4 times as long.
-- **What it doesn't say:** it measures the model's output only, not how long a screen takes to draw or how fast your app is. It's one model and seven tasks; other models and requests will give other numbers. Record your own with `scripts/record.ts`, or score whole answers with `npm run compare`.
 
 Model quality varies by model too; measure yours with `npm run eval`. The engine's own timings are shown in the playground for the spec you're looking at.
 

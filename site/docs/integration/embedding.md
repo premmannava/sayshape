@@ -13,11 +13,10 @@ It works with any bundler (Vite, webpack, esbuild) and has no runtime dependenci
 
 ```ts
 import { SayShape, coreComponents } from "sayshape";
-import { mapComponents } from "sayshape/map";
 
 const canvas = document.querySelector("canvas")!;
 const ui = new SayShape(canvas, {
-  components: [...coreComponents, ...mapComponents],
+  components: coreComponents,
 });
 
 ui.setSpec(`state count=0

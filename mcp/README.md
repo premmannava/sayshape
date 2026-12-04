@@ -47,10 +47,8 @@ When none is on, there's no toolbar at all. Whoever installs the server chooses,
 | `--no-chat-look` | Draw interfaces as before the chat look: the theme's background painted behind them, and the view's own fixed sizes. Without it, the chat app's own background shows through (when the app says whether it's light or dark; otherwise the theme's is painted as before), and the engine draws with its chat density (`context: "chat"`): figures about 26 px, card padding about 15 px, 36 px controls, list rows on one line where they fit, tighter gaps and a 12 px gutter. A spec's own `look density=` still wins |
 | `--scene` | **Experimental.** Turn on scenes: pictures and animations the model paints from shapes, with parts people can press and soft shadows, glow and shine for depth (off by default). Leave it out to turn them off again. |
 | `--behavior` | **Experimental.** Turn on behavior: things that change by themselves on a timer (a countdown, a simulation) and, together with `--scene`, shapes people drag (off by default). Rules only change the interface's own values; they still can't run code. Chat apps that can't draw views don't get it. |
-| `--adaptive-guides` | Accepted and does nothing: this is the default. `show_interface`'s description carries a small map of SayShape in place of the quick start, with the report syntax, so a data report needs no docs call; `sayshape_docs` returns one guide for every capability and element named together (`topics: ["forms", "calculations"]`, `elements: ["slider"]`). The view and `--widget-dir` files draw reports and behavior; the CDN page for text-only clients is offered neither, and its `sayshape_docs` lists only what it can draw. See [adaptive guides](../docs/capabilities.md). |
 | `--layout-first` | Tell models to write the layout first and the data last: elements, then `state` lines with long lists at the very end (small values a control starts from, like a selected tab, may still go first). The view draws from the first element while the spec streams in, with placeholders for data that hasn't arrived, instead of waiting for a long list to be written. Changes only the guide text in `show_interface`'s description and `sayshape_docs`; off by default, and then the text is exactly what it was. See [the model guide](../docs/model.md#layout-first-while-streaming). |
 | `--logo https://cdn.example.com/logo.png` | An https image drawn small in the corner of every slide of a deck. Its host is allowed like `--image-hosts`, so the logo loads. See [Slide decks](#slide-decks). |
-| `--slides` | Does nothing. Slide decks need no flag; this is accepted so setups written for an earlier version still start. |
 | `--image-hosts cdn.example.com,*.img.example.com` | The only hosts `image` elements may load from, comma-separated; `*.example.com` allows its subdomains. Left out, images load from the common sites models know addresses on (`COMMON_IMAGE_HOSTS`). See [Images](#images). |
 | `--no-image-hosts` | Allow no images from anywhere. Not with `--image-hosts` |
 | `--widget-dir <folder>` | For chat apps that can't draw MCP Apps views but can show a widget made from a file: write each interface there as one self-contained file (stdio only; refused with `--http`). Off by default. See [Chat apps that show widgets from files](#chat-apps-that-show-widgets-from-files). |
@@ -73,8 +71,8 @@ Then ask for something that moves or can be pressed: *"Draw a traffic light I ca
 
 `deck` and `slide` are ordinary elements: the quick start in `show_interface`'s description lists them ("a presentation or slide deck, one idea per slide: `deck bind=page`", and "a deck at the top level, not inside a card; a slide per idea"), and `sayshape_docs` gives their props and an example like any other element. Ask for *"A short deck for our Q3 business review"* and the model writes a deck of 16:9 slides that the view shows one at a time, with arrows, dots, Left and Right, and a swipe. The language is described in [the language reference](../docs/language.md#slide-decks).
 
-- **No flag.** Earlier versions needed `--slides`. It is still accepted and does nothing, so existing setups keep starting.
-- **`--logo <https url>`** draws a small logo in the bottom left corner of every slide. The address must be https with a plain host; the host is added to `--image-hosts` (and to the view's content security policy), so it loads. It works on its own, without `--slides`.
+- **No flag.** Slide decks are always on.
+- **`--logo <https url>`** draws a small logo in the bottom left corner of every slide. The address must be https with a plain host; the host is added to `--image-hosts` (and to the view's content security policy), so it loads. It works on its own.
 - **Files.** While a deck is showing, and where the chat app lets views download files (and not with `--no-save-image`), the download button saves a **PDF** and a second button saves a **PowerPoint file**, one page per slide (up to 60). Each page is a picture of the slide as the engine draws it, after anything the person changed, so the file looks exactly like the chat and can't be edited. Nothing is sent to the model.
 - **Present.** Where the chat app has a full-screen mode, a Present button shows the deck at the largest size that fits, and puts it back.
 - **Text-only clients get a sentence, not a page.** Their page loads an engine pinned at least two weeks behind releases (`PAGE_ENGINE_VERSION`, see [releasing](../docs/releasing.md#the-engine-version-the-text-only-page-loads)), which has no slides yet. So `show_interface` checks the deck as usual and answers with one plain sentence: the deck is written correctly, but this app can't show slide decks yet, and the person needs a chat app that draws SayShape views. A server started with `--widget-dir` is the exception: its file carries this server's own engine, so a deck draws there.
@@ -93,9 +91,9 @@ Each image is requested from its host by the person's browser, so that host sees
 
 Coding agents and other text-only clients (Claude Code, Codex, Antigravity and others) call `show_interface` but can't show MCP Apps views. When a client connects without announcing MCP Apps support (the `io.modelcontextprotocol/ui` capability), and the spec has nothing to fix, `show_interface`'s text result carries a small, complete HTML page instead, with two sentences telling the model what to do with it: publish it as a page if it has a tool for that, or save it as an `.html` file and give the person its path to open in a browser. The server itself writes no files. For these clients the result is text alone, with no structured part: the structured part is for the view, and some clients (Claude Code is one) give their model the structured part in place of the text, which would lose the page. Clients that draw views get exactly what they got before.
 
-The page is a few kilobytes plus the spec: a canvas, the engine loaded from jsDelivr (`sayshape@<version>/dist/sayshape.global.js`, and the map's own script when the spec has a map), and the spec embedded as JSON with `<` escaped, so nothing in it can end the script. It follows light and dark mode, and a `data-theme="light"` or `"dark"` on its root element; its background is the engine theme's own; and it fits a phone with no sideways scrolling.
+The page is a few kilobytes plus the spec: a canvas, the engine loaded from jsDelivr (`sayshape@<version>/dist/sayshape.global.js`), and the spec embedded as JSON with `<` escaped, so nothing in it can end the script. It follows light and dark mode, and a `data-theme="light"` or `"dark"` on its root element; its background is the engine theme's own; and it fits a phone with no sideways scrolling.
 
-Brand colors reach the page too. The server works out the final colors for light and dark itself, from the `colors` argument if the model sent it, else `--colors` or `--accent`, and writes the accent, the text on it, the map's highlight and the six chart series into the page as values; the page lays them over the engine's own themes, so the pinned engine needs to know nothing about color lists. When the model's colors were used, the result ends with the same reminder the view's results do, outside the page, to send them again on later calls. Without any colors the page is exactly what it was.
+Brand colors reach the page too. The server works out the final colors for light and dark itself, from the `colors` argument if the model sent it, else `--colors` or `--accent`, and writes the accent, the text on it, the highlight and the six chart series into the page as values; the page lays them over the engine's own themes, so the pinned engine needs to know nothing about color lists. When the model's colors were used, the result ends with the same reminder the view's results do, outside the page, to send them again on later calls. Without any colors the page is exactly what it was.
 
 A page outside the chat has no conversation to send `emit:` actions to, so for these clients only:
 
@@ -127,10 +125,10 @@ Start the server with `--widget-dir <folder>` and, for a client that announces n
 "sayshape": { "command": "node", "args": ["/full/path/to/sayshape/mcp/dist/server.js", "--widget-dir", "/Users/you/sayshape-widgets"] }
 ```
 
-- **One file, made from this server's own engine.** `npm run build` builds the engine from this repository's `src/` (`scripts/pack-widget-engine.mjs`: the same entry as the page's CDN build, built from this repository's `src/`, so it has the slide elements even while the page's pinned older engine doesn't), gzips it with Node's zlib and ships it in the package as `dist/widget-engine.json`, so the file always matches the server that checked the spec. The fragment holds one wrapping `<div>` (full width, at most 760 px, with its own font), a canvas, the spec (as JSON with `<` escaped, so `</script>` in a spec stays inert), the packed engine and a loader: it decodes and unpacks the engine with `DecompressionStream` and runs it as a `blob:` script, so nothing is fetched and the engine still can't run anything a spec says. A spec that mentions a browser storage name has its first letter escaped, so the words never appear in the file. Where the engine can't be unpacked, a short plain note shows in place of the canvas. A plain interface makes a file of about 260 KB; one with a map about 480 KB (the map's outlines are a second packed script). If a file would reach 1 MB, none is written and the result says why.
-- **Where the file shows "The SayShape engine didn't start in this chat app", add `--widget-inline`.** That sentence means the app showed the file and could unpack the engine but refused to run it as a `blob:` script (Antigravity's embeds do; Muse doesn't). With the flag the engine is written into the file as it is, in a `<script>` of its own before the loader, so there is nothing to unpack and nothing is run from a URL of any kind. A plain interface then makes a larger file, and one with a map may pass 1 MB and be refused with the usual message.
+- **One file, made from this server's own engine.** `npm run build` builds the engine from this repository's `src/` (`scripts/pack-widget-engine.mjs`: the same entry as the page's CDN build, built from this repository's `src/`, so it has the slide elements even while the page's pinned older engine doesn't), gzips it with Node's zlib and ships it in the package as `dist/widget-engine.json`, so the file always matches the server that checked the spec. The fragment holds one wrapping `<div>` (full width, at most 760 px, with its own font), a canvas, the spec (as JSON with `<` escaped, so `</script>` in a spec stays inert), the packed engine and a loader: it decodes and unpacks the engine with `DecompressionStream` and runs it as a `blob:` script, so nothing is fetched and the engine still can't run anything a spec says. A spec that mentions a browser storage name has its first letter escaped, so the words never appear in the file. Where the engine can't be unpacked, a short plain note shows in place of the canvas. A plain interface makes a file of about 260 KB. If a file would reach 1 MB, none is written and the result says why.
+- **Where the file shows "The SayShape engine didn't start in this chat app", add `--widget-inline`.** That sentence means the app showed the file and could unpack the engine but refused to run it as a `blob:` script (Antigravity's embeds do; Muse doesn't). With the flag the engine is written into the file as it is, in a `<script>` of its own before the loader, so there is nothing to unpack and nothing is run from a URL of any kind. A plain interface then makes a larger file, which may pass 1 MB and be refused with the usual message.
 - **The name is a hash** of the spec and everything that changes the file (the settings below and the engine), so the same interface reuses one file. The folder keeps the newest 50 (`sayshape-<16 hex digits>.html`); older ones are deleted, and nothing else in the folder is ever touched.
-- **The server's settings reach the file.** `--theme`, `--accent` or `--colors`, `--image-hosts` (and `--logo`), `--scene` and `--behavior` all apply (`--slides` is accepted and does nothing: decks need no flag), and unlike the page, behavior and decks work, because the file carries this server's engine and not an older pinned one. (Images from other hosts can't load in a sandbox like Muse's, so an `image` shows its description there.) Fonts: the file draws in the system font where Instrument Sans or Inter isn't installed.
+- **The server's settings reach the file.** `--theme`, `--accent` or `--colors`, `--image-hosts` (and `--logo`), `--scene` and `--behavior` all apply, and unlike the page, behavior and decks work, because the file carries this server's engine and not an older pinned one. (Images from other hosts can't load in a sandbox like Muse's, so an `image` shows its description there.) Fonts: the file draws in the system font where Instrument Sans or Inter isn't installed.
 - **Light and dark** follow `data-theme="light|dark"` on the root element and the system's `prefers-color-scheme`, and changes to either.
 - **As on the page:** interfaces that load datasets are refused with the same message, `emit:` is refused and removed by the model first (a widget has no chat to send to yet; see `--widget-host` below for the way around that), and links pressed in `rich=true` text open in a new tab (https only).
 
@@ -175,10 +173,6 @@ The model then calls `show_interface` with `data={"sales": "d1"}` and writes `it
 Safety: the file is opened read-only, so SQLite refuses any write. Only a single `SELECT` (or `WITH … SELECT`) is accepted, with no `ATTACH` or `PRAGMA`, and results are capped. Reading a database needs Node.js 22.13 or later, which has SQLite built in, so there's nothing else to install.
 
 To try it, the [Chinook sample database](https://github.com/lerocha/chinook-database) (a small music store, MIT licence) works well: ask *"Show revenue by country as a chart and a table"* or *"Top 10 artists by tracks sold"*.
-
-### Street maps
-
-Set `SAYSHAPE_PROTOMAPS_KEY` in the server's environment (a [Protomaps](https://protomaps.com/api) key) and every map draws streets, buildings and parks under its pins. The key stays on the server, like a model key: the interface asks for each tile with `fetch_tile`, which only it can call (`visibility: ["app"]`), and the server fetches it from the Protomaps API. Nothing about tiles reaches the model. Without the key, maps draw their plain outlines, as before. With `--http`, tile calls count toward `--rate-limit`. The HTML page and widget files for text-only clients draw maps without streets.
 
 ## Import structured MCP results (PR #44)
 
@@ -232,7 +226,22 @@ This is a **source-level integration API**, not yet a published SDK. SayShape do
 
 ## Install
 
-You need Node.js 20 or later (22.13 or later for `--data`). `npx` downloads the server from npm the first time.
+You need Node.js 20 or later (22.13 or later for `--data`). In a terminal:
+
+```bash
+npx -y sayshape-mcp install
+```
+
+It finds the AI apps on this computer (Claude Desktop, Claude Code, Codex, Cursor, VS Code with GitHub Copilot, Antigravity), lists them, asks which to set up (all, by default), and adds a `sayshape` server that runs `npx -y sayshape-mcp` to each. Then it says what it changed and what to do next, usually restarting the app.
+
+- `install cursor` sets up one app (`claude-desktop`, `claude-code`, `codex`, `cursor`, `vscode`, `antigravity`); `--yes` skips the question.
+- Config files are parsed and merged, never rewritten from scratch: other servers and settings stay, the original is saved next to it (`….sayshape-backup`) before the first change, and a file that isn't valid JSON (or a `sayshape` entry of your own, with your own flags) is left alone with a message. Running it again says it's already set up.
+- Claude Code gets it for every folder (`claude mcp add --scope user`), and Codex through `codex mcp add`.
+- `npx -y sayshape-mcp uninstall` takes out the `sayshape` entry and nothing else.
+
+Where each app keeps its settings (from each app's docs): Claude Desktop, `claude_desktop_config.json` in `~/Library/Application Support/Claude`, `%APPDATA%\Claude` or `~/.config/Claude`; Cursor, `~/.cursor/mcp.json`; VS Code, GitHub Copilot's user file `~/.copilot/mcp-config.json` (or in `$COPILOT_HOME`); Antigravity, `~/.gemini/config/mcp_config.json`.
+
+To set it up by hand instead, or in another app, add the command `npx -y sayshape-mcp` as an MCP server.
 
 **Claude Desktop:** Settings → Developer → Edit Config, then add:
 
@@ -256,7 +265,9 @@ Quit Claude Desktop completely (Cmd+Q) and reopen it. If it can't find `npx`, us
 }
 ```
 
-**Apps that connect to a URL** (custom connectors in Claude on the web, ChatGPT developer mode): run it over HTTP and put it behind HTTPS (a reverse proxy or a tunnel). By default it listens only on 127.0.0.1; to host it for others, see [Host it publicly](#host-it-publicly).
+**Claude on the web and ChatGPT** connect to an address, not a program on your computer: add SayShape's public server, `https://mcp.sayshape.workers.dev/mcp`, as a custom connector (Claude) or an app in developer mode (ChatGPT). [The docs](https://premmannava.github.io/sayshape/docs/integration/mcp.html#hosted) say where.
+
+**To serve it at your own address**: run it over HTTP and put it behind HTTPS (a reverse proxy or a tunnel). By default it listens only on 127.0.0.1; to host it for others, see [Host it publicly](#host-it-publicly).
 
 ```bash
 npx -y sayshape-mcp --http 3001    # http://127.0.0.1:3001/mcp

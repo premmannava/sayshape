@@ -20,8 +20,6 @@ export interface PackedScript {
 export interface PackedEngine {
   /** The engine, with the slide elements: the global `sayshape`. */
   engine: PackedScript;
-  /** The map's outlines: the global `sayshapeMap`. */
-  map: PackedScript;
 }
 
 const isScript = (v: unknown): v is PackedScript => {
@@ -45,7 +43,7 @@ export function loadPackedEngine(): Promise<PackedEngine> {
         continue;
       }
       const parsed = JSON.parse(raw) as Partial<PackedEngine>;
-      if (isScript(parsed.engine) && isScript(parsed.map)) return { engine: parsed.engine, map: parsed.map };
+      if (isScript(parsed.engine)) return { engine: parsed.engine };
       throw new Error("widget-engine.json isn't what this version of sayshape-mcp writes: run `npm run build` again.");
     }
     throw new Error("widget-engine.json is missing, so --widget-dir has no engine to put in its files: run `npm run build` in the sayshape-mcp package.");

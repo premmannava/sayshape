@@ -63,7 +63,7 @@ export const CAPABILITIES: readonly CapabilityDef[] = [
   { name: "actions", elements: ["button", "link", "menu", "menu-item"], fullSections: ["actions"], when: "what presses do: change state (set, inc, add, remove), go between screens, notify, or tell the app (emit)" },
   { name: "layout", categories: ["layout"], when: "cards, rows, grids, columns, accordions, carousels, scroll areas, dialogs and slide decks" },
   { name: "content", categories: ["content"], when: "text, images, badges, avatars, callouts, icons and code" },
-  { name: "data", categories: ["data"], when: "numbers and records: charts, tables, stats, meters, details, compare, boards, trees, flows, schedules, maps" },
+  { name: "data", categories: ["data"], when: "numbers and records: charts, tables, stats, meters, details, compare, boards, trees, flows, schedules" },
   { name: "navigation", categories: ["navigation"], when: "several screens, tabs, breadcrumbs and pages" },
   { name: "feedback", categories: ["feedback"], when: "progress, loading placeholders and empty states" },
   // A scene repeats shapes with each items={range(n)}, as its example shows.

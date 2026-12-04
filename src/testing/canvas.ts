@@ -210,9 +210,8 @@ export class FakeCanvas {
 }
 
 /**
- * Path2D doesn't exist in Node. The map component builds country outlines
- * with it, so install an inert stand-in when it's missing. Point tests
- * (`isPointInPath`) always miss, so map clicks can't be tested in Node.
+ * Path2D doesn't exist in Node, so install an inert stand-in when it's missing.
+ * Point tests (`isPointInPath`) always miss.
  */
 export function ensurePath2D(): void {
   const g = globalThis as { Path2D?: unknown };

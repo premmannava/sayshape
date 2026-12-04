@@ -19,7 +19,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { languageGuide, type GuideMode } from "../src/prompt";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
@@ -29,7 +28,7 @@ import { elementSignatures, pickCases, registryDefaults, scoreElements, type Gra
 import { textOverflows } from "../test/overflow";
 import { readModelEnv } from "./model-env";
 
-const registry = new Registry([...coreComponents, ...mapComponents]);
+const registry = new Registry([...coreComponents]);
 /** Props left out take the element's own default (a chart without kind= is a bar chart). */
 const defaults = registryDefaults(registry);
 
@@ -79,7 +78,7 @@ export function scoreAnswer(c: PickCase, a: PickAnswer): PickResult {
   let overflows = 0;
   let crashed: string | undefined;
   try {
-    const ui = render(a.spec, { width: 600, components: [...coreComponents, ...mapComponents] });
+    const ui = render(a.spec, { width: 600, components: [...coreComponents] });
     overflows = textOverflows(ui.sayshape.boxes!, ui.drawOps).length;
     ui.destroy();
   } catch (e) {
@@ -262,7 +261,7 @@ async function writePrompts(dir: string): Promise<void> {
   const mcp = (await import(/* @vite-ignore */ server)) as { quickStart(): string; docsText(elements: string[], topics: string[]): string };
   writeFileSync(join(dir, "quickstart.txt"), mcp.quickStart());
   writeFileSync(join(dir, "guide-full.txt"), languageGuide(registry));
-  for (const def of [...coreComponents, ...mapComponents]) writeFileSync(join(dir, "docs", `${def.type}.txt`), mcp.docsText([def.type], []));
+  for (const def of [...coreComponents]) writeFileSync(join(dir, "docs", `${def.type}.txt`), mcp.docsText([def.type], []));
   writeFileSync(join(dir, "requests.json"), JSON.stringify(pickCases.map((c) => ({ id: c.id, request: c.request })), null, 2));
 }
 
@@ -271,7 +270,7 @@ async function main(): Promise<void> {
   const prompts = arg("prompts");
   if (prompts) {
     await writePrompts(resolve(prompts));
-    console.log(`Wrote the quick start, the full guide, ${coreComponents.length + mapComponents.length} element docs and ${pickCases.length} requests to ${prompts}`);
+    console.log(`Wrote the quick start, the full guide, ${coreComponents.length} element docs and ${pickCases.length} requests to ${prompts}`);
     return;
   }
   const only = arg("only")?.split(",").map((x) => x.trim()).filter(Boolean);

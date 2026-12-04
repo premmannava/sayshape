@@ -2,15 +2,13 @@
  * Capability guides (src/capabilities.ts): the map, the assembler, what each
  * host offers, and the screens written from them working when used. Everything
  * here is deterministic: no model runs. Whether a model picks the right
- * capabilities on its own is for a live run (scripts/adaptive-smoke.ts).
+ * capabilities on its own needs a live model run, which this test doesn't do.
  */
 import { describe, expect, it } from "vitest";
 import { assembleGuide, availableCapabilities, CAPABILITIES, capabilityElements, languageMap, problemsText, sceneElements } from "../src/capabilities";
 import { CATEGORIES, type ComponentDef } from "../src/component";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { sceneComponents } from "../src/components/scene";
-import { slideComponents } from "../src/components/slides";
 import { parse } from "../src/parser";
 import { languageGuide, WORKED_EXAMPLES } from "../src/prompt";
 import { Registry } from "../src/registry";
@@ -19,13 +17,12 @@ import type { Box, Value } from "../src/types";
 import { readFileSync } from "node:fs";
 
 const core = new Registry(coreComponents);
-const withMap = new Registry([...coreComponents, ...mapComponents]);
-const everything = new Registry([...coreComponents, ...mapComponents, ...sceneComponents]);
-const ALL: ComponentDef[] = [...coreComponents, ...mapComponents, ...sceneComponents];
+const everything = new Registry([...coreComponents, ...sceneComponents]);
+const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents];
 const names = (r: Registry) => r.all().map((c) => c.type);
 
 describe("coverage: no registered element can be missed", () => {
-  for (const [label, reg] of [["core", core], ["core + map", withMap], ["core + map + scene", everything], ["slides alone", new Registry([...coreComponents.filter((c) => c.type !== "deck" && c.type !== "slide"), ...slideComponents])]] as const) {
+  for (const [label, reg] of [["core", core], ["core + scene", everything], ["slides alone", new Registry([...coreComponents.filter((c) => c.type !== "deck" && c.type !== "slide"), ...coreComponents.filter((c) => c.type === "deck" || c.type === "slide")])]] as const) {
     it(`${label}: every element is in a capability, and named in the map`, () => {
       const reachable = new Set(CAPABILITIES.flatMap((c) => capabilityElements(reg, c.name)));
       const map = languageMap(reg, { presets: true, behavior: true });
@@ -81,18 +78,18 @@ describe("the map", () => {
   });
 
   it("is a fraction of the full guide", () => {
-    expect(languageMap(withMap, { presets: true }).length * 5).toBeLessThan(languageGuide(withMap).length);
+    expect(languageMap(core, { presets: true }).length * 5).toBeLessThan(languageGuide(core).length);
   });
 });
 
 describe("assembling a guide", () => {
   it("is the same text whatever order or case the names come in", () => {
-    const a = assembleGuide(withMap, ["forms", "calculations", "slider"]);
-    const b = assembleGuide(withMap, ["Slider", "calculation", "FORMS", "forms"]);
+    const a = assembleGuide(core, ["forms", "calculations", "slider"]);
+    const b = assembleGuide(core, ["Slider", "calculation", "FORMS", "forms"]);
     expect(b.text).toBe(a.text);
     expect(a.capabilities).toEqual(["calculations", "forms"]);
     expect(a.elements).toEqual(["slider"]);
-    expect(assembleGuide(withMap, ["forms", "calculations", "slider"]).text).toBe(a.text);
+    expect(assembleGuide(core, ["forms", "calculations", "slider"]).text).toBe(a.text);
   });
 
   it("reads an element's own name as the element, even when a capability is its plural", () => {
@@ -104,19 +101,18 @@ describe("assembling a guide", () => {
   });
 
   it("puts the shared rules in once, and the elements' syntax from their definitions", () => {
-    const g = assembleGuide(withMap, ["lists", "calculations", "forms"]);
+    const g = assembleGuide(core, ["lists", "calculations", "forms"]);
     for (const head of ["FORMAT", "EXPRESSIONS", "RULES", "ELEMENTS"]) expect(g.text.split(`\n${head}`).length - 1 + (g.text.startsWith(head) ? 1 : 0)).toBe(1);
     expect(g.text).toContain("- each items=expr! as=name");
     expect(g.text).toContain("- input [\"text\"] bind=path!");
     expect(g.text).toContain("DATA AND LISTS");
-    // Only what was asked for: no charts, maps or tabs.
+    // Only what was asked for: no charts or tabs.
     expect(g.exposed).not.toContain("chart");
-    expect(g.exposed).not.toContain("map");
     expect(g.exposed).not.toContain("tabs");
   });
 
   it("gives full docs, with their example and what they hold, for elements asked for by name", () => {
-    const g = assembleGuide(withMap, ["table"]);
+    const g = assembleGuide(core, ["table"]);
     expect(g.text).toContain("DETAILS\n  table");
     expect(g.text).toContain("  table-column \"<text>\"");
     expect(g.exposed).toEqual(expect.arrayContaining(["table", "table-column"]));
@@ -142,10 +138,10 @@ describe("assembling a guide", () => {
   });
 
   it("is much smaller than the full guide", () => {
-    const full = languageGuide(withMap).length;
-    expect(assembleGuide(withMap, ["forms"]).text.length * 8).toBeLessThan(full);
-    expect(assembleGuide(withMap, ["calculations"]).text.length * 8).toBeLessThan(full);
-    expect(assembleGuide(withMap, ["lists", "calculations", "forms"]).text.length * 4).toBeLessThan(full);
+    const full = languageGuide(core).length;
+    expect(assembleGuide(core, ["forms"]).text.length * 8).toBeLessThan(full);
+    expect(assembleGuide(core, ["calculations"]).text.length * 8).toBeLessThan(full);
+    expect(assembleGuide(core, ["lists", "calculations", "forms"]).text.length * 4).toBeLessThan(full);
   });
 
   it("follows the host's switches: drag= and timers only with behavior on", () => {
@@ -176,26 +172,26 @@ describe("what can't be had", () => {
   });
 
   it("falls back to the full compatible guide when asked, or when nothing usable is left", () => {
-    expect(assembleGuide(withMap, ["full"]).text).toBe(languageGuide(withMap));
-    expect(assembleGuide(withMap, ["full", "forms"]).full).toBe(true);
+    expect(assembleGuide(core, ["full"]).text).toBe(languageGuide(core));
+    expect(assembleGuide(core, ["full", "forms"]).full).toBe(true);
     const nothing = assembleGuide(core, ["wizard"]);
     expect(nothing.full).toBe(true);
     expect(nothing.text).toBe(languageGuide(core));
     expect(nothing.problems).toHaveLength(1);
-    expect(languageGuide(withMap, { capabilities: ["full"] })).toBe(languageGuide(withMap));
+    expect(languageGuide(core, { capabilities: ["full"] })).toBe(languageGuide(core));
   });
 });
 
 describe("compatibility: nothing changes unless asked", () => {
   it("the default guide is byte-for-byte the fixture", () => {
     const fixture = readFileSync(new URL("./fixtures/guide-full.txt", import.meta.url), "utf8");
-    expect(languageGuide(withMap, { imageHosts: ["images.unsplash.com"] })).toBe(fixture);
-    expect(languageGuide(withMap, { imageHosts: ["images.unsplash.com"], presets: true })).toBe(fixture);
+    expect(languageGuide(core, { imageHosts: ["images.unsplash.com"] })).toBe(fixture);
+    expect(languageGuide(core, { imageHosts: ["images.unsplash.com"], presets: true })).toBe(fixture);
   });
 
   it("capabilities in GuideOptions build the same guide as assembleGuide", () => {
-    expect(languageGuide(withMap, { capabilities: ["forms"] })).toBe(assembleGuide(withMap, ["forms"]).text);
-    expect(languageGuide(withMap, { presets: true })).toBe(languageGuide(withMap));
+    expect(languageGuide(core, { capabilities: ["forms"] })).toBe(assembleGuide(core, ["forms"]).text);
+    expect(languageGuide(core, { presets: true })).toBe(languageGuide(core));
   });
 });
 

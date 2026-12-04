@@ -1,13 +1,11 @@
 /**
- * Adaptive guides, on by default (--adaptive-guides is still accepted and does
- * nothing): show_interface's description carries the map of the language (with
+ * Adaptive guides, on by default: show_interface's description carries the map of the language (with
  * the report syntax, where reports are drawn) in place of the quick start, and
  * sayshape_docs answers every capability and element asked for in one guide.
  * setAdaptiveGuides(false) still gives what the server said before.
  *
  * Sizes here are characters of what tools/list advertises (descriptions and
- * input schemas together); token counts come from `npm run adaptive:size` in
- * the repository root, which counts the same text with a tokenizer.
+ * input schemas together).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -28,7 +26,7 @@ const REPORT = `report "Sales" data=sales filter=region
 state sales=[{month: "Jan", region: "West", amount: 1200}, {month: "Feb", region: "East", amount: 800}]
 `;
 const NONE = { base64: "", bytes: 0, gzipBytes: 0, digest: "x" };
-const STAND_IN: PackedEngine = { engine: NONE, map: NONE };
+const STAND_IN: PackedEngine = { engine: NONE };
 
 type Result = { content: Array<{ text: string }>; structuredContent?: Record<string, unknown> };
 /** A client that announced no MCP Apps: it can't draw views, so it gets the CDN page (or a widget file with --widget-dir). */

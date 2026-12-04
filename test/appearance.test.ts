@@ -401,7 +401,6 @@ describe("presets with a list of brand colors", () => {
       const where = `${p.id} ${s} ${list.join(",")}`;
       expect(c.accent.toLowerCase(), where).toBe(e.accent);
       expect(c.onAccent.toLowerCase(), where).toBe(e.onAccent);
-      expect(c.landHighlight.toLowerCase(), where).toBe(mix(e.accent, base.colors.surface, s === "dark" ? 0.6 : 0.65));
       // The first series is the accent, as it has always been for a rebranded theme.
       expect(c.series1.toLowerCase(), where).toBe(e.accent);
       expect(r.accentAdjusted, where).toBe(e.adjusted);
@@ -453,7 +452,7 @@ describe("presets with a list of brand colors", () => {
       const branded = resolveTheme(p.id, s, ["#e4572e", "#2e86ab"]).theme;
       const touched = (Object.keys(plain.colors) as Array<keyof typeof plain.colors>).filter((k) => plain.colors[k] !== branded.colors[k]);
       // accentFill too: a rebrand that names only the accent drops it (System light's), so fills take the new accent.
-      const allowed = new Set(["accent", "accent2", "accentFill", "onAccent", "landHighlight", ...SERIES]);
+      const allowed = new Set(["accent", "accent2", "accentFill", "onAccent", ...SERIES]);
       expect(touched.filter((k) => !allowed.has(k)), `${p.id} ${s}`).toEqual([]);
       expect({ ...branded, colors: undefined }).toEqual({ ...plain, colors: undefined });
     }

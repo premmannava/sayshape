@@ -23,7 +23,6 @@
  *                       (off by default until checked on real phones); --no-select-touch says off explicitly
  *   --scene             turn on experimental scenes: pictures and animations the model paints (off by default)
  *   --logo <https url>  a logo in the corner of every slide of a deck; its host is added to --image-hosts
- *   --slides            accepted and ignored: slide decks are always on
  *   --behavior          turn on experimental behavior: rules that tick, and dragging in scenes (off by default)
  *   (reports)           the server turns on presets for the view whenever it offers reports (setAdaptiveGuides, on by default)
  *   --image-hosts <list>  the only hosts images may load from, comma-separated: cdn.example.com,*.images.example.com
@@ -73,8 +72,6 @@ export interface ViewOptions {
   behavior?: boolean;
   /** Report blocks are expanded and drawn (the engine's presets; set by the server, which offers reports by default). Absent means off. */
   presets?: boolean;
-  /** Street tiles under maps, fetched through the server's fetch_tile (set by the server when it has a tile key). Absent means off. */
-  streets?: boolean;
   /** A logo drawn in the corner of every slide (an https address; its host is in imageHosts). Absent means none. */
   logo?: string;
   /**
@@ -126,7 +123,6 @@ export function parseViewArgs(args: readonly string[]): ViewOptions {
   if (args.includes("--no-model-colors")) out.modelColors = false;
   if (args.includes("--scene")) out.scene = true;
   if (args.includes("--behavior")) out.behavior = true;
-  // --slides is still accepted so existing setups keep starting, but decks no longer need it.
   const at = args.indexOf("--theme");
   if (at >= 0) {
     const name = args[at + 1];
@@ -260,7 +256,7 @@ export function encodeViewOptions(o: ViewOptions): string {
   // so a tag written before lists existed reads the same way; several are colors=rrggbb,rrggbb.
   const list = colorList(o.colors).map((c) => c.slice(1));
   const accent = list.length === 1 ? `&accent=${list[0]}` : list.length ? `&colors=${list.join(",")}` : "";
-  return `picker=${o.themePicker ? 1 : 0}&theme=${o.theme}${accent}&save=${o.saveImage ? 1 : 0}&copy=${o.copyText ? 1 : 0}${o.modelColors === false ? "&model=0" : ""}${o.selectText === false ? "&select=0" : ""}${o.chatLook === false ? "&chat=0" : ""}${o.selectTouch === undefined ? "" : `&touch=${o.selectTouch ? 1 : 0}`}${o.scene ? "&scene=1" : ""}${o.behavior ? "&behavior=1" : ""}${o.presets ? "&presets=1" : ""}${o.streets ? "&streets=1" : ""}${o.logo ? `&logo=${encodeURIComponent(o.logo)}` : ""}${images}`;
+  return `picker=${o.themePicker ? 1 : 0}&theme=${o.theme}${accent}&save=${o.saveImage ? 1 : 0}&copy=${o.copyText ? 1 : 0}${o.modelColors === false ? "&model=0" : ""}${o.selectText === false ? "&select=0" : ""}${o.chatLook === false ? "&chat=0" : ""}${o.selectTouch === undefined ? "" : `&touch=${o.selectTouch ? 1 : 0}`}${o.scene ? "&scene=1" : ""}${o.behavior ? "&behavior=1" : ""}${o.presets ? "&presets=1" : ""}${o.logo ? `&logo=${encodeURIComponent(o.logo)}` : ""}${images}`;
 }
 
 /** The settings from encodeViewOptions; anything missing or unknown keeps its default. */
@@ -279,7 +275,6 @@ export function decodeViewOptions(raw: string | null | undefined): ViewOptions {
   if (p.get("scene") === "1") out.scene = true;
   if (p.get("behavior") === "1") out.behavior = true;
   if (p.get("presets") === "1") out.presets = true;
-  if (p.get("streets") === "1") out.streets = true;
   const images = p.get("images");
   const hosts = images ? hostList(images) : null;
   if (hosts) out.imageHosts = hosts;

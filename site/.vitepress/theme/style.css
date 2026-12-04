@@ -40,7 +40,7 @@
   --vp-nav-logo-height: 26px;
   --vp-layout-max-width: 1280px;
   /* Page widths. Content pages (home, examples, elements) line up with the
-     nav at --ss-content; tools (playground, compare) may run wider, to
+     nav at --ss-content; tools (playground) may run wider, to
      --ss-workspace, but their titles still line up with the content. Docs
      keep VitePress's reading column. */
   --ss-content: 1280px;

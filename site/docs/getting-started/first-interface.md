@@ -66,15 +66,4 @@ ui.on("action", ({ name, value }) => {
 
 The full list of options, methods and events is in [Embedding SayShape](../integration/embedding).
 
-## Add the map
-
-The world map ships separately because its country outlines are large:
-
-```ts
-import { SayShape, coreComponents } from "sayshape";
-import { mapComponents } from "sayshape/map";
-
-const ui = new SayShape(canvas, { components: [...coreComponents, ...mapComponents] });
-```
-
 Next: [what happens between the spec and the pixels](./pipeline).

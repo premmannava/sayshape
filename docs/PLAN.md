@@ -90,7 +90,6 @@ What the new tests found on their first runs:
 - The expression sandbox let `constructor`, `__lookupGetter__` and other `Object.prototype` names through as functions. A spec could get a native function as a value and redefine `min()` for every SayShape instance on the page. Fixed, with regression tests.
 - `evaluate()` accepted non-plain values from object-backed scopes (e.g. `{__proto__}`). It now treats them as unknown state.
 - The `text` component's description had three sentences, against the one-or-two rule.
-- The map can't be reached by keyboard. Recorded as a known gap in the contract tests until Phase 3.
 - Specs nested hundreds of levels deep overflowed the engine's recursion. Fixed after Phase 1 with a parser limit of 100 levels (`MAX_DEPTH`); deeper lines are skipped with an error diagnostic.
 
 ---
@@ -208,7 +207,7 @@ screen name=product title="{product.data.name}"
 | **Images** | Async loading with placeholder and fade-in, a cache, `ratio=` to reserve space before load, and an allowlist of image hosts. CORS-enabled images only, so the canvas stays readable for tests. **Built** (`image`, `imageHosts`, `loadImage`): the page's origin is always allowed, other hosts must be https and listed. |
 | **Scrolling** | Scroll containers that clip children, handle wheel, touch and keyboard scrolling, and only lay out what is visible (virtualization) for long lists. |
 | **Overlays** | A layer above the page for dialogs, dropdowns, tooltips and toasts, with focus trapping and Escape to close. |
-| **Accessibility mirror** | A hidden DOM tree that mirrors the canvas: a role, a label and a state for each element, focus kept in sync, and live regions so screen readers hear updates. Same idea as Flutter's semantics tree. **Built** (`src/a11y/`): every component describes itself (`ComponentDef.semantics`), axe passes on every visual case; keyboard access to the map is still to do. |
+| **Accessibility mirror** | A hidden DOM tree that mirrors the canvas: a role, a label and a state for each element, focus kept in sync, and live regions so screen readers hear updates. Same idea as Flutter's semantics tree. **Built** (`src/a11y/`): every component describes itself (`ComponentDef.semantics`), axe passes on every visual case. |
 | **Pointer gestures** | Drag for sliders and scroll areas, long press, and touch targets at least 44 px. **Drag built** (`drag` and `key` hooks, pointer capture, `touch-action: pan-y pinch-zoom`) and used by `slider`. Long press and a 44 px minimum for every target are still to do. |
 
 ### 3.2 Components

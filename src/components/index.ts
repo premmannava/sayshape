@@ -48,7 +48,7 @@ export {
   slide,
 };
 
-/** The built-in components (everything except the map, which is a separate entry). */
+/** The built-in components (everything except the opt-in scenes and devices). */
 export const coreComponents: ComponentDef[] = [
   column, row, overlap, grid, card, list, listItem, accordion, divider, spacer, each, timeline, step, carousel,
   text, image, code, badge, avatar, callout, icon,

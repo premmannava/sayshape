@@ -33,7 +33,7 @@ card
 | `input` | Text, or a number (or `null` while empty) with `kind=number` |
 | `tabs` | The selected tab's `value=` |
 | `table` | The selected row's `key=` value; `sort=` and `direction=` hold its sort |
-| `breadcrumb`, `map` | The pressed step's text, or the clicked country's name |
+| `breadcrumb` | The pressed step's text |
 
 Each component's reference page lists its exact props.
 

@@ -11,7 +11,7 @@ SayShape draws on a `<canvas>`, which is one picture to assistive technology. So
 
 - **Every element describes itself.** Buttons, links, checkboxes, switches, radios (grouped by `bind=`), sliders and steppers with their values, text fields with what's typed, headings, images by their description, lists, tabs, breadcrumbs, pagination, and tables with their headers and sort order.
 - **Popups follow the combobox pattern.** A select or date picker is read with its current choice; while it's open, the highlighted option or day is read as the arrows move.
-- **Charts and maps have text alternatives.** A chart is read as a figure with its title and a one-sentence summary worked out from its data ("3 items. Highest: Mar, $1,600. Lowest: Feb, $900."), and its numbers can be read as a table. A map lists its places.
+- **Charts have text alternatives.** A chart is read as a figure with its title and a one-sentence summary worked out from its data ("3 items. Highest: Mar, $1,600. Lowest: Feb, $900."), and its numbers can be read as a table.
 - **Announcements.** `notify:` messages, new screens, and "Ready" once a streamed screen has arrived. While a spec streams in or data loads, the interface is marked busy so screen readers don't read half-built screens.
 - **Names.** A control is named by its quoted text, or by the text just above it. `label=` names a segmented control, a rating or an icon that means something. The [model guide](../integration/model) asks models for labels and chart titles.
 
@@ -46,7 +46,6 @@ The canvas is labelled "Generated interface" unless you set your own label. Pass
 
 ## Not covered yet
 
-- The world map can't be reached by keyboard (its places are still listed for screen readers).
 - Selecting text by touch (built, off by default until checked on real phones), and selecting text in charts, scenes, slides and elements other than `text`, `stat`, `table`, `details`, `callout`, `badge` and list items. `copyText()` gives the whole screen as plain text.
 - Right-to-left text and complex script shaping beyond what the canvas does on its own.
 - The person's own text size setting.

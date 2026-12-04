@@ -6,7 +6,7 @@
 import { computed, ref, shallowRef } from "vue";
 import { withBase } from "vitepress";
 import { useSayShape } from "../sayshape/useSayShape";
-import { fromBase64, usesMap } from "../sayshape/runtime";
+import { fromBase64 } from "../sayshape/runtime";
 import { onHostEvents, type HostEvent } from "../sayshape/events";
 import type { Diagnostic } from "@sayshape/index";
 
@@ -32,7 +32,7 @@ const { sayshape, failed } = useSayShape(canvas, (l) => {
   l.renderNow();
   problems.value = l.diagnostics;
   return () => { offDiag(); offEvents(); };
-}, { lazy: root, map: usesMap(source.value) });
+}, { lazy: root });
 
 function reset() {
   sayshape.value?.setSpec(source.value, { resetState: true });

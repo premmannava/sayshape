@@ -14,7 +14,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { render } from "../src/testing";
 import { coreComponents } from "../src/components";
-import { mapComponents } from "../src/components/map";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { examples, exampleById } from "../site/examples/catalog";
@@ -280,7 +279,7 @@ describe("gallery examples", () => {
 // ----------------------------------------------------------------- docs
 
 const SITE = resolve(__dirname, "../site");
-const registry = new Registry([...coreComponents, ...mapComponents]);
+const registry = new Registry([...coreComponents]);
 
 function markdownFiles(dir: string): string[] {
   const out: string[] = [];
@@ -359,7 +358,7 @@ describe("documentation examples", () => {
       // Live examples also run: nothing they do may warn (a chart given bad data, a table that doesn't fit).
       // `warns` marks an example that shows a runtime warning on purpose (a blocked image).
       if (!invalid && b.info.split(/\s+/).includes("live")) {
-        const ui = render(b.spec, { components: [...coreComponents, ...mapComponents], width: 640, today: TODAY });
+        const ui = render(b.spec, { components: [...coreComponents], width: 640, today: TODAY });
         if (b.info.split(/\s+/).includes("warns")) expect(ui.warnings.length).toBeGreaterThan(0);
         else expect(ui.warnings).toEqual([]);
         ui.destroy();

@@ -17,7 +17,7 @@ npm run verify:pack                         # local tarballs, installed outside 
 npm run verify:pack -- --registry next      # what npm serves for a tag or version
 ```
 
-`scripts/verify-pack.mjs` installs each package into a clean temporary project and checks it there: what the package holds (no credentials, no build-machine paths), all five entry points, a card, a chart, a state change, an emit: action reaching the host, the map, scenes staying opt-in, the declarations under bundler, node16 and nodenext resolution, a minimal Vite app painting in Chromium, and for the MCP server its bin, `--help`, a protocol-only stdout, the handshake and tools through a real MCP client, valid and invalid specs, the docs tool, the view resource, themes, `--scene`, `--data`, `--http`, and the page `show_interface` gives text-only clients and the engine version it loads, the plain-script build (`dist/sayshape.global.js` and `dist/sayshape-map.global.js`) painting in Chromium, and the browser end-to-end scripts in `mcp/scripts` pointed at the installed copy. CI runs it on Node 20, 22 and 24. `--no-browser` skips the Chromium parts; `--keep` keeps the temporary projects.
+`scripts/verify-pack.mjs` installs each package into a clean temporary project and checks it there: what the package holds (no credentials, no build-machine paths), all four entry points, a card, a chart, a state change, an emit: action reaching the host, scenes staying opt-in, the declarations under bundler, node16 and nodenext resolution, a minimal Vite app painting in Chromium, and for the MCP server its bin, `--help`, a protocol-only stdout, the handshake and tools through a real MCP client, valid and invalid specs, the docs tool, the view resource, themes, `--scene`, `--data`, `--http`, and the page `show_interface` gives text-only clients and the engine version it loads, the plain-script build (`dist/sayshape.global.js`) painting in Chromium, and the browser end-to-end scripts in `mcp/scripts` pointed at the installed copy. CI runs it on Node 20, 22 and 24. `--no-browser` skips the Chromium parts; `--keep` keeps the temporary projects.
 
 ## A normal release
 
@@ -58,6 +58,12 @@ The trade-off: the page can draw with an engine one release older than the serve
 With `--widget-dir`, the file `show_interface` writes carries its own engine, so nothing is pinned or fetched and there is no version to move at a release. `npm --prefix mcp run build` builds it from this repository's `src/` (`mcp/scripts/pack-widget-engine.mjs`, which runs between the view and the server bundle), gzips it with Node's zlib and writes `mcp/dist/widget-engine.json`, which ships in the `sayshape-mcp` package (`files` is `dist`) and which `verify:pack` requires next to `server.js` and `ui.html`. It is built from the same source as the server's parser, so the file always matches the version that checked the spec. The step needs only `src/` and the MCP package's own `vite`. The package grows by about 470 KB. `verify:pack` also runs `mcp/scripts/e2e-widget.mjs` against the installed copy.
 
 If one package publishes and the other fails, don't unpublish: fix the cause, bump the version for both and release again. npm never accepts the same version twice.
+
+## Breaking changes
+
+Each release that breaks importers says so here, with the migration, so the release notes and the code agree.
+
+- **`sayshape/slides` is gone.** Import `deck` and `slide` from `sayshape` (they are in `coreComponents`, like `carousel` and `dialog`). Nothing else changes for them.
 
 ## One-time setup
 
