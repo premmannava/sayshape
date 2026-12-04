@@ -112,7 +112,7 @@ export function resolveTheme(presetId: PresetId, scheme: Scheme, colors: readonl
   }
   // Keep only real differences, so the default exports as nothing to change.
   for (const k of Object.keys(changes) as Array<keyof Theme["colors"]>) {
-    if (changes[k]?.toLowerCase() === base.colors[k].toLowerCase()) delete changes[k];
+    if (changes[k]?.toLowerCase() === base.colors[k]?.toLowerCase()) delete changes[k];
   }
   return { theme: extendTheme(base, { colors: changes }), changes, requestedAccent: given[0] ?? null, accentAdjusted };
 }

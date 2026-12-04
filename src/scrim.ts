@@ -125,7 +125,7 @@ function build(theme: Theme): Theme {
   const raised = mixColors(dark, light, 0.05) ?? dark;
   // A color is kept when it reads on both dark surfaces at the ratio, otherwise the dark theme's is used.
   const reads = (color: string, min: number) => [dark, raised].every((bg) => (contrastRatio(color, bg) ?? 0) >= min);
-  const keep = <K extends keyof Theme["colors"]>(key: K, min: number): string => (reads(c[key], min) ? c[key] : fallback[key]);
+  const keep = <K extends Exclude<keyof Theme["colors"], "accentFill">>(key: K, min: number): string => (reads(c[key], min) ? c[key] : fallback[key]);
   // Walk from the surface toward the light until the mix reads: for the quiet text, and the control outline (3:1).
   const mixUntil = (from: number, min: number): string => {
     for (let t = from; t <= 1; t += 0.05) { const m = mixColors(dark, light, t); if (m && reads(m, min)) return m; }
@@ -143,6 +143,8 @@ function build(theme: Theme): Theme {
     series4: keep("series4", 3), series5: keep("series5", 3), series6: keep("series6", 3),
     shadow: fallback.shadow,
   };
+  // The brighter fill accent goes with the accent: kept only while both read here.
+  if (colors.accentFill !== undefined && (!accentOk || !reads(colors.accentFill, 3))) delete colors.accentFill;
   return finish(theme, colors);
 }
 

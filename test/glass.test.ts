@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GLASS_CACHE_MAX, GlassCache, glassAlpha, glassTheme, type ScratchCanvas } from "../src/glass";
-import { darkTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, type Theme } from "../src/theme";
+import { darkTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 import { applyLook } from "../src/look";
 import { blendOver } from "../src/scrim";
 import { contrastRatio } from "../src/contrast";
@@ -125,7 +125,7 @@ describe("glass backdrop", () => {
 });
 
 const THEMES: Array<[string, Theme]> = [
-  ["light", lightTheme], ["dark", darkTheme], ["studio light", studioLightTheme], ["studio dark", studioDarkTheme],
+  ["light", lightTheme], ["dark", darkTheme], ["studio light", studioLightTheme], ["studio dark", studioDarkTheme], ["system light", systemLightTheme], ["system dark", systemDarkTheme],
   ["bold light", applyLook(lightTheme, { mood: "bold" })], ["bold dark", applyLook(darkTheme, { mood: "bold" })],
 ];
 

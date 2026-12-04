@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { darkTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, type Theme } from "../../src";
+import { darkTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../../src";
 import { parseColor, seriesColors, sliceColors } from "../../src/theme";
 import { applyLook, CHAT_DENSITY, LOOK_OPTIONS, LOOK_PROPS, type AppliedLook, type Look } from "../../src/look";
 import { themeFromTokens, type HostTokens } from "../../src/host-tokens";
@@ -16,7 +16,7 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const BASE_THEMES = [["light", lightTheme], ["dark", darkTheme], ["studio-light", studioLightTheme], ["studio-dark", studioDarkTheme]] as Array<[string, Theme]>;
+const BASE_THEMES = [["light", lightTheme], ["dark", darkTheme], ["studio-light", studioLightTheme], ["studio-dark", studioDarkTheme], ["system-light", systemLightTheme], ["system-dark", systemDarkTheme]] as Array<[string, Theme]>;
 /** Every look option on its own, and all the loudest together: a look line must keep every theme readable. */
 const LOOKS: Look[] = [
   ...LOOK_PROPS.flatMap((p) => Object.keys(LOOK_OPTIONS[p]).map((o) => ({ [p]: o }) as Look)),

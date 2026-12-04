@@ -17,6 +17,7 @@
  * - The scale always includes 0, like a bar chart.
  */
 import { easeOut, staggered } from "../../ghost";
+import { accentFillOf } from "../../theme";
 import {
   barPath, chartData, preciseText, chartScale, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintPremiumBar, paintSlotLabels, plotHeight,
   slotLabels, labelRows, tickLabels, valueStyle, valueText, type ChartGeometry, type ChartSlot, type Format, type Rect,
@@ -180,7 +181,7 @@ export const waterfall: ChartKindDef = {
       const full = s.bars?.[0];
       const bar = w.bars[i];
       if (!full || !bar) return;
-      const color = bar.tone === "total" ? c.accent : bar.tone === "down" ? c.bad : c.good;
+      const color = bar.tone === "total" ? accentFillOf(ctx.theme) : bar.tone === "down" ? c.bad : c.good;
       // A rise grows up from where it starts; a fall grows down.
       const up = bar.rising;
       const grow = reveal < 1 ? staggered(reveal, i, n) : 1;

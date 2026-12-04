@@ -1,6 +1,6 @@
 import type { ComponentDef, LayoutContext, PaintContext, PropReader } from "../component";
 import type { TextMeasurer } from "../text";
-import { sizesOf, type Theme } from "../theme";
+import { accentFillOf, sizesOf, type Theme } from "../theme";
 import type { Box, Rect, SayShapeNode, Value } from "../types";
 import { isList, isRecord } from "../data";
 import { balanceText, ellipsize, fitLines, wrapText } from "../text";
@@ -844,7 +844,7 @@ progress value={done} max=5 label="{done} of 5 steps"`,
         fill.addColorStop(0, c.accent);
         fill.addColorStop(1, c.accent2);
         g.fillStyle = fill;
-      } else g.fillStyle = tone === "default" ? c.accent : tone === "warn" ? c.warnFill : toneColor(ctx.theme, tone);
+      } else g.fillStyle = tone === "default" || tone === "accent" ? accentFillOf(ctx.theme) : tone === "warn" ? c.warnFill : toneColor(ctx.theme, tone);
       g.fill();
     }
   },

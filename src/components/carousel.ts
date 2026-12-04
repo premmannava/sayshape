@@ -12,6 +12,7 @@ import type { SayShapeNode } from "../types";
 import { toNumber } from "../data";
 import { drawIcon } from "../icons";
 import { fillTint, gapProp, onProp, partBox, runOn } from "./util";
+import { accentFillOf } from "../theme";
 
 const BAR_H = 32, BAR_GAP = 10, ARROW = 32, DOT = 6, DOT_GAP = 8;
 
@@ -122,7 +123,7 @@ carousel bind=page
     for (let i = 0; i < pages; i++) {
       const w = i === page ? DOT + 8 : DOT;
       ctx.roundRect(x, y + BAR_H / 2 - DOT / 2, w, DOT, DOT / 2);
-      g.fillStyle = i === page ? c.accent : c.line;
+      g.fillStyle = i === page ? accentFillOf(ctx.theme) : c.line;
       g.fill();
       x += w + DOT_GAP;
     }

@@ -13,6 +13,7 @@ import { drawIcon } from "../../icons";
 import type { Box, SayShapeNode } from "../../types";
 import { fillTint, onProp, partBox, runOn } from "../util";
 import { fadeOf, placeOf } from "./slide";
+import { accentFillOf } from "../../theme";
 
 interface DeckData {
   [key: string]: unknown;
@@ -175,7 +176,7 @@ deck bind=page
       const w = i === d.page ? wide : dot;
       const hovered = ctx.isHovered(box.node, `slide:${i}`);
       ctx.roundRect(x, y + size / 2 - dot / 2, w, dot, dot / 2);
-      g.fillStyle = i === d.page ? c.accent : hovered ? c.muted : c.control;
+      g.fillStyle = i === d.page ? accentFillOf(ctx.theme) : hovered ? c.muted : c.control;
       g.fill();
       ctx.addHit(partBox(box, x - gap / 2, y, w + gap, size), { detail: `slide:${i}`, drags: false });
       x += w + gap;

@@ -14,7 +14,7 @@
  * Inside slides, density, shape and type sizes don't apply (a slide has a
  * fixed design size); mood and type's faces do.
  */
-import { extendTheme, isDark, mixColors, parseColor, type DeepPartial, type Theme, type ThemeSizes } from "./theme";
+import { extendTheme, isDark, mixColors, parseColor, SYSTEM_FONT, type DeepPartial, type Theme, type ThemeSizes } from "./theme";
 
 /** The options each look prop takes, with what each does: the guide and the docs read these. */
 export const LOOK_OPTIONS = {
@@ -70,7 +70,7 @@ export const LOOK_FONTS = {
   serifDisplay: '"Fraunces", "Playfair Display", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
   serifText: '"Source Serif 4", "Source Serif Pro", Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif',
   /** The platform's UI face: San Francisco on Apple devices, Segoe UI on Windows, Roboto on Android. Always installed, so never fetched. */
-  system: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif',
+  system: SYSTEM_FONT,
 } as const;
 
 const SPACE_SCALE = { compact: 0.75, airy: 1.35 } as const;

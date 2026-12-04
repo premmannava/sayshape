@@ -44,7 +44,7 @@ import type { ComponentDef, LayoutContext } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
 import { isBlank } from "../expr";
 import { ellipsize } from "../text";
-import { SERIES_COUNT, seriesColors, sliceColors, type Theme } from "../theme";
+import { SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf } from "../theme";
 import type { Box, Value } from "../types";
 import { easeOut, paintGhost, staggered } from "../ghost";
 import { themeFont } from "./util";
@@ -1080,7 +1080,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     // Segments are neutral by default; only hovered slices take the accent.
     const slices = sliceColors(theme);
     // One series draws in the accent, exactly as before series existed.
-    const colorOf = (k: number) => (d.series.length > 1 ? palette[k % palette.length]! : c.accent);
+    const colorOf = (k: number) => (d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme));
     g.textBaseline = "middle";
 
     paintTitle(ctx, d, ox, oy);
@@ -1136,8 +1136,8 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     paintBands(ctx, d, ox, oy, reveal);
 
     g.globalAlpha = base;
-    g.fillStyle = c.accent;
-    g.strokeStyle = c.accent;
+    g.fillStyle = accentFillOf(ctx.theme);
+    g.strokeStyle = accentFillOf(ctx.theme);
     if (d.kind === "bar") {
       const zero = d.zeroY ?? d.plot.y + d.plot.h;
       const hot = ctx.pointer && ctx.isHovered(box.node)
@@ -1387,14 +1387,14 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
   if (hover.kind === "slice" && d.pie) {
     const s = d.pie.slices[hover.index]!;
     heading = s.label;
-    rows.push({ text: precise(s.value) + " · " + shareText(s.share), color: c.accent });
+    rows.push({ text: precise(s.value) + " · " + shareText(s.share), color: accentFillOf(ctx.theme) });
     const p = d.pie, toCanvas = (a: number) => a - Math.PI / 2;
     g.beginPath();
     g.arc(ox + p.cx, oy + p.cy, p.r, toCanvas(s.start), toCanvas(s.end));
     if (p.inner) g.arc(ox + p.cx, oy + p.cy, p.inner, toCanvas(s.end), toCanvas(s.start), true);
     else g.lineTo(ox + p.cx, oy + p.cy);
     g.closePath();
-    g.fillStyle = c.accent;
+    g.fillStyle = accentFillOf(ctx.theme);
     g.fill();
     g.strokeStyle = c.raised;
     g.lineWidth = 2;
@@ -1403,7 +1403,7 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
     const swatch = d.legend[hover.index]?.swatch;
     if (swatch) {
       ctx.roundRect(ox + swatch.x, oy + swatch.y, swatch.w, swatch.h, 3);
-      g.fillStyle = c.accent;
+      g.fillStyle = accentFillOf(ctx.theme);
       g.fill();
     }
   } else if (hover.kind === "slot") {
@@ -1412,14 +1412,14 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
     if (s.notes) {
       s.notes.forEach((text, i) => {
         const k = s.noteSeries?.[i];
-        rows.push({ text, color: k === null || k === undefined ? c.accent : palette[k % palette.length]! });
+        rows.push({ text, color: k === null || k === undefined ? accentFillOf(ctx.theme) : palette[k % palette.length]! });
       });
     }
     else s.values.forEach((v, k) => {
       if (v !== null) {
         rows.push({
           text: (d.series.length > 1 ? d.series[k]!.label : "Value") + ": " + precise(v),
-          color: d.series.length > 1 ? palette[k % palette.length]! : c.accent,
+          color: d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme),
         });
       }
     });
@@ -1438,7 +1438,7 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
       s.points?.forEach((pt, k) => {
         if (!pt) return;
         const markerY = oy + ctx.tween(box.node, `line:${hover.index}:${k}`, pt.y, 440);
-        const color = d.series.length > 1 ? palette[k % palette.length]! : c.accent;
+        const color = d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme);
         g.beginPath();
         g.arc(ox + pt.x, markerY, 10, 0, Math.PI * 2);
         g.fillStyle = color;
@@ -1451,7 +1451,7 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
         g.fillStyle = c.raised;
         g.fill();
         g.lineWidth = 2.5;
-        g.strokeStyle = d.series.length > 1 ? palette[k % palette.length]! : c.accent;
+        g.strokeStyle = d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme);
         g.stroke();
       });
     } else if (d.kind === "sankey") {
