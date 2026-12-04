@@ -11,15 +11,7 @@
  * example (playground/connected-order/monthly-budget.sayshape).
  */
 
-export type Category = "Money" | "Shopping" | "Dashboards" | "Plans";
-
-/** The style an example is shown in, from the playground's appearance presets: one spec, any brand. */
-export interface Look {
-  preset: "teal" | "purple" | "blue" | "neutral";
-  scheme: "light" | "dark";
-  /** A custom accent; the presets adjust it until it reads well. */
-  accent?: string;
-}
+export type Category = "Everyday" | "Money" | "Shopping" | "Dashboards" | "Plans";
 
 export interface Example {
   id: string;
@@ -28,18 +20,139 @@ export interface Example {
   /** What a person would ask for to get this screen. */
   prompt: string;
   category: Category;
-  look: Look;
   /** Set when an action pretends to submit something: one short sentence. */
   simulated?: string;
   spec: string;
 }
+
+const cafe: Example = {
+  id: "cafe-order",
+  title: "Café order",
+  prompt: "Let me pick a drink at the café and order it",
+  category: "Everyday",
+  simulated: "Ordering shows a message. Nothing is sent.",
+  spec: `state drink="Flat white" size="Medium" milk="Oat" cups=1
+derive base={drink == 'Espresso' ? 3 : drink == 'Flat white' ? 4.25 : drink == 'Iced latte' ? 5 : 4.5}
+derive bump={size == 'Small' ? -0.5 : size == 'Large' ? 0.75 : 0}
+derive total={(base + bump + (milk == 'Oat' ? 0.6 : 0)) * cups}
+image "Two lattes with leaf art on a café table" src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=70&auto=format&fit=crop" ratio=16:9
+  text "Corner Café" style=title
+  text "Pick a drink, then make it yours"
+text "Today's drinks" weight=semibold
+grid min=150 gap=12
+  column gap=8
+    image "A small cup of espresso on a saucer" src="https://images.unsplash.com/photo-1572286258217-40142c1c6a70?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    text "Espresso" weight=semibold
+    button "{drink == 'Espresso' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Espresso'"
+  column gap=8
+    image "A flat white with leaf art" src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    text "Flat white" weight=semibold
+    button "{drink == 'Flat white' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Flat white'"
+  column gap=8
+    image "An iced latte in a tall glass" src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    text "Iced latte" weight=semibold
+    button "{drink == 'Iced latte' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Iced latte'"
+  column gap=8
+    image "A cup of black filter coffee from above" src="https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    text "Filter coffee" weight=semibold
+    button "{drink == 'Filter coffee' ? 'Chosen' : 'Choose'}" variant=secondary on="set:drink:'Filter coffee'"
+card
+  text "{drink}" style=title
+  segmented bind=size options="Small,Medium,Large"
+  select "Milk" items={['Whole', 'Oat', 'None']} bind=milk
+  stepper "Cups" bind=cups min=1 max=6
+  stat label="Total" value={money(total)} tone=accent
+  button "Order {plural(cups, 'cup')}" on="emit:order:{drink};notify:'Sent to the counter'"`,
+};
+
+const brew: Example = {
+  id: "brew-guide",
+  title: "Brew guide",
+  prompt: "Help me choose how to brew coffee at home",
+  category: "Everyday",
+  spec: `state method="Pour over"
+derive grind={method == 'Espresso' ? 'Fine' : method == 'Pour over' ? 'Medium' : 'Coarse'}
+derive ratio={method == 'Espresso' ? '1 : 2' : method == 'Pour over' ? '1 : 16' : '1 : 12'}
+derive time={method == 'Espresso' ? '30 seconds' : method == 'Pour over' ? '3 minutes' : '4 minutes'}
+derive taste={method == 'Espresso' ? 'Small, strong and syrupy' : method == 'Pour over' ? 'Clean and bright' : 'Full and rich'}
+text "How do you like to brew?" style=title
+segmented bind=method options="Espresso,Pour over,French press"
+image "Ground coffee in an espresso portafilter" src="https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'Espresso'}
+  text "Espresso" style=title
+  text "{taste}"
+image "A barista pouring hot water over coffee in a filter" src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'Pour over'}
+  text "Pour over" style=title
+  text "{taste}"
+image "A French press on a café table by a window" src="https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=800&q=70&auto=format&fit=crop" ratio=16:9 if={method == 'French press'}
+  text "French press" style=title
+  text "{taste}"
+card
+  details
+    detail "Grind" value="{grind}"
+    detail "Coffee to water" value="{ratio}"
+    detail "Brew time" value="{time}"
+  text "Fresh beans, ground just before brewing, taste best." tone=muted icon=info`,
+};
+
+const recipe: Example = {
+  id: "avocado-toast",
+  title: "Weekend recipe",
+  prompt: "A breakfast recipe I can scale for guests, with a checklist",
+  category: "Everyday",
+  spec: `state servings=2
+state items=[{id: 1, name: "eggs", per: 1, unit: "", have: false}, {id: 2, name: "ripe avocados", per: 0.5, unit: "", have: true}, {id: 3, name: "slices of sourdough", per: 1, unit: "", have: false}, {id: 4, name: "baby spinach", per: 30, unit: "g", have: true}, {id: 5, name: "lemon juice", per: 0.5, unit: "tbsp", have: false}]
+image "Toast topped with avocado, halved soft eggs and spinach" src="https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=800&q=70&auto=format&fit=crop" ratio=16:9
+  text "Avocado toast with soft eggs" style=title
+  text "15 minutes · serves {servings}"
+stepper "Servings" bind=servings min=1 max=12
+text "Ingredients" weight=semibold
+each items=items as=i key={i.id}
+  check "{round(i.per * servings, 1)}{i.unit == '' ? '' : ' ' + i.unit} {i.name}" bind=i.have
+text "{count(items, 'have')} of {len(items)} ingredients ready" tone=muted
+list
+  list-item "1  Boil the eggs for 6 minutes, then cool them in cold water."
+  list-item "2  Toast the bread and mash the avocado with lemon juice."
+  list-item "3  Pile on the spinach, add the halved eggs and a pinch of salt."`,
+};
+
+const weekend: Example = {
+  id: "weekend-away",
+  title: "Weekend away",
+  prompt: "Help me pick a place to stay for a weekend away",
+  category: "Everyday",
+  simulated: "Reserving shows a message. Nothing is booked.",
+  spec: `state stay="Lakeside lodge" nights=2
+derive rate={stay == 'Lakeside lodge' ? 180 : stay == 'Pool villa' ? 240 : 150}
+derive total={rate * nights}
+text "Where to this weekend?" style=title
+grid min=200 gap=12
+  column gap=8
+    image "A wooden lodge with a pool and loungers at dusk" src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    text "Lakeside lodge" weight=semibold
+    text "\$180 a night"
+    button "{stay == 'Lakeside lodge' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Lakeside lodge'"
+  column gap=8
+    image "A pool villa among palm trees" src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    text "Pool villa" weight=semibold
+    text "\$240 a night"
+    button "{stay == 'Pool villa' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Pool villa'"
+  column gap=8
+    image "A turquoise mountain lake with a small wooden boat" src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=800&q=70&auto=format&fit=crop" ratio=4:3 shape=rounded
+    text "Mountain cabin" weight=semibold
+    text "\$150 a night"
+    button "{stay == 'Mountain cabin' ? 'Picked' : 'Pick'}" variant=secondary on="set:stay:'Mountain cabin'"
+card
+  text "{stay}" style=title
+  stepper "Nights" bind=nights min=1 max=7
+  stat label="{plural(nights, 'night')} in total" value={money(total)} tone=accent
+  button "Reserve" on="emit:reserve:{stay};notify:'Demo only: nothing was booked'"`,
+};
 
 const tip: Example = {
   id: "tip-calculator",
   title: "Split the bill",
   prompt: "Split an $86 restaurant bill with an 18% tip",
   category: "Money",
-  look: { preset: "teal", scheme: "light" },
   spec: `state bill=86 percent=18 people=2
 derive tip={bill * percent / 100}
 derive total={bill + tip}
@@ -66,7 +179,6 @@ const grocery: Example = {
   title: "Grocery list",
   prompt: "A grocery list I can tick off and add to",
   category: "Plans",
-  look: { preset: "neutral", scheme: "light", accent: "#2f7d4f" },
   spec: `state newItem="" hideDone=false nextId=6
 state groceries=[{id: 1, name: "Oat milk", aisle: "Dairy", done: false}, {id: 2, name: "Eggs", aisle: "Dairy", done: true}, {id: 3, name: "Sourdough bread", aisle: "Bakery", done: false}, {id: 4, name: "Bananas", aisle: "Produce", done: false}, {id: 5, name: "Spinach", aisle: "Produce", done: true}]
 derive total={len(groceries)}
@@ -94,7 +206,6 @@ const budget: Example = {
   title: "Monthly budget",
   prompt: "Show this month's spending by category",
   category: "Dashboards",
-  look: { preset: "teal", scheme: "dark" },
   spec: `state transactions=[{id: "oct-groceries", month: "October", date: "2026-10-02", category: "Food", description: "Groceries", amount: 64.5}, {id: "oct-internet", month: "October", date: "2026-10-04", category: "Home", description: "Internet", amount: 80}, {id: "oct-fuel", month: "October", date: "2026-10-08", category: "Transit", description: "Fuel", amount: 42}, {id: "oct-restaurant", month: "October", date: "2026-10-11", category: "Food", description: "Restaurant", amount: 87.5}, {id: "oct-electricity", month: "October", date: "2026-10-15", category: "Home", description: "Electricity", amount: 132}, {id: "oct-parking", month: "October", date: "2026-10-19", category: "Transit", description: "Parking", amount: 35}, {id: "nov-groceries", month: "November", date: "2026-11-03", category: "Food", description: "Groceries", amount: 72}, {id: "nov-concert", month: "November", date: "2026-11-08", category: "Fun", description: "Concert", amount: 95}, {id: "nov-rent", month: "November", date: "2026-11-01", category: "Home", description: "Rent share", amount: 640}]
 state months=["October", "November"] categories=["All", "Food", "Home", "Transit", "Fun"] month="October" category="All" budget=600 selectedId="oct-electricity" sortField="date" sortDirection="asc"
 derive inMonth={filter(transactions, 'month', month)}
@@ -131,7 +242,6 @@ const configurator: Example = {
   title: "Build a backpack",
   prompt: "Let me build a backpack and check out",
   category: "Shopping",
-  look: { preset: "neutral", scheme: "light", accent: "#b4532a" },
   simulated: "Checking out shows a message. No order is placed.",
   spec: `state model="ridge28" size="m" color="slate" qty=1 nextId=1 cart=[]
 state models=[{id: "ridge28", name: "Ridge 28 L", price: 129}, {id: "ridge18", name: "Ridge 18 L", price: 99}]
@@ -183,17 +293,16 @@ screen name=cart title="Your cart"
 
 const coffee: Example = {
   id: "coffee-order",
-  title: "Coffee order",
+  title: "Custom coffee",
   prompt: "Let me order a flat white my way",
   category: "Money",
-  look: { preset: "neutral", scheme: "light", accent: "#8a4b2a" },
   simulated: "Ordering shows a message. Nothing is sent.",
   spec: `state size="Medium" milk="Oat" shots=1 sweet=false cups=1
 derive base={size == 'Small' ? 3.5 : size == 'Medium' ? 4.25 : 5}
 derive extras={(shots - 1) * 0.75 + (milk == 'Oat' || milk == 'Almond' ? 0.6 : 0) + (sweet ? 0.5 : 0)}
 derive total={(base + extras) * cups}
 card
-  text "Flat white" style=title
+  text "Build your coffee" style=title
   text "Single-origin espresso, steamed milk" tone=muted
   segmented bind=size options="Small,Medium,Large"
   select "Milk" items={['Whole', 'Oat', 'Almond', 'None']} bind=milk
@@ -211,7 +320,6 @@ const cabin: Example = {
   title: "Book a cabin",
   prompt: "Book a cabin near Flagstaff for the weekend",
   category: "Shopping",
-  look: { preset: "neutral", scheme: "light", accent: "#2f6b3a" },
   simulated: "Reserving shows a message. Nothing is booked.",
   spec: `state cabin="Pine" checkin="" nights=2 guests=2
 state cabins=[{name: "Pine", rate: 149, sleeps: 4}, {name: "Ridge", rate: 189, sleeps: 6}, {name: "Creek", rate: 119, sleeps: 2}]
@@ -242,7 +350,6 @@ const laptop: Example = {
   title: "Pick a laptop",
   prompt: "Which of these three laptops should I buy?",
   category: "Shopping",
-  look: { preset: "blue", scheme: "light" },
   spec: `state use="Travel"
 state laptops=[{name: "Air 13", price: 1099, battery: 18, weight: 1.2, memory: 16, ports: 2}, {name: "Pro 14", price: 1999, battery: 22, weight: 1.6, memory: 24, ports: 4}, {name: "Flex 15", price: 849, battery: 11, weight: 1.9, memory: 16, ports: 5}]
 derive best={use == 'Travel' ? 'Air 13' : use == 'Video' ? 'Pro 14' : 'Flex 15'}
@@ -265,7 +372,6 @@ const sales: Example = {
   title: "Sales this week",
   prompt: "How did sales go this week?",
   category: "Dashboards",
-  look: { preset: "purple", scheme: "dark" },
   spec: `state days=[{day: "Mon", sales: 3900}, {day: "Tue", sales: 4100}, {day: "Wed", sales: 4000}, {day: "Thu", sales: 4600}, {day: "Fri", sales: 4400}, {day: "Sat", sales: 5100}, {day: "Sun", sales: 5600}]
 state regions=[{name: "West", sales: 12400}, {name: "East", sales: 9100}, {name: "South", sales: 6300}, {name: "North", sales: 3900}]
 derive total={sum(days, 'sales')}
@@ -277,7 +383,7 @@ card
     stat label="Orders" value="1,284" change="+3.1%" spark={[160, 172, 168, 181, 190, 201, 212]}
     stat label="Refunds" value="$640" change="-12%" good=down
   chart "Revenue by day" kind=bar items=days x=day y=sales format=money
-  chart "By region" kind=donut items=regions x=name y=sales format=money
+  chart "By region" kind=bar items=regions x=name y=sales format=money
   callout "Best day: {top.day}" detail="{money(top.sales)} in sales" tone=good icon=true`,
 };
 
@@ -286,7 +392,6 @@ const pipeline: Example = {
   title: "Sales pipeline",
   prompt: "Show our Q4 pipeline by stage, with the deal values",
   category: "Dashboards",
-  look: { preset: "blue", scheme: "light" },
   spec: `state picked=5
 state deals=[{id: 1, name: "Fleet telematics", company: "Harbor Freight Co", owner: "Maya Chen", status: "Lead", amount: 48000, risk: "good"}, {id: 2, name: "Claims portal rebuild", company: "Northwind Mutual", owner: "Luis Ortega", status: "Proposal", amount: 125000, risk: "warn"}, {id: 3, name: "Warehouse sensors", company: "Larkspur Logistics", owner: "Priya Nair", status: "Qualified", amount: 36500, risk: "good"}, {id: 4, name: "Payroll migration", company: "Cobalt Staffing", owner: "Tom Becker", status: "Lead", amount: 22000, risk: "good"}, {id: 5, name: "Policy admin suite", company: "Bluefin Insurance", owner: "Maya Chen", status: "Negotiation", amount: 310000, risk: "bad"}, {id: 6, name: "Route planner", company: "Granite Haulage", owner: "Ama Mensah", status: "Won", amount: 64000, risk: "good"}, {id: 7, name: "HR analytics", company: "Juniper Health", owner: "Luis Ortega", status: "Qualified", amount: 58000, risk: "warn"}]
 derive d={find(deals, 'id', picked)}
@@ -309,7 +414,6 @@ const org: Example = {
   title: "Org chart",
   prompt: "Who reports to whom in operations?",
   category: "Plans",
-  look: { preset: "neutral", scheme: "light" },
   spec: `state picked="e3"
 state people=[{id: "e1", name: "Ana Ruiz", role: "Chief Operating Officer"}, {id: "e2", name: "Ben Okafor", role: "Head of Claims", manager: "e1"}, {id: "e3", name: "Chloe Park", role: "Head of Operations", manager: "e1"}, {id: "e4", name: "Dev Malhotra", role: "Claims lead, North", manager: "e2"}, {id: "e5", name: "Erin Walsh", role: "Claims lead, South", manager: "e2"}, {id: "e6", name: "Femi Adeyemi", role: "Warehouse manager", manager: "e3"}, {id: "e7", name: "Grace Lin", role: "Fleet manager", manager: "e3"}, {id: "e8", name: "Hugo Martin", role: "HR partner", manager: "e1"}]
 derive p={find(people, 'id', picked)}
@@ -327,7 +431,6 @@ const claimFlow: Example = {
   title: "Claim approval",
   prompt: "How does a claim get approved?",
   category: "Plans",
-  look: { preset: "teal", scheme: "light" },
   spec: `state picked="" steps=[{id: "fnol", label: "Claim filed", kind: "start", next: "triage"}, {id: "triage", label: "Triage and check cover", kind: "step", next: "small"}, {id: "small", label: "Estimate under $5,000?", kind: "decision", next: "auto,adjuster"}, {id: "auto", label: "Approve automatically", kind: "step", next: "pay"}, {id: "adjuster", label: "Adjuster inspects damage", kind: "step", next: "fraud"}, {id: "fraud", label: "Fraud signals?", kind: "decision", next: "siu,approve"}, {id: "siu", label: "Special investigations", kind: "step", next: "adjuster"}, {id: "approve", label: "Manager approves", kind: "step", next: "pay"}, {id: "pay", label: "Pay out", kind: "end"}]
 state edges=[{from: "small", to: "auto", label: "Yes"}, {from: "small", to: "adjuster", label: "No"}, {from: "fraud", to: "siu", label: "Yes"}, {from: "fraud", to: "approve", label: "No"}, {from: "siu", to: "adjuster", label: "Cleared"}]
 derive s={find(steps, 'id', picked)}
@@ -345,7 +448,6 @@ const launch: Example = {
   title: "Launch plan",
   prompt: "Plan our product launch by team, and show me what's due when",
   category: "Plans",
-  look: { preset: "teal", scheme: "light" },
   spec: `state picked=2
 state tasks=[{id: 1, task: "Pricing research", team: "Product", owner: "Maya Chen", from: "2026-10-05", to: "2026-10-16", status: "Done"}, {id: 2, task: "Beta with 12 customers", team: "Product", owner: "Maya Chen", from: "2026-10-19", to: "2026-11-06", status: "On track"}, {id: 3, task: "Launch site", team: "Marketing", owner: "Luis Ortega", from: "2026-10-12", to: "2026-10-30", status: "At risk"}, {id: 4, task: "Press kit", team: "Marketing", owner: "Priya Nair", from: "2026-10-26", to: "2026-11-06", status: "Not started"}, {id: 5, task: "Support playbook", team: "Support", owner: "Tom Becker", from: "2026-10-20", to: "2026-11-10", status: "On track"}, {id: 6, task: "Sales training", team: "Sales", owner: "Ama Mensah", from: "2026-10-28", to: "2026-11-10", status: "Not started"}, {id: 7, task: "Launch day", team: "Sales", owner: "Ama Mensah", from: "2026-11-12", to: "2026-11-12", status: "Not started"}]
 derive t={find(tasks, 'id', picked)}
@@ -364,7 +466,6 @@ const trip: Example = {
   title: "Trip planner",
   prompt: "Plan 3 days in Sedona and what to pack",
   category: "Plans",
-  look: { preset: "neutral", scheme: "light", accent: "#c2551f" },
   spec: `state day="Day 1"
 state packed=[{item: "Water, 3 liters", done: true}, {item: "Sunscreen", done: false}, {item: "Headlamp", done: false}, {item: "Trail shoes", done: true}]
 card
@@ -396,7 +497,6 @@ const tracking: Example = {
   title: "Order tracking",
   prompt: "Where is my order?",
   category: "Plans",
-  look: { preset: "blue", scheme: "dark" },
   spec: `state stage=2
 card
   row align=center
@@ -417,7 +517,6 @@ const cinema: Example = {
   title: "Pick your seats",
   prompt: "Let me pick seats for Friday's 8:15 showing",
   category: "Shopping",
-  look: { preset: "purple", scheme: "dark" },
   simulated: "Booking shows a message. Nothing is booked.",
   spec: `state seats=[{id: "A1", row: "A", taken: false, picked: false}, {id: "A2", row: "A", taken: false, picked: false}, {id: "A3", row: "A", taken: true, picked: false}, {id: "A4", row: "A", taken: true, picked: false}, {id: "A5", row: "A", taken: false, picked: false}, {id: "A6", row: "A", taken: false, picked: false}, {id: "B1", row: "B", taken: false, picked: false}, {id: "B2", row: "B", taken: true, picked: false}, {id: "B3", row: "B", taken: false, picked: false}, {id: "B4", row: "B", taken: false, picked: false}, {id: "B5", row: "B", taken: false, picked: false}, {id: "B6", row: "B", taken: false, picked: false}, {id: "C1", row: "C", taken: false, picked: false}, {id: "C2", row: "C", taken: false, picked: true}, {id: "C3", row: "C", taken: true, picked: false}, {id: "C4", row: "C", taken: true, picked: false}, {id: "C5", row: "C", taken: true, picked: false}, {id: "C6", row: "C", taken: false, picked: false}, {id: "D1", row: "D", taken: true, picked: false}, {id: "D2", row: "D", taken: false, picked: false}, {id: "D3", row: "D", taken: false, picked: false}, {id: "D4", row: "D", taken: false, picked: false}, {id: "D5", row: "D", taken: false, picked: false}, {id: "D6", row: "D", taken: false, picked: false}, {id: "E1", row: "E", taken: false, picked: false}, {id: "E2", row: "E", taken: false, picked: false}, {id: "E3", row: "E", taken: false, picked: false}, {id: "E4", row: "E", taken: false, picked: false}, {id: "E5", row: "E", taken: false, picked: false}, {id: "E6", row: "E", taken: true, picked: false}]
 derive chosen={filter(seats, 'picked', true)}
@@ -443,7 +542,6 @@ const funds: Example = {
   title: "Risk and return",
   prompt: "Compare our funds' risk and return, sized by assets",
   category: "Dashboards",
-  look: { preset: "blue", scheme: "light" },
   spec: `state funds=[{name: "Harbor Bond", type: "Bonds", risk: 3.1, ret: 3.4, assets: 820}, {name: "Harbor Short Term", type: "Bonds", risk: 1.8, ret: 2.6, assets: 410}, {name: "Harbor Global Bond", type: "Bonds", risk: 4.6, ret: 3.9, assets: 260}, {name: "Summit Balanced", type: "Mixed", risk: 8.2, ret: 6.1, assets: 1240}, {name: "Summit Income", type: "Mixed", risk: 6.4, ret: 5.2, assets: 530}, {name: "Summit Growth", type: "Mixed", risk: 10.9, ret: 7.4, assets: 690}, {name: "Ridge Large Cap", type: "Stocks", risk: 14.2, ret: 9.8, assets: 2100}, {name: "Ridge Dividend", type: "Stocks", risk: 12.1, ret: 8.1, assets: 880}, {name: "Ridge Small Cap", type: "Stocks", risk: 19.6, ret: 11.2, assets: 450}, {name: "Ridge Emerging", type: "Stocks", risk: 22.4, ret: 8.9, assets: 310}, {name: "Ridge Tech", type: "Stocks", risk: 24.8, ret: 13.5, assets: 760}]
 card
   text "Northwind funds: risk and return" style=title
@@ -457,7 +555,6 @@ const costs: Example = {
   title: "Where costs go",
   prompt: "Show where Brightline's 2026 operating costs go",
   category: "Dashboards",
-  look: { preset: "teal", scheme: "light" },
   spec: `state costs=[{item: "Salaries", area: "People", amount: 1840000}, {item: "Benefits", area: "People", amount: 420000}, {item: "Contractors", area: "People", amount: 310000}, {item: "Office rent", area: "Facilities", amount: 360000}, {item: "Utilities", area: "Facilities", amount: 54000}, {item: "Cleaning", area: "Facilities", amount: 38000}, {item: "Cloud hosting", area: "Technology", amount: 290000}, {item: "Software licences", area: "Technology", amount: 176000}, {item: "Laptops", area: "Technology", amount: 98000}, {item: "Security tools", area: "Technology", amount: 64000}, {item: "Paid search", area: "Marketing", amount: 240000}, {item: "Events", area: "Marketing", amount: 132000}, {item: "Agency", area: "Marketing", amount: 110000}, {item: "Content", area: "Marketing", amount: 46000}, {item: "Travel", area: "Operations", amount: 88000}, {item: "Insurance", area: "Operations", amount: 72000}, {item: "Legal", area: "Operations", amount: 66000}, {item: "Accounting", area: "Operations", amount: 41000}, {item: "Training", area: "People", amount: 58000}, {item: "Recruiting", area: "People", amount: 94000}, {item: "Office supplies", area: "Facilities", amount: 17000}, {item: "Meals", area: "Operations", amount: 23000}, {item: "Phones", area: "Technology", amount: 19000}, {item: "Bank fees", area: "Operations", amount: 9000}]
 state area="All"
 derive shown={area == 'All' ? costs : filter(costs, 'area', area)}
@@ -473,7 +570,6 @@ const funding: Example = {
   title: "Where funding goes",
   prompt: "Show how Riverbend Trust's 2026 income flows to its programs",
   category: "Dashboards",
-  look: { preset: "purple", scheme: "light" },
   spec: `state flows=[{source: "Grants", target: "Programs", amount: 820000}, {source: "Grants", target: "Operations", amount: 140000}, {source: "Donations", target: "Programs", amount: 510000}, {source: "Donations", target: "Fundraising", amount: 120000}, {source: "Donations", target: "Operations", amount: 90000}, {source: "Events", target: "Fundraising", amount: 60000}, {source: "Events", target: "Programs", amount: 45000}, {source: "Programs", target: "Clean water", amount: 610000}, {source: "Programs", target: "School meals", amount: 455000}, {source: "Programs", target: "Training", amount: 310000}, {source: "Operations", target: "Staff", amount: 160000}, {source: "Operations", target: "Office", amount: 70000}, {source: "Fundraising", target: "Staff", amount: 110000}, {source: "Fundraising", target: "Campaigns", amount: 70000}]
 card
   text "Riverbend Trust: where 2026 funding goes" style=title
@@ -489,7 +585,6 @@ const booking: Example = {
   title: "Book a table",
   prompt: "A booking form for our restaurant that tells people what's missing",
   category: "Plans",
-  look: { preset: "neutral", scheme: "light", accent: "#8a4b2f" },
   simulated: "The booking request is simulated.",
   spec: `state name="" email="" guests=2 note="" booked=false
 card
@@ -508,7 +603,6 @@ const storeOrders: Example = {
   title: "Store orders",
   prompt: "Today's orders, with the usual actions for each one and the activity log",
   category: "Shopping",
-  look: { preset: "teal", scheme: "light" },
   simulated: "Exports and cancellations are simulated.",
   spec: `state orders=[{id: "NW-2041", customer: "Lumen Cinema", total: 412.5, status: "Open"}, {id: "NW-2042", customer: "Harbor Books", total: 96, status: "Open"}, {id: "NW-2043", customer: "Fieldstone Cafe", total: 1280, status: "Shipped"}] events=[{title: "NW-2043 shipped", when: "09:12"}, {title: "Refund approved: NW-2033", when: "08:40"}, {title: "New review: 5 stars", when: "08:05"}, {title: "Stock low: Ridge 28 L", when: "07:58"}, {title: "Invoice INV-1188 sent", when: "07:30"}, {title: "NW-2038 delivered", when: "Yesterday"}, {title: "Payment failed: NW-2036", when: "Yesterday"}, {title: "New customer: Lumen Cinema", when: "Mon"}] confirm=false target=""
 derive open={count(orders, 'status', 'Open')}
@@ -545,7 +639,6 @@ const quarterlyReview: Example = {
   title: "Quarterly review deck",
   prompt: "A short slide deck for our Q3 business review: the headline, the key numbers, revenue against target by month and what we do next",
   category: "Dashboards",
-  look: { preset: "teal", scheme: "light" },
   spec: `state page=0 months=[{month: "Jul", revenue: 1.48, target: 1.4}, {month: "Aug", revenue: 1.59, target: 1.5}, {month: "Sep", revenue: 1.75, target: 1.6}]
 deck bind=page footer="Northwind Outfitters"
   slide "Q3 business review" layout=title eyebrow="Q3 2026"
@@ -564,6 +657,6 @@ deck bind=page footer="Northwind Outfitters"
       step "Launch the winter line" time="Jan" status=upcoming`,
 };
 
-export const examples: readonly Example[] = [tip, sales, pipeline, funds, costs, funding, cabin, org, claimFlow, launch, trip, laptop, cinema, coffee, grocery, tracking, budget, configurator, booking, storeOrders, quarterlyReview];
+export const examples: readonly Example[] = [cafe, brew, recipe, weekend, tip, sales, pipeline, funds, costs, funding, cabin, org, claimFlow, launch, trip, laptop, cinema, coffee, grocery, tracking, budget, configurator, booking, storeOrders, quarterlyReview];
 
 export const exampleById = (id: string): Example | undefined => examples.find((e) => e.id === id);

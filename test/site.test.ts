@@ -15,6 +15,7 @@ import { join, relative, resolve } from "node:path";
 import { render } from "../src/testing";
 import { coreComponents } from "../src/components";
 import { parse } from "../src/parser";
+import { COMMON_IMAGE_HOSTS } from "../src/images";
 import { Registry } from "../src/registry";
 import { examples, exampleById } from "../site/examples/catalog";
 import { samples } from "../playground/samples";
@@ -46,7 +47,7 @@ describe("gallery examples", () => {
   for (const e of examples) {
     for (const width of [340, 720]) {
       it(`${e.id} renders cleanly at ${width}px`, () => {
-        const ui = render(e.spec, { width, today: TODAY });
+        const ui = render(e.spec, { width, today: TODAY, imageHosts: [...COMMON_IMAGE_HOSTS] });
         expect(ui.diagnostics).toEqual([]);
         expect(ui.warnings).toEqual([]);
       });
@@ -54,7 +55,7 @@ describe("gallery examples", () => {
     it(`${e.id} renders every prefix while streaming`, () => {
       const lines = e.spec.split("\n");
       for (let n = 1; n <= lines.length; n++) {
-        const ui = render(lines.slice(0, n).join("\n"), { today: TODAY });
+        const ui = render(lines.slice(0, n).join("\n"), { today: TODAY, imageHosts: [...COMMON_IMAGE_HOSTS] });
         expect(ui.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
         ui.destroy();
       }
@@ -177,14 +178,48 @@ describe("gallery examples", () => {
   });
 
 
-  it("every example has a short title, a prompt and a look", () => {
+  it("every example has a short title and a prompt", () => {
     for (const e of examples) {
       expect(e.title.split(" ").length, e.id).toBeLessThanOrEqual(3);
       expect(e.prompt.length, e.id).toBeGreaterThan(10);
-      expect(["light", "dark"]).toContain(e.look.scheme);
     }
   });
 
+
+  it("café order: choosing a drink and options changes the total", () => {
+    const ui = render(ex("cafe-order"), { imageHosts: [...COMMON_IMAGE_HOSTS] });
+    expect(shown(ui)).toContain("$4.85"); // flat white 4.25 + oat 0.60
+    ui.press({ type: "button", line: 13 });
+    expect(ui.state.drink).toBe("Espresso");
+    expect(shown(ui)).toContain("$3.60");
+    ui.set("cups", 2);
+    expect(shown(ui)).toContain("$7.20");
+    ui.press({ type: "button", text: /Order/ });
+    expect(ui.emitted.at(-1)?.name).toBe("order");
+  });
+
+  it("brew guide: the picture and the numbers follow the method", () => {
+    const ui = render(ex("brew-guide"), { imageHosts: [...COMMON_IMAGE_HOSTS] });
+    expect(shown(ui)).toContain("1 : 16");
+    ui.set("method", "French press");
+    expect(shown(ui)).toContain("Coarse");
+  });
+
+  it("recipe: servings rescale the ingredients", () => {
+    const ui = render(ex("avocado-toast"), { imageHosts: [...COMMON_IMAGE_HOSTS] });
+    expect(shown(ui)).toContain("2 eggs");
+    ui.set("servings", 4);
+    expect(shown(ui)).toContain("4 eggs");
+    expect(shown(ui)).toContain("120 g baby spinach");
+  });
+
+  it("weekend away: the stay and nights set the total", () => {
+    const ui = render(ex("weekend-away"), { imageHosts: [...COMMON_IMAGE_HOSTS] });
+    expect(shown(ui)).toContain("$360.00");
+    ui.set("stay", "Pool villa");
+    ui.set("nights", 3);
+    expect(shown(ui)).toContain("$720.00");
+  });
 
   it("coffee order: size, extras and cups change the total", () => {
     const ui = render(ex("coffee-order"));
