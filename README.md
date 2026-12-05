@@ -11,6 +11,7 @@ Nothing the model writes is ever run as code.</p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/runtime%20dependencies-0-brightgreen" alt="No runtime dependencies">
   <a href="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp"><img src="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp/badges/score.svg" alt="SayShape MCP connector on Glama" height="20"></a>
+  <a href="https://glama.ai/mcp/servers/premmannava/sayshape"><img src="https://glama.ai/mcp/servers/premmannava/sayshape/badges/score.svg" alt="SayShape MCP server on Glama" height="20"></a>
 </p>
 
 <p align="center">
