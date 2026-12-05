@@ -75,9 +75,7 @@ These apps connect to a server's address; they can't run a program on your compu
 https://mcp.sayshape.workers.dev/mcp
 ```
 
-It's listed in the official MCP Registry as `io.github.premmannava/sayshape-mcp`, and on Glama, which checks its health:
-
-<a href="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp"><img src="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp/badges/score.svg" alt="SayShape MCP connector on Glama"></a>
+It's listed in the official MCP Registry as `io.github.premmannava/sayshape-mcp`, and [on Glama](https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp), which checks its health.
 
 Add it:
 
