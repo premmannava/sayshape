@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.premmannava/sayshape-mcp",
+  "title": "SayShape",
+  "description": "Open-source generative UI: your AI answers with interactive screens you can use, not text.",
+  "repository": {
+    "url": "https://github.com/premmannava/sayshape",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "websiteUrl": "https://premmannava.github.io/sayshape/",
+  "version": "0.8.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "sayshape-mcp",
+      "version": "0.8.1",
+      "transport": { "type": "stdio" }
+    }
+  ],
+  "remotes": [
+    { "type": "streamable-http", "url": "https://mcp.sayshape.workers.dev/mcp" }
+  ]
+}

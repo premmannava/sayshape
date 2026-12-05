@@ -1,6 +1,6 @@
 {
   "name": "sayshape",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Open-source generative UI library: a UI language AI models write and a zero-dependency canvas engine that draws it, line by line as the model streams.",
   "type": "module",
   "license": "MIT",
