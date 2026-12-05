@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UI_CLIENT } from "./clients";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
-import { createServer, checkSpec, docsText, guideText, imageCsp, interfaceKey, NO_EMIT, quickStart, REPEAT_TEXT, REPEAT_WINDOW_MS, setAdaptiveGuides, setImageHosts, UI_URI, MAX_SPEC_CHARS } from "../src/server";
+import { createServer, checkSpec, ICONS, docsText, guideText, imageCsp, interfaceKey, NO_EMIT, quickStart, REPEAT_TEXT, REPEAT_WINDOW_MS, setAdaptiveGuides, setImageHosts, UI_URI, MAX_SPEC_CHARS } from "../src/server";
 
 // A few tests read the quick start and per-element docs, which setAdaptiveGuides(false) still gives.
 afterEach(() => setAdaptiveGuides(true));
@@ -53,6 +53,11 @@ describe("SayShape MCP server", () => {
       expect(t.annotations?.title, t.name).toBe(t.title);
       expect(t.annotations?.readOnlyHint, t.name).toBe(true);
     }
+  });
+
+  it("names its icons, so clients and directories can show the logo", async () => {
+    const client = await connect();
+    expect(client.getServerVersion()?.icons).toEqual(ICONS);
   });
 
   it("tells the model when to use it, through the server instructions", async () => {

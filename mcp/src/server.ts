@@ -58,7 +58,16 @@ import { PRESSES_SAVED, PRESSES_SAVED_RESULT, widgetFailedText, widgetFixLead, W
 import { adapterSource, type WidgetHostName } from "./widget-hosts";
 import { loadPackedEngine, type PackedEngine } from "./widget-engine";
 
-export const VERSION = "0.8.2";
+export const VERSION = "0.8.3";
+
+/**
+ * SayShape's logo, for clients and directories that show a server's icon (the MCP Registry,
+ * Glama, VS Code). Served by the website; mcp/server.json lists the same two (tested).
+ */
+export const ICONS = [
+  { src: "https://premmannava.github.io/sayshape/icon-512.png", mimeType: "image/png", sizes: ["512x512"] },
+  { src: "https://premmannava.github.io/sayshape/favicon.svg", mimeType: "image/svg+xml", sizes: ["any"] },
+];
 export const UI_URI = "ui://sayshape/interface.html";
 /** Longer specs are refused: they're slow to stream and nobody reads them in a chat. */
 export const MAX_SPEC_CHARS = 20_000;
@@ -633,7 +642,7 @@ export function createServer(opts: ServerOptions): McpServer {
   // --no-model-colors: no colors argument and no note, so the tool is exactly what it was before it existed.
   const modelColors = opts.view?.modelColors !== false;
   const server = new McpServer(
-    { name: "sayshape", title: "SayShape", version: VERSION },
+    { name: "sayshape", title: "SayShape", version: VERSION, icons: ICONS },
     {
       // Says what SayShape is and does, never what to do instead of other tools or apps: Claude's connector
       // directory refuses instructions about model behavior or other tools (mcp/test/server.test.ts checks).
