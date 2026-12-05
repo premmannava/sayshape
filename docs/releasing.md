@@ -63,7 +63,11 @@ If one package publishes and the other fails, don't unpublish: fix the cause, bu
 
 Each release that breaks importers says so here, with the migration, so the release notes and the code agree.
 
+In 0.8.0:
+
 - **`sayshape/slides` is gone.** Import `deck` and `slide` from `sayshape` (they are in `coreComponents`, like `carousel` and `dialog`). Nothing else changes for them.
+- **Maps are gone.** The `map` and `pin` elements, the `sayshape/map` and `sayshape/map-tiles` entry points, `dist/sayshape-map.global.js`, and the MCP server's street maps (`fetch_tile`, `SAYSHAPE_PROTOMAPS_KEY`) are removed. Specs with `map` lines now get an unknown-element diagnostic; show places in a `table` or `list` instead.
+- **The `land`, `landHighlight` and `landHover` theme tokens are gone,** with their `--sayshape-land-*` CSS overrides. Remove them from custom themes; nothing else used them.
 
 ## One-time setup
 
