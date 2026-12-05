@@ -59,6 +59,19 @@ With `--widget-dir`, the file `show_interface` writes carries its own engine, so
 
 If one package publishes and the other fails, don't unpublish: fix the cause, bump the version for both and release again. npm never accepts the same version twice.
 
+## The MCP Registry
+
+`sayshape-mcp` is listed in the official MCP Registry as `io.github.premmannava/sayshape-mcp`, from `mcp/server.json`. The registry checks that the published npm package's `mcpName` (in `mcp/package.json`) matches that name, so the npm release must come first.
+
+On each release, `mcp/server.json`'s `version` and its package `version` change with the others (`mcp/test/version.test.ts` fails otherwise). Once the version is on npm, publish the entry from `mcp/`:
+
+```bash
+mcp-publisher login github   # once; a browser code login as premmannava
+mcp-publisher publish
+```
+
+Check it: `curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.premmannava/sayshape-mcp"`.
+
 ## Breaking changes
 
 Each release that breaks importers says so here, with the migration, so the release notes and the code agree.
