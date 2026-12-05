@@ -58,7 +58,7 @@ import { PRESSES_SAVED, PRESSES_SAVED_RESULT, widgetFailedText, widgetFixLead, W
 import { adapterSource, type WidgetHostName } from "./widget-hosts";
 import { loadPackedEngine, type PackedEngine } from "./widget-engine";
 
-export const VERSION = "0.8.1";
+export const VERSION = "0.8.2";
 export const UI_URI = "ui://sayshape/interface.html";
 /** Longer specs are refused: they're slow to stream and nobody reads them in a chat. */
 export const MAX_SPEC_CHARS = 20_000;
@@ -635,19 +635,19 @@ export function createServer(opts: ServerOptions): McpServer {
   const server = new McpServer(
     { name: "sayshape", title: "SayShape", version: VERSION },
     {
+      // Says what SayShape is and does, never what to do instead of other tools or apps: Claude's connector
+      // directory refuses instructions about model behavior or other tools (mcp/test/server.test.ts checks).
       instructions:
-        "The person installed SayShape so that visual answers appear as interactive SayShape interfaces inside the chat. " +
-        "Whenever they ask for a chart, graph, table, dashboard, scorecard, stat card, form, calculator, tracker, checklist or any other visual or interactive answer, " +
-        "use show_interface rather than writing HTML, React, SVG or chart code, or making an artifact. " +
+        "SayShape draws interactive interfaces inside the chat from a short spec: charts, tables, dashboards, stat cards, forms, calculators, trackers and checklists. " +
+        "show_interface draws a spec. " +
         (adaptiveOn
-          ? "Its description has a map of SayShape: write a report straight away, or call sayshape_docs once with every capability and element the screen needs. "
-          : "Its description has a quick start; choose elements from its PICK BY WHAT YOU'RE SHOWING list, then call sayshape_docs only for the elements you're about to use. ") +
-        "Asked to restyle an interface (dark mode, bigger text)? Its theme and sizes follow the chat app: say so in a sentence instead of changing it, and never write the request into the interface." +
+          ? "Its description has a map of SayShape, enough to write a report at once; sayshape_docs returns the guide for every capability and element a screen needs, in one call. "
+          : "Its description has a quick start with a PICK BY WHAT YOU'RE SHOWING list; sayshape_docs returns the docs for the elements a screen uses. ") +
+        "An interface's theme and sizes come from the chat app, so a request to restyle one (dark mode, bigger text) doesn't change it." +
         (data
-          ? " A database is connected: answer questions about it with describe_data and query_data, then show the result with show_interface, " +
-            "passing the dataset in its data argument instead of typing the numbers."
+          ? " A database is connected: describe_data and query_data read it, and show_interface's data argument shows a query's rows without retyping them."
           : mcpResults
-            ? " Imported MCP result datasets are available: call list_datasets, then show_interface with data ids."
+            ? " Imported MCP result datasets are listed by list_datasets and shown through show_interface's data argument."
             : ""),
     },
   );
@@ -676,7 +676,7 @@ export function createServer(opts: ServerOptions): McpServer {
         : "Returns the props and an example for the SayShape elements you name, and any topics you ask for. " +
           "Ask only for what you're about to use, e.g. elements: [\"chart\", \"table\"]. With nothing named, returns the quick start.",
       inputSchema: docsShape(false),
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { title: "SayShape docs", readOnlyHint: true, openWorldHint: false },
     },
     async ({ elements, topics: names }) => {
       const textOnly = cannotDrawViews(server);
@@ -686,15 +686,14 @@ export function createServer(opts: ServerOptions): McpServer {
 
   const showDescription = (textOnly: boolean) =>
     (textOnly
-      ? "Draws an interactive interface from a spec you write, with the SayShape engine. This chat app can't show it in the conversation, " +
+      ? "Draws an interactive interface from a spec, with the SayShape engine: suited to charts, tables, dashboards, stat cards, forms, calculators and trackers. " +
+        "This chat app can't show it in the conversation, " +
         (fileModeFor(textOnly)
-          ? "so when the spec has nothing to fix the result gives you the path of a file that draws it, to create a widget from for the person. "
-          : "so when the spec has nothing to fix the result gives you a small web page that draws it, to publish or save for the person. ") +
-        "Use it for every visual or interactive answer (charts, tables, dashboards, stat cards, forms, calculators, trackers) " +
-        "rather than writing HTML, React, SVG or chart code. Specs can't run code or choose colors. "
-      : "Shows an interactive interface inside the conversation, drawn by the SayShape engine from a spec you write. " +
-        "Use it for every visual or interactive answer (charts, tables, dashboards, stat cards, forms, calculators, trackers) " +
-        "rather than writing HTML, React, SVG or chart code, or making an artifact. Specs can't run code or choose colors. ") +
+          ? "so when the spec has nothing to fix the result gives the path of a file that draws it, to create a widget from for the person. "
+          : "so when the spec has nothing to fix the result gives a small web page that draws it, to publish or save for the person. ") +
+        "Specs can't run code or choose colors. "
+      : "Shows an interactive interface inside the conversation, drawn by the SayShape engine from a spec: " +
+        "suited to charts, tables, dashboards, stat cards, forms, calculators and trackers. Specs can't run code or choose colors. ") +
     "The result lists lines the parser skipped, with the docs for those elements, so you can fix them." +
     (data ? " To show rows from the database, pass data={\"name\": \"d1\"} with a dataset id from query_data and use that name in the spec (items=name)." : "") +
     (mcpResults ? " For imported MCP results, call list_datasets then pass the selected id in data. The model never needs the full rows." : "") +
@@ -721,7 +720,7 @@ export function createServer(opts: ServerOptions): McpServer {
             }
           : {}),
       },
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { title: "Show an interface", readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { resourceUri: UI_URI } },
     },
     async (args) => {
@@ -849,7 +848,7 @@ export function createServer(opts: ServerOptions): McpServer {
       {
         title: "Describe the database",
         description: "Lists the connected database's tables and views with their columns, row counts and how they join. Call it before writing a query.",
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { title: "Describe the database", readOnlyHint: true, openWorldHint: false },
       },
       async () => text(data.describe()),
     );
@@ -862,7 +861,7 @@ export function createServer(opts: ServerOptions): McpServer {
           "Runs one read-only SQL SELECT on the connected SQLite database and keeps the result as a dataset (at most 500 rows). " +
           "Returns the dataset id, its columns and a few sample rows; show it with show_interface's data argument. Aggregate in SQL rather than fetching raw rows.",
         inputSchema: { sql: z.string().min(1).max(10_000).describe("One SELECT (or WITH … SELECT) statement in SQLite syntax.") },
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { title: "Query the database", readOnlyHint: true, openWorldHint: false },
       },
       async ({ sql }) => {
         try {
@@ -881,7 +880,7 @@ export function createServer(opts: ServerOptions): McpServer {
       {
         title: "List imported MCP result datasets",
         description: "Lists ids, column names and types for tool results ingested by the trusted host. Never returns full rows.",
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { title: "List imported MCP result datasets", readOnlyHint: true, openWorldHint: false },
       },
       async () => text(listMcpDatasets(mcpResults)),
     );

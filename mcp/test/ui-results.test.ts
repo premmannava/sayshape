@@ -22,7 +22,9 @@
  * label= props, its optional text and its icon-only example changed the button docs shown in
  * repair results, so main/ui-results.json has those lines too. And another: num, date, month,
  * quarter, year and tidy joined the expression functions, which adds their names to the list in
- * both tools files.)
+ * both tools files. And another: for Claude's connector directory, show_interface's description stopped
+ * steering away from other tools ("rather than writing HTML… or making an artifact") and every tool's
+ * annotations gained its title, in both tools files.)
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
