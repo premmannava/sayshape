@@ -39,14 +39,30 @@ describe("SayShape MCP server", () => {
     expect(show.annotations?.readOnlyHint).toBe(true);
   });
 
+  it("describes what it does without steering away from other tools, as Claude's connector directory requires", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const texts = [client.getInstructions() ?? "", ...tools.map((t) => t.description ?? "")];
+    for (const text of texts) expect(text).not.toMatch(/rather than writing|artifact|\bHTML\b|\bReact\b|Whenever they ask/i);
+  });
+
+  it("names every tool in its annotations too, as Claude's connector directory asks", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    for (const t of tools) {
+      expect(t.annotations?.title, t.name).toBe(t.title);
+      expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+    }
+  });
+
   it("tells the model when to use it, through the server instructions", async () => {
     const client = await connect();
     expect(client.getInstructions()).toMatch(/show_interface/);
   });
 
-  it("tells the model that restyle requests are answered in chat, and that the interface's words are for the person", async () => {
+  it("says restyle requests don't change an interface, and that the interface's words are for the person", async () => {
     const client = await connect();
-    expect(client.getInstructions()).toMatch(/restyle an interface \(dark mode, bigger text\)\? Its theme and sizes follow the chat app: say so in a sentence/);
+    expect(client.getInstructions()).toMatch(/theme and sizes come from the chat app, so a request to restyle one \(dark mode, bigger text\) doesn't change it/);
     expect(docsText([], ["chat"])).toMatch(/never how you made or checked it/);
     expect(guideText()).toMatch(/never how you made or checked it/);
   });

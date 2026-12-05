@@ -1,7 +1,7 @@
 {
   "name": "sayshape-mcp",
   "mcpName": "io.github.premmannava/sayshape-mcp",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Open-source generative UI for Claude, ChatGPT, Cursor and VS Code: an MCP server that lets your AI answer with interactive screens. Set up with npx -y sayshape-mcp install.",
   "type": "module",
   "license": "MIT",
