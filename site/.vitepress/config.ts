@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { CATEGORIES } from "../../src/component";
 import { sayShapeLivePlugin } from "./markdown";
+import { faqStructuredData } from "./faq";
 import { linkOf, pages, writeLlmsFiles } from "./llms";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -24,6 +25,8 @@ const STRUCTURED_DATA = {
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   name: TITLE,
+  alternateName: "SayShape generative UI library",
+  keywords: "generative UI, open source, AI UI, LLM UI, streaming UI, MCP Apps",
   description: DESCRIPTION,
   url: SITE_URL,
   codeRepository: REPO,
@@ -137,7 +140,10 @@ export default defineConfig({
           ["meta", { property: "og:url", content: pageUrl(pageData.relativePath) }],
           ["link", { rel: "canonical", href: pageUrl(pageData.relativePath) }],
         ] as HeadConfig[])),
-    ...(pageData.relativePath === "index.md" ? [["script", { type: "application/ld+json" }, JSON.stringify(STRUCTURED_DATA)] as HeadConfig] : []),
+    ...(pageData.relativePath === "index.md" ? [
+      ["script", { type: "application/ld+json" }, JSON.stringify(STRUCTURED_DATA)] as HeadConfig,
+      ["script", { type: "application/ld+json" }, JSON.stringify(faqStructuredData)] as HeadConfig,
+    ] : []),
   ],
   // Every page's title and description, gathered for llms.txt, which is written once the build is done.
   transformPageData(pageData) {

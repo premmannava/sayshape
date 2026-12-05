@@ -1,6 +1,7 @@
 <h1 align="center">SayShape</h1>
 
-<p align="center"><b>The UI language AI models write, and the engine that draws it.</b><br>
+<p align="center"><b>Open-source generative UI library: your AI answers with interactive screens instead of text.</b><br>
+The UI language AI models write, and the engine that draws it.<br>
 A model streams a few lines. A working interface appears while it is still writing.<br>
 Nothing the model writes is ever run as code.</p>
 

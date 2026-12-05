@@ -1,7 +1,7 @@
 {
   "name": "sayshape",
   "version": "0.8.0",
-  "description": "A canvas UI engine and a UI language designed for AI models to write.",
+  "description": "Open-source generative UI library: a UI language AI models write and a zero-dependency canvas engine that draws it, line by line as the model streams.",
   "type": "module",
   "license": "MIT",
   "author": "premmannava",
@@ -20,7 +20,13 @@
     "ai",
     "llm",
     "mcp",
-    "sayshape"
+    "sayshape",
+    "generative-ui-library",
+    "ai-ui",
+    "llm-ui",
+    "streaming-ui",
+    "agent-ui",
+    "open-source"
   ],
   "engines": {
     "node": ">=18"
