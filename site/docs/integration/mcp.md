@@ -75,6 +75,10 @@ These apps connect to a server's address; they can't run a program on your compu
 https://mcp.sayshape.workers.dev/mcp
 ```
 
+It's listed in the official MCP Registry as `io.github.premmannava/sayshape-mcp`, and on Glama, which checks its health:
+
+<a href="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp"><img src="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp/badges/score.svg" alt="SayShape MCP connector on Glama"></a>
+
 Add it:
 
 - **Claude:** as a custom connector. On Pro and Max, that's Customize → Connectors → Add, then Add custom connector; on Team and Enterprise, an owner adds it for the organization. Free plans can add one custom connector. Claude connects from Anthropic's servers, so the address must be reachable from the internet.
