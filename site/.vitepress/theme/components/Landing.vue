@@ -14,6 +14,7 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
 import { prefersReducedMotion } from "../sayshape/runtime";
+import { FAQ } from "../../faq";
 import HomeHero from "./HomeHero.vue";
 import HomeShowcases from "./HomeShowcases.vue";
 
@@ -131,6 +132,16 @@ onBeforeUnmount(() => revealer?.disconnect());
       </div>
     </section>
 
+    <section class="section faq" aria-labelledby="faq-title">
+      <h2 id="faq-title" class="reveal">Questions</h2>
+      <div class="faq-list reveal" style="--i: 1">
+        <details v-for="item in FAQ" :key="item.q" class="faq-item">
+          <summary>{{ item.q }}</summary>
+          <p>{{ item.a }}</p>
+        </details>
+      </div>
+    </section>
+
     <section class="section closing" aria-labelledby="close-title">
       <h2 id="close-title" class="reveal">Give your AI a way to show you.</h2>
       <div class="cmd reveal" style="--i: 1" role="group" aria-labelledby="close-title">
@@ -192,6 +203,16 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 .code-row code { padding: 0; background: none; font: inherit; color: inherit }
 .code-row .cmd-copy { position: absolute; top: 8px; right: 8px }
 
+.faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px clamp(40px, 5vw, 80px); align-items: start }
+.faq h2 { margin: 0 }
+.faq-item { border-bottom: 1px solid var(--vp-c-divider) }
+.faq-item:first-child { border-top: 1px solid var(--vp-c-divider) }
+.faq-item summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; font-size: 17px; font-weight: 600; cursor: pointer; list-style: none }
+.faq-item summary::-webkit-details-marker { display: none }
+.faq-item summary::after { content: "+"; flex: none; font-size: 22px; font-weight: 400; color: var(--vp-c-text-2); transition: transform 0.2s }
+.faq-item[open] summary::after { transform: rotate(45deg) }
+.faq-item summary:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; border-radius: 4px }
+.faq-item p { margin: 0 0 20px; max-width: 62ch; font-size: 16px; line-height: 1.6; color: var(--vp-c-text-2) }
 .closing { display: flex; flex-direction: column; align-items: flex-start }
 .closing h2 { margin-bottom: 28px; font-size: clamp(34px, 4.4vw, 56px); letter-spacing: -0.03em }
 .closing .cmd { width: 100% }
@@ -201,7 +222,7 @@ a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; b
 :global(.dark) .code { background: var(--vp-c-divider) }
 
 @media (max-width: 960px) {
-  .hero, .section-head, .dev { grid-template-columns: minmax(0, 1fr) }
+  .hero, .section-head, .dev, .faq { grid-template-columns: minmax(0, 1fr) }
   .hero-text { position: static }
   .lede { max-width: 40ch }
   .hero-demo { margin-top: 8px }
