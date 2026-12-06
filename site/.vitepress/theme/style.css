@@ -229,6 +229,8 @@
 
 /* The landing page isn't a doc: no "Return to top" bar under the nav on phones. Docs pages keep it. */
 .landing .VPLocalNav { display: none }
+/* The landing page draws its own footer (Landing.vue). */
+.landing .VPFooter { display: none }
 
 /* ------------------------------------------------------------ type */
 

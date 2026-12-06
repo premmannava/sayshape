@@ -1,7 +1,8 @@
 /**
  * The specs the landing page plays and renders with the real engine: the
- * hero's dinner bill split, which streams in line by line, and the four
- * example answers in the gallery below it (taken from catalog.ts).
+ * hero's dinner bill split, which streams in line by line, the short spec
+ * shown in "How it works", and the four example answers in the gallery
+ * (taken from catalog.ts).
  *
  * They are saved answers, written the way a model would write them; no model
  * runs on the site. test/home.test.ts checks that each one parses with no
@@ -18,6 +19,17 @@ export interface Look {
   /** A custom accent, as an app with its own brand color would set. */
   accent?: string;
 }
+
+// ---------------------------------------------------------------- how it works
+
+/** The middle step of "How it works": what a model writes, shown as highlighted text (not drawn). */
+export const howSpec = `state days=2 hikers=3
+card
+  text "Yosemite weekend" style=title
+  row
+    stat label="Days" value={days}
+    stat label="Water (L)" value={days * hikers * 3}
+  button "Add day" on=inc:days`;
 
 // ---------------------------------------------------------------- hero
 
