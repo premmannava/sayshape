@@ -7,11 +7,11 @@ import { describe, expect, it } from "vitest";
 import { type Rendered } from "../src/testing";
 import { render } from "./teal";
 import { coreComponents } from "../src/components";
-import { heroSteps, heroSpec, showcases } from "../site/examples/home";
+import { heroSteps, heroSpec, howSpec, showcases } from "../site/examples/home";
 
 const components = [...coreComponents];
 const show = (spec: string, width = 900) => render(spec, { width, components });
-const all = [["hero", heroSpec], ...showcases.map((s) => [s.id, s.spec])] as const;
+const all = [["hero", heroSpec], ["how it works", howSpec], ...showcases.map((s) => [s.id, s.spec])] as const;
 
 /** Drag a slider's handle to a value through the real pointer path, the way the hero's cursor does. */
 function slideTo(r: Rendered, bind: string, value: number) {
@@ -144,5 +144,17 @@ describe("every demo button", () => {
         expect(line, line).toMatch(/on=("[^"]+"|\S+)/);
       }
     }
+  });
+});
+
+describe("how it works sample", () => {
+  // The small screen drawn beside the spec on the page says 2 days and 18 litres: keep the spec agreeing with it.
+  it("works out the numbers the page shows", () => {
+    const r = show(howSpec);
+    const shown = r.text().join(" ");
+    expect(shown).toContain("Yosemite weekend");
+    expect(r.state.days).toBe(2);
+    expect(shown).toContain("18");
+    r.destroy();
   });
 });
