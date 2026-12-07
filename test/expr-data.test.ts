@@ -256,3 +256,43 @@ describe("pluck", () => {
     expect(err("values(cart, 'price')")).toMatch(/Use pluck\(list, 'field'\)/);
   });
 });
+
+describe("rows", () => {
+  it("makes one record per position from one list per field", () => {
+    expect(val("rows({month: ['Jan', 'Feb'], revenue: [1200, 1350]})")).toEqual([
+      { month: "Jan", revenue: 1200 },
+      { month: "Feb", revenue: 1350 },
+    ]);
+    expect(val("sum(rows({p: [24, 129]}), 'p')")).toBe(153);
+    expect(val("pluck(rows({p: [24, 129]}), 'p')")).toEqual([24, 129]);
+    expect(isData(val("rows({p: [1]})"))).toBe(true);
+    expect(val("rows({})")).toEqual([]);
+  });
+
+  it("leaves a shorter list's field null instead of dropping the row", () => {
+    expect(val("rows({name: ['Ava', 'Sam', 'Lee'], pay: [120, 98]})")).toEqual([
+      { name: "Ava", pay: 120 },
+      { name: "Sam", pay: 98 },
+      { name: "Lee", pay: null },
+    ]);
+  });
+
+  it("says what it takes when given anything but a record of lists", () => {
+    expect(err("rows(cart)")).toMatch(/rows\(\) takes a record with one list per field/);
+    expect(err("rows({name: 'Ava'})")).toMatch(/rows\(\): name is .*not a list/);
+    expect(err("rows()")).toMatch(/rows\(\) takes a record/);
+    expect(err("rows({a: [1]}, 2)")).toMatch(/rows\(\) takes at most 1 argument/);
+  });
+
+  it("can't make a field that reaches past a record", () => {
+    const made = val("rows({constructor: [1], toString: [2]})");
+    expect(made).toEqual([{ constructor: 1, toString: 2 }]);
+    expect(Object.getPrototypeOf((made as Value[])[0])).toBeNull();
+    expect(err("first(rows({constructor: [1]})).constructor")).toMatch(/"constructor" can't be read/);
+  });
+
+  it("points models that write zip() or a data frame at it", () => {
+    expect(err("zip(['a'], [1])")).toMatch(/rows\(\{field: \[\.\.\.\], other: \[\.\.\.\]\}\)/);
+    expect(err("dataframe({a: [1]})")).toMatch(/rows\(/);
+  });
+});

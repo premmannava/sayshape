@@ -20,7 +20,7 @@ EXPRESSIONS
 - {…} reads state: {count}, {price*qty}, {done ? 'Yes' : 'No'}, {round(total, 2)}
 - Text can mix words and expressions: "Total: ${price*qty}"
 - Operators: + - * / % == != < <= > >= && || ! and a ? b : c
-- Functions: min, max, len, count, filter, find, search, sort, rank, first, last, pluck, take, slice, sum, avg, group, join, range, has, is, contains, starts, ends, includes, round, floor, ceil, abs, pow, fixed, money, number, compact, plural, num, date, month, quarter, year, tidy, lower, upper, trim, extend, map
+- Functions: min, max, len, count, filter, find, search, sort, rank, first, last, pluck, rows, take, slice, sum, avg, group, join, range, has, is, contains, starts, ends, includes, round, floor, ceil, abs, pow, fixed, money, number, compact, plural, num, date, month, quarter, year, tidy, lower, upper, trim, extend, map
 - Text checks, true or false: has(pw, 'digit'), with 'upper', 'lower', 'symbol' or 'space'; is(v, 'email'), with 'url', 'phone', 'us-zip', 'postcode' (any country; is(v, 'postcode', 'GB') for one), 'number' (1,234.5 and 12,5 too) or 'date'; contains, starts and ends(text, part) ignore case unless a third argument is 'case'
 - Words inside {…} are state names. Quote text: {done ? 'Packed' : 'To pack'}, tone={late ? 'bad' : 'good'}
 
@@ -42,6 +42,7 @@ ACTIONS (on=…)
 
 DATA AND LISTS
 - Keep data in state as lists and records, on one line: state todos=[{text: "Pack water", done: false}, {text: "Snacks", done: true}]
+- Many rows of data only to show (a table or chart's figures): write them by column, each field named once: derive sales={rows({month: ["Jan", "Feb", "Mar"], revenue: [1200, 1350, 990]})}. It is read-only, so a list people add to, remove from or tick off stays in state
 - Repeat elements with each, once per item. Never copy an element by hand for every item:
   each items=todos as=t
 - Inside each, the current item is t (from as=t; item if as= is left out). index=i gives its position from 0. t only exists inside its each.

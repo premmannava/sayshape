@@ -352,6 +352,28 @@ function range(a: Value | undefined, b: Value | undefined): Value {
   return counting(from, count);
 }
 
+/**
+ * rows({name: ['Ava', 'Sam'], pay: [120, 98]}) is [{name: 'Ava', pay: 120}, {name: 'Sam', pay: 98}].
+ * A model writing a table's data by column names each field once instead of on every row, which is
+ * the cheapest way to write it (about a fifth fewer tokens on a data-heavy screen). A shorter list
+ * leaves its field null in the rows it doesn't reach, so the gap shows as a missing value rather than
+ * the row quietly disappearing.
+ */
+function rows(v: Value | undefined): Value {
+  const how = "rows() takes a record with one list per field, like rows({name: ['Ava', 'Sam'], pay: [120, 98]})";
+  if (!isRecord(v)) throw new ExprError(`${how}, not ${describeValue(v)}`);
+  const fields = Object.entries(v);
+  const columns: Array<[string, DataList]> = [];
+  for (const [name, col] of fields) {
+    if (!isList(col)) throw new ExprError(`rows(): ${name} is ${describeValue(col)}, not a list. ${how}`);
+    columns.push([name, col]);
+  }
+  const count = Math.max(0, ...columns.map(([, col]) => col.length));
+  if (count > MAX_MADE_ITEMS) throw new ExprError(`rows() makes at most ${MAX_MADE_ITEMS.toLocaleString("en-US")} rows, not ${count.toLocaleString("en-US")}`);
+  make(count, "rows");
+  return makeList(Array.from({ length: count }, (_, i) => makeRecord(columns.map(([name, col]) => [name, col[i] ?? null]))));
+}
+
 /** Text for the text checks: text as it is, a number as written, and null for anything else (null, true/false, lists, records). */
 const checkedText = (v: Value | undefined): string | null => (typeof v === "string" ? v : typeof v === "number" && isFinite(v) ? String(v) : null);
 
@@ -417,6 +439,8 @@ const BUILTINS: Record<string, Fn> = {
   last: (v) => (isList(v) ? v[v.length - 1] ?? null : NaN),
   /** One field of every item, as a list (null where it's missing): pluck(sales, 'revenue') for a stat's spark=. */
   pluck: (v, field) => (isList(v) ? makeList(v.map((item) => fieldOf(item, field) ?? null)) : NaN),
+  /** pluck() the other way: records from one list per field, rows({month: ['Jan', 'Feb'], revenue: [1200, 1350]}). */
+  rows: (v) => rows(v),
   /** The first n items: take(sort(players, 'score', 'desc'), 3). */
   take: (v, n) => (isList(v) ? makeList(v.slice(0, Math.max(0, Math.floor(toNumber(n ?? 0)) || 0))) : NaN),
   /**
@@ -581,6 +605,7 @@ const SIGNATURES: Record<string, string> = {
   find: "find(list, 'field', value)", search: "search(list, 'field', text)", sort: "sort(list, 'field', 'desc')",
   count: "count(list, 'field', value)", sum: "sum(list, 'field', 'qty')", avg: "avg(list, 'field')",
   group: "group(list, 'field', 'amount', 'avg')", first: "first(list)", last: "last(list)", pluck: "pluck(list, 'field')",
+  rows: "rows({field: [...], other: [...]}) with every list inside one record",
   rank: "rank(list, 'field', 'desc') adds a rank field to each item (1 is best, ties share a rank)",
   extend: "extend(list, 'q', {field: q.a * 2}) adds computed fields to each item, which is q inside the braces",
   map: "map(list, 'q', q.a * 2) makes one value per item, which is q in the third argument",
@@ -622,6 +647,7 @@ const FUNCTION_HINTS: Record<string, string> = {
   mutate: "extend(list, 'q', {field: q.price * 2})", assign: "extend(list, 'q', {field: q.price * 2})", withcolumn: "extend(list, 'q', {field: q.price * 2})", addfield: "extend(list, 'q', {field: q.price * 2})",
   ranking: "rank(list, 'field', 'desc')", row_number: "rank(list, 'field', 'desc')", dense_rank: "rank(list, 'field', 'desc')",
   values: "pluck(list, 'field')", column: "pluck(list, 'field')", get: "pluck(list, 'field')",
+  zip: "rows({field: [...], other: [...]})", records: "rows({field: [...], other: [...]})", dataframe: "rows({field: [...], other: [...]})", columns: "rows({field: [...], other: [...]})",
   // Scene math is only for lines inside a scene; models reach for it in derive lines too.
   clamp: "min(max(x, low), high) here (clamp works only on lines inside a scene)",
   lerp: "a + (b - a) * u here (lerp works only on lines inside a scene)",

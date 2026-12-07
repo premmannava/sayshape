@@ -40,6 +40,16 @@ describe("table specs", () => {
     ]);
   });
 
+  it("draws data written by column with rows() exactly as the same rows written as records", () => {
+    const cols = `table "Staff" items=staff\n  table-column "Name" field=n\n  table-column "Pay" field=s format=money\n`;
+    const byRow = render(`state staff=[{n: "Ava", s: 132000}, {n: "Sam", s: 98000}]\n${cols}`);
+    const byColumn = render(`derive staff={rows({n: ["Ava", "Sam"], s: [132000, 98000]})}\n${cols}`);
+    expect(byColumn.diagnostics).toEqual([]);
+    expect(byColumn.warnings).toEqual([]);
+    expect(byColumn.text()).toEqual(byRow.text());
+    expect(byColumn.drawOps).toEqual(byRow.drawOps);
+  });
+
   it("keeps table-column inside a table, and only columns inside a table", () => {
     const msgs = (spec: string) => parse(`${equipment}\n${spec}\n`, registry).diagnostics.map((d) => `${d.severity}: ${d.message}`);
     expect(msgs(`table-column "Name" field=name`)).toEqual([`error: "table-column" only goes inside table`]);
