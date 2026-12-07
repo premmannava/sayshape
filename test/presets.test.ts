@@ -49,6 +49,16 @@ describe("report preset: expansion", () => {
     expect(r.presets).toBeUndefined();
   });
 
+  it("names a table's columns from data written by column with rows(), as from a state line", () => {
+    const head = `report "Sales" data=sales\n  sum amount\n  table\n`;
+    const byRow = render(`${head}state sales=[{month: "Jan", amount: 1200}, {month: "Feb", amount: 800}]\n`, { presets: true });
+    const byColumn = render(`${head}derive sales={rows({month: ["Jan", "Feb"], amount: [1200, 800]})}\n`, { presets: true });
+    expect(byColumn.diagnostics).toEqual([]);
+    expect(byColumn.warnings).toEqual([]);
+    expect(byColumn.text()).toEqual(byRow.text());
+    expect(byColumn.text()).toEqual(expect.arrayContaining(["Month", "Amount", "Jan", "Feb"]));
+  });
+
   it("draws every part as ordinary elements, with no problems", () => {
     const ui = withData(REPORT);
     expect(ui.diagnostics).toEqual([]);

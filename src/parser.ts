@@ -18,7 +18,7 @@ import { MAX_RULES, MAX_RULE_ACTIONS, MAX_RULE_INTERVAL, MIN_RULE_INTERVAL, RULE
 import { RULE_FUNCTIONS } from "./math";
 import { dragAxis, readPaths } from "./drag-axis";
 import { looksLikeData, parseData } from "./data";
-import { bareExpression, checkSyntax, identifiers, namedItems, quotedTemplate, splitTemplate, wholeExpression, type ExpressionFunctions } from "./expr";
+import { bareExpression, checkSyntax, evaluate, identifiers, namedItems, quotedTemplate, splitTemplate, wholeExpression, type ExpressionFunctions } from "./expr";
 import { actionTargets } from "./actions";
 import { loopNames } from "./each";
 import { checkLets, MAX_LETS, readLet, visibleLets, type LetLine } from "./lets";
@@ -648,6 +648,13 @@ export function parse(src: string, registry: Registry, opts: ParseOptions = {}):
   // What the spec itself declares, to name a report's columns from its data: read once without presets.
   const plain = parseSpec(src, registry, { ...opts, presets: false, partial: false });
   const values = new Map<string, unknown>(plain.state.map((s) => [s.key, s.value]));
+  // A derive line that reads nothing is data written out in the spec, like derive sales={rows({…})}:
+  // worked out here (in the sandbox, like any expression) so a report can name its columns from it.
+  for (const d of plain.derived) {
+    if (d.reads.length || values.has(d.name)) continue;
+    const r = evaluate(d.expr, () => undefined);
+    if (r.ok) values.set(d.name, r.value);
+  }
   const names = new Set<string>([...values.keys(), ...plain.derived.map((d) => d.name), ...(opts.knownNames ?? [])]);
   const x = expandPresets(src, {
     value: (n) => (values.has(n) ? values.get(n) : opts.presetValue?.(n)),

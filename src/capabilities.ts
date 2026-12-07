@@ -327,6 +327,7 @@ export function languageMap(registry: Registry, opts: MapOptions = {}): string {
     "- state holds values: state budget=500 picked=\"All\". derive works a value out from others and updates by itself: derive left={budget - spent}",
     "- {…} reads them in text and props. Controls write them with bind=; on= actions change them (set, inc, add) or tell the app (emit)",
     "- each repeats elements for every item of a list; if= shows or hides an element",
+    "- data in the request is written by column, each field named once and no id field: derive sales={rows({month: [\"Jan\", \"Feb\"], revenue: [1200, 1350]})}. A list people add to, remove from or tick off stays in state",
     DATA_AS_TEXT.replace(/^- Data/, "- data"),
     ...(opts.commentary === false ? [] : [COMMENTARY.replace(/^- Commentary/, "- commentary")]),
     ...(scenes.size ? ["- a scene draws shapes whose props read state and the time t"] : []),

@@ -378,8 +378,8 @@ export const REPORT_EXAMPLE = `report "Sales review" subtitle="First half" data=
   line targets month goal actual
   donut region
   table
-state sales=[{id: 1, month: "Jan", region: "West", status: "Paid", amount: 1200}, {id: 2, month: "Feb", region: "East", status: "Late", amount: 800}]
-state targets=[{month: "Jan", goal: 1000, actual: 1200}, {month: "Feb", goal: 1000, actual: 800}]`;
+derive sales={rows({month: ["Jan", "Feb"], region: ["West", "East"], status: ["Paid", "Late"], amount: [1200, 800]})}
+derive targets={rows({month: ["Jan", "Feb"], goal: [1000, 1000], actual: [1200, 800]})}`;
 
 /** What the report guide says, besides the example: everything a model needs to write one. */
 export function reportGuide(fallbackWord: string): string {
@@ -404,11 +404,11 @@ REPORT
 - Then one indented line (2 spaces) per part, in screen order:
   - figures: ${FIGURE_OPS.join(", ")}, then a field (count needs none). Add field=value to any figure to use only matching rows: count status=Late, avg days status=Closed.
   - charts: ${CHART_KINDS.join(", ")}, then x, then y fields. With no y it counts rows per x (donut region). Name another list first to draw it as it is: line targets month goal actual.
-  - table: every field of data=, or the fields you list: table id region amount.
+  - table: every field of data=, or the fields you list: table month region amount.
 - Labels, titles, column headers and money or number formats come from field names. To name a part yourself, end its line with "Text".
 - filter= adds a filter per field. Figures, charts and the table on data= show only the rows it leaves.
 
 DATA
 - Data from the app: use its names in data= and charts; never copy its rows.
-- Data in the request: after the report, one state line per list, every row on that line, numbers unquoted, short field names.`;
+- Data in the request: after the report, one line per list, written by column so each field is named once: derive sales={rows({month: [...], amount: [...]})}. Numbers unquoted, short field names, no id field.`;
 }
