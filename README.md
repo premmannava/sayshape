@@ -1,9 +1,7 @@
 <h1 align="center">SayShape</h1>
 
-<p align="center"><b>Open-source generative UI library: your AI answers with interactive screens instead of text.</b><br>
-The UI language AI models write, and the engine that draws it.<br>
-A model streams a few lines. A working interface appears while it is still writing.<br>
-Nothing the model writes is ever run as code.</p>
+<p align="center"><b>Open-source generative UI: your AI draws working interfaces right inside your own app.</b><br>
+Also inside Claude, ChatGPT and VS Code. The interface appears while the model is still writing, and nothing the model writes is ever run as code.</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/sayshape"><img src="https://img.shields.io/npm/v/sayshape" alt="npm version"></a>
@@ -19,6 +17,7 @@ Nothing the model writes is ever run as code.</p>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.gif">
   <img src="docs/images/hero-light.gif" width="880" alt="One request answered by Claude Sonnet 5.5 in two formats, replayed in real time. The SayShape answer is a finished, working chart after 2.2 seconds and 616 characters. The HTML answer is still being written, and finishes after 11.8 seconds and 5,196 characters. Then the Month toggle is pressed on the SayShape chart and it redraws.">
 </picture>
+<br><sub>One request, answered by the same model two ways, in real time. SayShape: a working chart in 2.2 seconds. HTML: 11.8 seconds.</sub>
 </p>
 
 <p align="center">
@@ -27,48 +26,15 @@ Nothing the model writes is ever run as code.</p>
   <b><a href="https://premmannava.github.io/sayshape/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
 </p>
 
-The picture is one request, answered by the same model in two formats and replayed in real time. The SayShape answer is a working chart after 2.2 seconds and 616 characters. The HTML answer takes 11.8 seconds and 5,196 characters.
+## Use it in your AI chat
 
-## Why not let the model write HTML?
-
-Models can write good HTML. SayShape takes a different route: rendering, styling, interactions and validation are built into the engine, so the model only has to describe the interface. Your theme decides how it looks, and the engine decides how it behaves.
-
-| | Model-generated HTML/CSS/JavaScript | SayShape |
-|---|---|---|
-| **Execution** | Generated JavaScript needs controlled execution or a sandbox. | Specs describe UI through supported elements, expressions and actions. They can't run arbitrary JavaScript, images load only from hosts you allow, and links are handed to your app, never opened. |
-| **Design consistency** | Consistency depends on the styling instructions and on what each answer generates. | Standard elements use your theme automatically. The model picks semantic roles such as `style=title`. |
-| **Generation size** | The model may need to write markup, styles and interaction code. | Rendering and interactions are built in, so the model describes the interface in a compact spec. |
-| **Error handling** | Validation and recovery depend on the host integration. | Built-in validation reports problems with their line numbers and how to fix them, skips what is invalid and draws the rest, so the model can correct itself. |
-| **Streaming** | HTML can render progressively; interactivity depends on when the scripts and handlers it needs are ready. | Each complete, valid line can draw during generation, with its interactions already implemented by the engine. |
-
-## What a model writes
-
-This is the whole SayShape answer from the picture above, exactly as the model wrote it:
-
-```
-state view="Week" week=[{label: "Mon", signups: 30}, {label: "Tue", signups: 42}, {label: "Wed", signups: 38}, {label: "Thu", signups: 51}, {label: "Fri", signups: 47}, {label: "Sat", signups: 22}, {label: "Sun", signups: 18}] month=[{label: "Week 1", signups: 210}, {label: "Week 2", signups: 245}, {label: "Week 3", signups: 230}, {label: "Week 4", signups: 268}]
-derive shown={view == 'Week' ? week : month}
-card
-  text "Signups" style=title
-  segmented bind=view options="Week,Month"
-  stat label="Total signups" value={number(sum(shown, 'signups'))}
-  chart kind=bar items=shown x=label y=signups format=number
-```
-
-- **One element per line, indentation for nesting.** Every finished line can be drawn at once, and a half-finished answer is still a valid, smaller screen.
-- **State and values worked out from it.** `state` holds the data, `derive` keeps a value up to date, `bind=` connects a control to state, and `{…}` reads it. Pressing Month changes `view`; the total and the chart follow.
-- **No colors, fonts or pixel sizes.** The model picks roles such as `style=title`. The engine and your theme decide how they look, so every screen matches. A model can still give a screen its own character with roles: a [look line](docs/language.md#look) (`look mood=bold type=editorial`), [entrances](docs/language.md#motion) (`enter=rise`) and [words over a photo](docs/language.md#pictures), made readable by the engine.
-- **No code.** `{…}` can read state, do arithmetic and call a fixed list of functions. There is no route from a spec to JavaScript, so there is nothing to sandbox.
-
-## Try it
-
-**In the browser, nothing to install.** Browse the [examples](https://premmannava.github.io/sayshape/examples/) and watch each one render live.
-
-**In Claude, ChatGPT, VS Code or another chat app.** SayShape is an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) server: ask for a chart, a table or a calculator and the assistant answers with a working one inside the conversation. The setup for each app is in [`mcp/README.md`](mcp/README.md).
+SayShape works in Claude, ChatGPT, VS Code, Cursor and other chat apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps). Ask a question, and the answer is a working interface inside the conversation.
 
 ```bash
-npx -y sayshape-mcp
+npx -y sayshape-mcp install
 ```
+
+This finds the AI apps on your computer and adds SayShape to them. Setup for each app, and hosting it for a team, are in [`mcp/README.md`](mcp/README.md#install).
 
 <p align="center">
 <picture>
@@ -78,7 +44,7 @@ npx -y sayshape-mcp
 <br><sub>One request in GitHub Copilot's chat in VS Code, answered with a working chart inside the conversation.</sub>
 </p>
 
-**In your own app.**
+## Use it in your own app
 
 ```bash
 npm install sayshape
@@ -101,88 +67,43 @@ card
 ui.on("action", ({ name, value }) => console.log(name, value));
 ```
 
-To have a model write the spec, `sayshape/model` streams it from any OpenAI-compatible endpoint into `ui.push()`, checks it with the parser and asks once for a fix. See [Connecting a model](docs/model.md).
+To have a model write the spec, `sayshape/model` streams it from any OpenAI-compatible endpoint, checks it and asks once for a fix ([Connecting a model](docs/model.md)). There are versions for [React](docs/integration/react.md), [Vue](docs/integration/vue.md), [Svelte](docs/integration/svelte.md) and [plain HTML](docs/integration/web-component.md).
 
-A spec can also be a presentation: `deck` and `slide` show 16:9 slides one at a time, in every theme, with no flag to turn on ([slide decks](docs/language.md#slide-decks)).
+## What the AI writes
 
-## Experimental: drawing and behavior
-
-Two features are **experimental and off by default**. They work, they have tests, and they may still change. Turn them on only where you want them.
-
-**Drawing (`scene`).** The model paints a picture or an animation from shapes, for what no ready-made element shows: a diagram to press, a ball that bounces, a sun that rises. Any value can be a formula of `t`, the seconds since it started. `shadow=`, `glow=` and `shine=` give shapes depth.
+This is the whole SayShape answer from the picture at the top, exactly as the model wrote it:
 
 ```
-state colors=["accent", "warn", "good"]
-scene "Three balls bouncing on a floor" w=600 h=260 duration=1
-  each items={range(3)} as=i
-    ellipse x={150 + 150*i} y=236 rx={50 - 22*abs(sin(PI*(t + i/3)))} ry=7 fill="ink 20%"
-    circle x={150 + 150*i} y={204 - 140*abs(sin(PI*(t + i/3)))} r=30 fill={pick(colors, i)} shine=true
-```
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-draw-dark.gif">
-  <img src="docs/images/demo-draw-light.gif" width="584" alt="What those five lines draw: three shiny balls, teal, amber and green, bouncing one after another, each with a shadow on the floor that grows as the ball comes down.">
-</picture>
-
-**Behavior.** A spec can change by itself and be dragged. `every` runs state changes on a timer, and `drag=true` lets people move a shape in a scene. Rules only ever write state: they still can't run code.
-
-```
-state x=300 left=10 running=true
-every 1s if={running && left > 0} do=dec:left
+state view="Week" week=[{label: "Mon", signups: 30}, {label: "Tue", signups: 42}, {label: "Wed", signups: 38}, {label: "Thu", signups: 51}, {label: "Fri", signups: 47}, {label: "Sat", signups: 22}, {label: "Sun", signups: 18}] month=[{label: "Week 1", signups: 210}, {label: "Week 2", signups: 245}, {label: "Week 3", signups: 230}, {label: "Week 4", signups: 268}]
+derive shown={view == 'Week' ? week : month}
 card
-  text "Drag the ball. {left} seconds left." style=title
-  scene "A ball you can drag" w=600 h=160
-    line x1=40 y1=118 x2=560 y2=118 stroke=line width=2
-    circle x={clamp(x, 40, 560)} y=84 r=30 fill=accent shine=true shadow=md drag=true
-  button "Pause or resume" variant=secondary on=toggle:running
+  text "Signups" style=title
+  segmented bind=view options="Week,Month"
+  stat label="Total signups" value={number(sum(shown, 'signups'))}
+  chart kind=bar items=shown x=label y=signups format=number
 ```
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-behavior-dark.gif">
-  <img src="docs/images/demo-behavior-light.gif" width="584" alt="What that spec does: a card counts down the seconds by itself while the pointer drags a shiny ball right and left along a line.">
-</picture>
+- **One element per line.** Each finished line is drawn at once, and a half-written answer is still a valid, smaller screen.
+- **State, not code.** `state` holds the data, `derive` keeps a value up to date and `bind=` connects a control to it. Pressing Month changes `view`, and the total and the chart follow.
+- **No colors, fonts or sizes.** The model picks roles such as `style=title`, and your theme decides how they look.
 
-Both pictures are recorded from the engine running those exact specs (`npm run readme:demos`).
+## Why not just let the AI write HTML?
 
-How to turn them on:
+- **Nothing runs as code.** A spec can only use SayShape's elements, expressions and actions. There is no route to JavaScript, so there is nothing to sandbox.
+- **It matches your design.** Every element uses your theme, so every answer looks like part of your app.
+- **Smaller and faster.** Drawing and interactions are built into the engine, so the model writes a few lines instead of a page of markup and script.
+- **It fixes its own mistakes.** A bad line is skipped and reported with its line number and how to fix it, and the rest still draws.
 
-| Where | Drawing | Behavior |
-|---|---|---|
-| Chat apps (MCP server) | `npx -y sayshape-mcp --scene` | add `--behavior` |
-| Your own app | `components: [...coreComponents, ...sceneComponents]`, from `sayshape/scene` | `behavior: true` in the engine's options |
-| The model guide | pass the same components to `languageGuide` | `languageGuide(registry, { behavior: true })` |
-| Local playground (`npm run dev`) | `?scene=1` | `?behavior=1` |
-
-Dragging needs both, because it happens inside a scene.
-
-```ts
-import { SayShape, coreComponents } from "sayshape";
-import { sceneComponents } from "sayshape/scene";
-
-const ui = new SayShape(canvas, {
-  components: [...coreComponents, ...sceneComponents],
-  behavior: true,
-});
-```
-
-Scenes are the one place a spec may name its own colors, because a sunset can't be drawn in brand colors. Everywhere else the theme decides. [Using the engine](docs/engine.md) has the details and the limits.
-
-## Which models can write it
-
-Not every model can produce a good interface as HTML: a full page of markup, styles and script is a lot to get right. SayShape asks for much less. The language is small, there is nothing to style, and the parser tells the model which line was wrong and how to fix it. That puts cards, forms, tables and charts within reach of small, fast and local models, not only the largest ones.
-
-The experimental features ask more of a model. Drawing a scene means placing every shape, and behavior means reasoning about change over time. In our own use so far, these come out well with stronger models, such as GPT-6 Luna, Claude Haiku 5.5 and the models above them, and less reliably below that. This is what we have seen, not a measured result; score any model yourself with `npm run eval` ([Connecting a model](docs/model.md)).
+Because there is so little to get right, small, fast and local models can write it too, not only the largest ones.
 
 ## What's in it
 
-- **65 components**, each drawn by the engine: layout, text and icons, forms (inputs, selects, a date picker, sliders, menus, dialogs), tables, and data views that would otherwise need a library each: 14 kinds of chart including sankey, treemap, heatmap and scatter, with target lines and notes on top, plus boards, org charts, flow diagrams, schedules and Gantt timelines. [Browse them all](https://premmannava.github.io/sayshape/docs/components/).
-- **An engine with no dependencies.** Its own parser, layout, painter and input handling on one `<canvas>`, about 170 KB gzipped. No React, no CSS layout, no build step for specs.
-- **Errors that don't break the screen.** A bad line is skipped and reported with its line number and how to fix it; the rest still draws.
-- **A model guide that can't go stale.** Each component is defined once, and that definition drives validation, the docs and the prompt that teaches a model the language.
-- **Accessibility.** A hidden mirror gives screen readers, keyboards and phones a role, a name and a state for everything drawn.
-- **Themes.** Light and dark, your own tokens in code or CSS variables, or your brand colors (`--accent` or `--colors` on the MCP server).
-- **Testing tools.** `sayshape/testing` runs the real engine in Node, so a generated screen can be pressed and checked without a browser.
-- **Any model, anywhere.** It works with any OpenAI-compatible endpoint, including one on your own servers.
+- **65 components**: layout, text and icons, forms, tables, 14 kinds of chart, boards, flow diagrams, schedules and timelines. [Browse them all](https://premmannava.github.io/sayshape/docs/components/).
+- **An engine with no dependencies**: its own parser, layout, painter and input handling on one `<canvas>`, about 170 KB gzipped.
+- **Accessible and themeable**: screen readers, keyboards, light and dark mode, and your own colors and fonts.
+- **Testing tools**: `sayshape/testing` runs the real engine in Node, so a generated screen can be pressed and checked without a browser.
+- **Slide decks**: `deck` and `slide` show 16:9 slides one at a time ([slide decks](docs/language.md#slide-decks)).
+- **Experimental, off by default**: pictures and animations drawn from shapes, and screens that change on a timer or can be dragged ([scenes](docs/engine.md#scenes-experimental-off-by-default) and [behavior](docs/engine.md#behavior-experimental-off-by-default)).
 
 ## Documentation
 

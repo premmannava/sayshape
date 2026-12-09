@@ -81,7 +81,7 @@ onBeforeUnmount(() => revealer?.disconnect());
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
         <h1 id="hero-title">Let your AI <em>show</em>, not&nbsp;tell.</h1>
-        <p class="lede">Some answers are easier to see than to read. SayShape lets the AI you already use answer with a live interface, drawn as the model writes it.</p>
+        <p class="lede">Some answers are easier to see than to read. SayShape lets the AI you already use answer with a live interface right inside the chat, drawn as the model writes it.</p>
         <div class="actions">
           <a class="btn primary" :href="href('/chat')">Try it live <span aria-hidden="true">→</span></a>
           <a class="btn secondary" href="#install">Install</a>
