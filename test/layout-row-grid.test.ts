@@ -123,11 +123,22 @@ describe("row justify=start keeps short text and controls at their own width", (
     });
   }
 
-  it("keeps a labelled stepper's label beside it", () => {
+  it("keeps a labelled stepper's label beside it, close, with no room to spare", () => {
     const { boxes } = kids(`state q=1\nrow justify=start\n  stepper "Qty" bind=q min=1\n  button "Add to cart"\n`, 600);
     expect((boxes[0]!.data as { stacked: boolean }).stacked).toBe(false);
     together(boxes);
+    // The buttons (136 px) and the 12 px before them, then "Qty" (3 letters at 15 px × 0.55) and a pixel spare.
+    expect(boxes[0]!.w - 136 - 12 - 3 * 15 * 0.55).toBeLessThanOrEqual(2);
   });
+
+  for (const context of [undefined, "chat"] as const) {
+    it(`keeps a short label beside its stepper when a row gives it just enough room${context ? " in a chat" : ""}`, () => {
+      const ui = render(`state q=1\nrow justify=start\n  stepper "Qty" bind=q min=1\n  button "Add"\n`, { width: 320, ...(context ? { context } : {}) });
+      const [stepper, button] = ui.find("row").box!.children;
+      expect((stepper!.data as { stacked: boolean; lines: string[] })).toMatchObject({ stacked: false, lines: ["Qty"] });
+      expect(button!.y).toBe(stepper!.y);
+    });
+  }
 
   it("lets long text take the rest and wrap beside what's next to it", () => {
     const { boxes } = kids(`row justify=start\n  text "${"A long sentence about the product. ".repeat(4)}"\n  badge "New"\n`, 320);
