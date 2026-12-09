@@ -181,6 +181,17 @@ describe("legend", () => {
     expect(g.legend.map((l) => [l.shownLabel, l.detail])).toEqual([["Rent", "$1,500 · 75%"], ["Food", "$500 · 25%"]]);
   });
 
+  it("says a share once, with no centre total, when the values are percentages of a whole", () => {
+    const spec = (kind: string, a: number) => `state rows=[{k: "Mobile", v: ${a}}, {k: "Desktop", v: ${100 - a}}]\nchart kind=${kind} items=rows x=k y=v format=percent\n`;
+    const donut = geo(render(spec("donut", 8)));
+    expect(donut.legend.map((l) => l.detail)).toEqual(["8%", "92%"]);
+    expect(donut.pie!.center).toBeUndefined();
+    // Percentages that aren't parts of one whole still show their share of the ring, and a total.
+    const rates = geo(render(`state rows=[{k: "A", v: 30}, {k: "B", v: 10}]\nchart kind=donut items=rows x=k y=v format=percent\n`));
+    expect(rates.legend.map((l) => l.detail)).toEqual(["30% · 75%", "10% · 25%"]);
+    expect(rates.pie!.center?.text).toBe("40%");
+  });
+
   it("lists slices in one column: under the ring when narrow, beside it when there's room", () => {
     const at = (w: number) => geo(render(SPECS["pie with 9 items"]!, { width: w }));
     const cols = (g: ChartGeometry) => new Set(g.legend.map((l) => l.swatch.x)).size;

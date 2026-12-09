@@ -85,6 +85,16 @@ text "**Free** cancellation until *2 days* before; see [the terms](https://north
     box.data = { lines, font: f, lineHeight: m.lineHeight, icon };
     box.h = lines.length * m.lineHeight;
   },
+  naturalWidth(node, ctx) {
+    const p = ctx.props(node);
+    const m = textMetrics(ctx.theme, p.oneOf("style", TEXT_STYLES, "body"), p.has("weight") ? p.oneOf("weight", TEXT_WEIGHTS, "regular") : undefined);
+    const icon = textIcon(p.str("icon"), m.size);
+    const widths = p.bool("rich")
+      ? wrapRich(parseRich(p.template(), (t) => p.fill(t)), Infinity, richFont(ctx.theme, m.weight, m.size, m.family), ctx.measure).map((l) => l.w)
+      : p.text().split("\n").map((line) => ctx.measure.width(line, `${m.weight} ${m.size}px ${m.family}`));
+    // A pixel spare, so a line measured a hair over a whole number still fits on one line.
+    return Math.ceil(Math.max(0, ...widths) + (icon ? icon.indent : 0)) + 1;
+  },
   minWidth(node, ctx) {
     // Text wraps, so it needs only its longest word (up to a point: long words break).
     const p = ctx.props(node);
@@ -861,8 +871,10 @@ export const badge: ComponentDef = {
     tone: { type: "enum", values: BADGE_TONES, default: "accent", description: "Color role: accent, good, warn, bad or muted." },
     variant: { type: "enum", values: PILL_VARIANTS, default: "soft", description: "soft (tint), solid or outline." },
     icon: iconBefore("label"),
+    dot: { type: "boolean", default: true, description: "The small dot before the label, which marks a status. dot=false for tags, categories and counts." },
   },
-  example: `badge "Shipped" tone=good`,
+  example: `badge "Shipped" tone=good
+badge "Design" dot=false`,
   check: (props) => iconProblems(props.icon, "icon"),
   semantics(box, ctx) {
     return { role: "text", name: ctx.props(box.node).text() };
@@ -881,10 +893,11 @@ export const badge: ComponentDef = {
   },
 };
 
-/** What starts a badge: its icon, else the status dot. */
-function badgeLead(p: PropReader): "dot" | IconName {
+/** What starts a badge: its icon, else the status dot, unless dot=false. */
+function badgeLead(p: PropReader): "dot" | IconName | null {
   const icon = p.str("icon");
-  return isIconName(icon) ? icon : "dot";
+  if (isIconName(icon)) return icon;
+  return p.bool("dot", true) ? "dot" : null;
 }
 
 function badgeWidth(p: PropReader, ctx: LayoutContext): number {
@@ -942,7 +955,7 @@ export function initials(name: string): string {
 export const avatar: ComponentDef = {
   type: "avatar",
   category: "content",
-  description: "A person's initials in a circle, with their name and an optional detail line beside it.",
+  description: "A person's initials in a circle, with their name and an optional detail line beside it. For a line in an activity feed (who did what, then when), put the circle alone (name=false) in a row justify=start beside rich text.",
   text: { description: "The person's name. The initials come from it.", required: true },
   props: {
     detail: { type: "string", description: "A second line under the name, like a role." },
@@ -950,7 +963,12 @@ export const avatar: ComponentDef = {
     tone: { type: "enum", values: AVATAR_TONES, default: "accent", description: "Circle color role: accent, good, warn, bad or muted." },
     name: { type: "boolean", default: true, description: "Show the name beside the circle (default true)." },
   },
-  example: `avatar "Ada Lovelace" detail="Trip organizer"`,
+  example: `avatar "Ada Lovelace" detail="Trip organizer"
+row justify=start align=top
+  avatar "Jordan Reyes" name=false size=sm
+  column gap=2
+    text "**Jordan Reyes** commented on **Checkout redesign**" rich=true
+    text "2h ago" style=caption tone=muted`,
   semantics(box, ctx) {
     const p = ctx.props(box.node);
     const detail = p.str("detail");
@@ -961,6 +979,11 @@ export const avatar: ComponentDef = {
     const d = AVATAR_SIZES[p.oneOf("size", AVATAR_SIZE_NAMES, "md")];
     const lines = p.bool("name", true) ? (p.has("detail") ? 2 : 1) : 0;
     box.h = Math.max(d, lines * Math.round(ctx.theme.text.body * 1.35));
+    // As wide as it's drawn (the circle, and its name and detail when shown), so a packed row keeps
+    // what's beside it close and an overlap puts a dot on it, not at the far end of the row.
+    const words = lines ? 12 + Math.max(textWidth(ctx, p.text(), 600, ctx.theme.text.body), p.has("detail") ? textWidth(ctx, p.str("detail"), 400, 13) : 0) : 0;
+    // A pixel spare, so a name measured a hair over a whole number isn't cut short in paint.
+    box.w = Math.min(box.w, lines ? Math.ceil(d + words) + 1 : d);
   },
   minWidth(node, ctx) {
     const p = ctx.props(node);

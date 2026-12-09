@@ -560,8 +560,11 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
   });
   const inner = kind === "donut" ? Math.round(r * DONUT_INNER) : 0;
 
+  // Percentages that add up to a whole are already each slice's share: the legend would say
+  // "8% · 8%", and the centre a total of "100%" that tells nobody anything.
+  const wholePercent = format === "percent" && Math.abs(d.total - 100) < 0.5;
   let center: NonNullable<ChartGeometry["pie"]>["center"];
-  if (inner) {
+  if (inner && !wholePercent) {
     const width = inner * 2 * 0.85;
     // Semibold like a stat's figure, and never larger than a stat's largest value in this theme.
     const most = statSizes(t)[0]!;
@@ -579,7 +582,7 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
   }
 
   const valueTexts = legendValueTexts(slices.map((s) => s.value), format);
-  const entries = slices.map((s, i) => ({ label: s.label, detail: `${valueTexts[i]} · ${shareText(s.share)}`, color: s.color }));
+  const entries = slices.map((s, i) => ({ label: s.label, detail: wholePercent ? `${valueTexts[i]}` : `${valueTexts[i]} · ${shareText(s.share)}`, color: s.color }));
   let l: { items: LegendItem[]; bottom: number };
   if (beside) {
     // One column, centred on the ring's height.

@@ -101,12 +101,26 @@ describe("badge, avatar and code", () => {
     expect(render(`badge "New"\n`).text()).toContain("New");
   });
 
+  it("badge leaves its dot out with dot=false, and is narrower for it", () => {
+    const w = (spec: string) => render(spec).find("badge").box!.w;
+    expect(w(`badge "Design" dot=false\n`)).toBeLessThan(w(`badge "Design"\n`));
+    expect(w(`badge "Design" icon=star dot=false\n`)).toBe(w(`badge "Design" icon=star\n`));
+  });
+
   it("avatar shows initials and the name", () => {
     expect(initials("Ada Lovelace")).toBe("AL");
     expect(initials("  cher ")).toBe("C");
     expect(initials("Émile van der Berg")).toBe("ÉB");
     expect(render(`avatar "Ada Lovelace" detail="Organizer"\n`).text()).toEqual(["AL", "Ada Lovelace", "Organizer"]);
     expect(render(`avatar "Ada Lovelace" name=false\n`).text()).toEqual(["AL"]);
+  });
+
+  it("avatar with no name is only as wide as its circle, so a feed line keeps its text beside it", () => {
+    expect(render(`avatar "Ada Lovelace" name=false size=sm\n`).find("avatar").box!.w).toBe(28);
+    const ui = render(`row justify=start align=top\n  avatar "Jordan Reyes" name=false size=sm\n  column gap=2\n    text "**Jordan Reyes** commented on **Checkout redesign**" rich=true\n    text "2h ago" style=caption tone=muted\n`, { width: 600 });
+    const circle = ui.find("avatar").box!, words = ui.find("column").box!;
+    expect(words.x - (circle.x + circle.w)).toBeLessThanOrEqual(12);
+    expect(ui.findAll("text")[0]!.box!.h).toBeLessThan(30);
   });
 
   it("code wraps long lines and grows taller", () => {

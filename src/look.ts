@@ -322,9 +322,9 @@ export function displayFamily(theme: Theme): string {
 
 /** What the guide says about the look line (GuideOptions.look), built from LOOK_OPTIONS. */
 export function lookGuide(mode: "full" | "compact"): string {
-  const example = "look mood=bold type=editorial shape=soft density=airy";
+  const example = "look mood=bold shape=soft density=airy";
   if (mode === "compact") {
-    return `LOOK (optional): ${example} as the very first line, unindented, once; leave a prop out for the app's own. Never colors, fonts or sizes.
+    return `LOOK (optional): ${example} as the very first line, unindented, once; leave a prop out for the app's own, and type out of app screens. Never colors, fonts or sizes.
 ${LOOK_PROPS.map((p) => `- ${p}=${Object.keys(LOOK_OPTIONS[p]).join("|")}`).join("\n")}`;
   }
   const lines = LOOK_PROPS.map((p) => {
@@ -335,5 +335,6 @@ ${LOOK_PROPS.map((p) => `- ${p}=${Object.keys(LOOK_OPTIONS[p]).join("|")}`).join
 - One line chooses how the whole interface looks: ${example}
 - Write it as the very first line, unindented, once, so the screen draws in its look from the start. Leave out a prop, or the whole line, to keep the app's own look.
 ${lines.join("\n")}
+- Leave type out of app screens (dashboards, forms, settings, tools), which read best in the app's own font: editorial and classic are for reading, like stories, menus and portfolios.
 - Choose what suits the request, so different answers look different. It never sets colors, fonts or sizes: those stay the app's.`;
 }

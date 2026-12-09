@@ -56,7 +56,7 @@ DATA AND LISTS
 - A value worked out for every item: derive rows={extend(orders, 'o', {total: o.price * o.qty})} gives each order a total (o is the item, only inside the braces, and can't be a state name), then derive ranked={rank(rows, 'total', 'desc')} adds rank (1 is best, ties share it) in the list's order. New fields can't read each other: chain a second extend. A list from a formula: derive plan={map(range(1, years + 1), 'y', {year: y, total: save * y})} (range's end is left out; y only inside map's last argument). Never write one numbered copy per row
 - Data the app passes in can be large (thousands of rows). Never copy its rows into the spec: read it by name, and put totals, groups and filters over it in derive lines, so they're worked out once
 - To compare two fields of an item (an answer and its correct answer), set a field when choosing, then count it: radio "{o}" bind=q.pick value={o} on="set:q.ok:{o == q.answer}" and later count(qs, 'ok')
-- Format for people: money(2400) shows $2,400.00, number(37000) shows 37,000, compact(12345678) shows 12.3M and compact(n, 'USD') shows $12.3M (use it for big figures in stats), plural(n, 'item') shows 1 item or 3 items, lower(), upper(), trim()
+- Format for people: money(2400) shows $2,400.00 and money(2400, 0) shows $2,400, number(37000) shows 37,000, compact(12345678) shows 12.3M and compact(n, 'USD') shows $12.3M (use it for big figures in stats), plural(n, 'item') shows 1 item or 3 items, lower(), upper(), trim()
 - Change an item through its fields: bind=t.done, on=toggle:t.done, on=inc:item.qty, on="set:t.text:'Done'"
 - Change the list: on="add:todos:{text: 'Map', done: false}", on=remove:t (inside each), on=clear:todos
 - Show only some items with if= on the repeated element: check "{t.text}" bind=t.done if={!t.done}
@@ -123,13 +123,13 @@ ELEMENTS
         text "First"
         text "Second"
 
-  row  — Places children side by side, splitting the width equally. On narrow screens they wrap; cards keep their own height, top-aligned.
+  row  — Places children side by side, splitting the width equally, or with justify=start keeping each at its own width together at the start, like a price beside its old price or a stepper beside its button. On narrow screens they wrap; cards keep their own height, top-aligned.
     gap=<number>  Space between children in pixels (default 10).
     pad=<number>  Inner padding in pixels (default 0).
     align=<top|center|bottom>  Vertical alignment of children: top, center or bottom.
     wrap=<boolean>  Move children onto more lines when they don't fit side by side (default true). Set false to always keep them on one line.
     fit=<boolean>  Keep children at their natural width.
-    justify=<start|end|between>  Where children sit: start, end, or between (spread). Implies fit.
+    justify=<start|end|between>  Where children sit: start (together, short text, steppers and ratings at their own width too), end, or between (spread). Implies fit.
     stretch=<boolean>  Cards side by side share the tallest one's height, for panels that should line up.
     children: any elements
     example:
@@ -314,10 +314,12 @@ ELEMENTS
     tone=<accent|good|warn|bad|muted>  Color role: accent, good, warn, bad or muted.
     variant=<soft|solid|outline>  soft (tint), solid or outline.
     icon=<string>  Icon name before the label.
+    dot=<boolean>  The small dot before the label, which marks a status. dot=false for tags, categories and counts.
     example:
       badge "Shipped" tone=good
+      badge "Design" dot=false
 
-  avatar "<text>"  — A person's initials in a circle, with their name and an optional detail line beside it.
+  avatar "<text>"  — A person's initials in a circle, with their name and an optional detail line beside it. For a line in an activity feed (who did what, then when), put the circle alone (name=false) in a row justify=start beside rich text.
     "<text>" (required)  The person's name. The initials come from it.
     detail=<string>  A second line under the name, like a role.
     size=<sm|md|lg>  sm, md or lg.
@@ -325,6 +327,11 @@ ELEMENTS
     name=<boolean>  Show the name beside the circle (default true).
     example:
       avatar "Ada Lovelace" detail="Trip organizer"
+      row justify=start align=top
+        avatar "Jordan Reyes" name=false size=sm
+        column gap=2
+          text "**Jordan Reyes** commented on **Checkout redesign**" rich=true
+          text "2h ago" style=caption tone=muted
 
   callout "<text>"  — The one thing to notice in an answer: a key finding, a warning or a next step.
     "<text>" (required)  The takeaway, in one short sentence. May include {expressions}. Long text wraps.

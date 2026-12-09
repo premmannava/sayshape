@@ -232,7 +232,7 @@ Formatting, for text people read:
 
 | Function | Result |
 |---|---|
-| `money(2400)`, `money(-84.1)`, `money(n, 'EUR')` | `$2,400.00`, `-$84.10`, `€…` |
+| `money(2400)`, `money(-84.1)`, `money(n, 'EUR')`, `money(2275.44, 0)`, `money(n, 'EUR', 0)` | `$2,400.00`, `-$84.10`, `€…`, `$2,275`, `€…` with no cents |
 | `number(37000)`, `number(n, 2)` | `37,000`; always two decimals |
 | `compact(12345678)`, `compact(n, 'USD')` | `12.3M`, `$12.3M`: big figures in small spaces, like a `stat`. Keeps 3 significant digits or 1 decimal, whichever says more: `compact(1240000)` is `1.24M` |
 | `plural(n, 'item')`, `plural(n, 'child', 'children')` | `1 item`, `3 items`, `2 children` |

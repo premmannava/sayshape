@@ -33,7 +33,7 @@ column gap=6
 
 ### `row`
 
-Places children side by side, splitting the width equally. On narrow screens they wrap; cards keep their own height, top-aligned.
+Places children side by side, splitting the width equally, or with justify=start keeping each at its own width together at the start, like a price beside its old price or a stepper beside its button. On narrow screens they wrap; cards keep their own height, top-aligned.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -42,7 +42,7 @@ Places children side by side, splitting the width equally. On narrow screens the
 | `align` | `top` / `center` / `bottom` | Vertical alignment of children: top, center or bottom. |
 | `wrap` | boolean | Move children onto more lines when they don't fit side by side (default true). Set false to always keep them on one line. |
 | `fit` | boolean | Keep children at their natural width. |
-| `justify` | `start` / `end` / `between` | Where children sit: start, end, or between (spread). Implies fit. |
+| `justify` | `start` / `end` / `between` | Where children sit: start (together, short text, steppers and ratings at their own width too), end, or between (spread). Implies fit. |
 | `stretch` | boolean | Cards side by side share the tallest one's height, for panels that should line up. |
 
 Children: any elements.
@@ -352,14 +352,16 @@ A small rounded label for a status or a short tag, like Shipped or New.
 | `tone` | `accent` / `good` / `warn` / `bad` / `muted` | Color role: accent, good, warn, bad or muted. |
 | `variant` | `soft` / `solid` / `outline` | soft (tint), solid or outline. |
 | `icon` | string | Icon name before the label. |
+| `dot` | boolean | The small dot before the label, which marks a status. dot=false for tags, categories and counts. |
 
 ```
 badge "Shipped" tone=good
+badge "Design" dot=false
 ```
 
 ### `avatar`
 
-A person's initials in a circle, with their name and an optional detail line beside it.
+A person's initials in a circle, with their name and an optional detail line beside it. For a line in an activity feed (who did what, then when), put the circle alone (name=false) in a row justify=start beside rich text.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -371,6 +373,11 @@ A person's initials in a circle, with their name and an optional detail line bes
 
 ```
 avatar "Ada Lovelace" detail="Trip organizer"
+row justify=start align=top
+  avatar "Jordan Reyes" name=false size=sm
+  column gap=2
+    text "**Jordan Reyes** commented on **Checkout redesign**" rich=true
+    text "2h ago" style=caption tone=muted
 ```
 
 ### `callout`

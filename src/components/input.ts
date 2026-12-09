@@ -651,8 +651,12 @@ stepper "Quantity" bind=qty min=1 max=10`,
     }
     const beside = box.w - STEPPER_W - 12;
     // Too narrow for the label beside the buttons: put it above them instead of squeezing it.
-    const stacked = !!label && beside < 56;
-    const l = labelLines(ctx, label, stacked ? box.w : beside, 2);
+    // A short label that fits on one line beside them (Qty) stays there; half a pixel spare, so
+    // one measured a hair over the room a row gave it isn't moved up or cut short.
+    const labelW = textWidth(ctx, label, 400, ctx.theme.text.body);
+    const fits = labelW <= beside + 0.5;
+    const stacked = !!label && beside < 56 && !fits;
+    const l = labelLines(ctx, label, stacked ? box.w : fits ? Math.max(beside, labelW) : beside, 2);
     const labelH = l.lines.length * l.lh;
     const controlY = stacked ? labelH + 6 : Math.max(0, (labelH - control) / 2);
     box.data = { ...l, stacked, controlY };
@@ -661,6 +665,11 @@ stepper "Quantity" bind=qty min=1 max=10`,
   minWidth(node, ctx) {
     const label = ctx.props(node).text();
     return STEPPER_W + (label ? 12 + Math.min(90, textWidth(ctx, label, 400, ctx.theme.text.body)) : 0);
+  },
+  // Its label beside it on one line, with no room to spare between them.
+  naturalWidth(node, ctx) {
+    const label = ctx.props(node).text();
+    return STEPPER_W + (label ? 12 + Math.ceil(textWidth(ctx, label, 400, ctx.theme.text.body)) + 1 : 0);
   },
   paint(box, ctx) {
     const p = ctx.props(box.node);
@@ -771,6 +780,10 @@ rating bind=stars`,
   },
   layout(box) {
     box.h = STAR + 4;
+  },
+  naturalWidth(node, ctx) {
+    const max = Math.max(1, Math.min(10, Math.round(ctx.props(node).num("max", 5))));
+    return max * STAR + (max - 1) * STAR_GAP;
   },
   paint(box, ctx) {
     const p = ctx.props(box.node);
