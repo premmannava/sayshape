@@ -119,7 +119,7 @@ ELEMENTS
     pad=<number>  Inner padding in pixels (default 0).
     children: any elements
 
-  row  — Places children side by side, splitting the width equally. On narrow screens they wrap; cards keep their own height, top-aligned.
+  row  — Places children side by side, splitting the width equally, or with justify=start keeping buttons, badges or an avatar together at the start while text takes the rest. On narrow screens they wrap; cards keep their own height, top-aligned.
     gap=<number>  Space between children in pixels (default 10).
     pad=<number>  Inner padding in pixels (default 0).
     align=<top|center|bottom>  Vertical alignment of children: top, center or bottom.
@@ -232,7 +232,7 @@ ELEMENTS
     icon=<string>  Icon name before the label.
     dot=<boolean>  The small dot before the label, which marks a status. dot=false for tags, categories and counts.
 
-  avatar "<text>"  — A person's initials in a circle, with their name and an optional detail line beside it.
+  avatar "<text>"  — A person's initials in a circle, with their name and an optional detail line beside it. For a line in an activity feed (who did what, then when), put the circle alone (name=false) in a row justify=start beside rich text.
     "<text>" (required)  The person's name. The initials come from it.
     detail=<string>  A second line under the name, like a role.
     size=<sm|md|lg>  sm, md or lg.

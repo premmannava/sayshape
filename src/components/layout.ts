@@ -84,7 +84,7 @@ const STRETCH = { type: "boolean", default: false, description: "Cards side by s
 export const row: ComponentDef = {
   type: "row",
   category: "layout",
-  description: "Places children side by side, splitting the width equally. On narrow screens they wrap; cards keep their own height, top-aligned.",
+  description: "Places children side by side, splitting the width equally, or with justify=start keeping buttons, badges or an avatar together at the start while text takes the rest. On narrow screens they wrap; cards keep their own height, top-aligned.",
   props: {
     gap: gapProp(10),
     pad: padProp(0),

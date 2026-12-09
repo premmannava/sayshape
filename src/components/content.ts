@@ -945,7 +945,7 @@ export function initials(name: string): string {
 export const avatar: ComponentDef = {
   type: "avatar",
   category: "content",
-  description: "A person's initials in a circle, with their name and an optional detail line beside it.",
+  description: "A person's initials in a circle, with their name and an optional detail line beside it. For a line in an activity feed (who did what, then when), put the circle alone (name=false) in a row justify=start beside rich text.",
   text: { description: "The person's name. The initials come from it.", required: true },
   props: {
     detail: { type: "string", description: "A second line under the name, like a role." },
@@ -953,7 +953,12 @@ export const avatar: ComponentDef = {
     tone: { type: "enum", values: AVATAR_TONES, default: "accent", description: "Circle color role: accent, good, warn, bad or muted." },
     name: { type: "boolean", default: true, description: "Show the name beside the circle (default true)." },
   },
-  example: `avatar "Ada Lovelace" detail="Trip organizer"`,
+  example: `avatar "Ada Lovelace" detail="Trip organizer"
+row justify=start align=top
+  avatar "Jordan Reyes" name=false size=sm
+  column gap=2
+    text "**Jordan Reyes** commented on **Checkout redesign**" rich=true
+    text "2h ago" style=caption tone=muted`,
   semantics(box, ctx) {
     const p = ctx.props(box.node);
     const detail = p.str("detail");
@@ -964,6 +969,8 @@ export const avatar: ComponentDef = {
     const d = AVATAR_SIZES[p.oneOf("size", AVATAR_SIZE_NAMES, "md")];
     const lines = p.bool("name", true) ? (p.has("detail") ? 2 : 1) : 0;
     box.h = Math.max(d, lines * Math.round(ctx.theme.text.body * 1.35));
+    // Only the circle, as wide as it's drawn, so a packed row keeps the text beside it close.
+    if (!lines) box.w = Math.min(box.w, d);
   },
   minWidth(node, ctx) {
     const p = ctx.props(node);

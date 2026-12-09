@@ -33,7 +33,7 @@ column gap=6
 
 ### `row`
 
-Places children side by side, splitting the width equally. On narrow screens they wrap; cards keep their own height, top-aligned.
+Places children side by side, splitting the width equally, or with justify=start keeping buttons, badges or an avatar together at the start while text takes the rest. On narrow screens they wrap; cards keep their own height, top-aligned.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -361,7 +361,7 @@ badge "Design" dot=false
 
 ### `avatar`
 
-A person's initials in a circle, with their name and an optional detail line beside it.
+A person's initials in a circle, with their name and an optional detail line beside it. For a line in an activity feed (who did what, then when), put the circle alone (name=false) in a row justify=start beside rich text.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -373,6 +373,11 @@ A person's initials in a circle, with their name and an optional detail line bes
 
 ```
 avatar "Ada Lovelace" detail="Trip organizer"
+row justify=start align=top
+  avatar "Jordan Reyes" name=false size=sm
+  column gap=2
+    text "**Jordan Reyes** commented on **Checkout redesign**" rich=true
+    text "2h ago" style=caption tone=muted
 ```
 
 ### `callout`
