@@ -89,6 +89,8 @@ export interface LayoutContext {
   visibleChildren(node: SayShapeNode): SayShapeNode[];
   /** The narrowest width a node works at: its component's minWidth, or for containers their widest child plus padding. */
   minWidth(node: SayShapeNode): number;
+  /** Its component's naturalWidth, or undefined for an element that fills its share. */
+  naturalWidth(node: SayShapeNode): number | undefined;
   /** Move a box and its whole subtree. */
   shift(box: Box, dx: number, dy: number): void;
   /** Today's date as YYYY-MM-DD (the engine's today option, or the device's local day). */
@@ -413,6 +415,12 @@ export interface ComponentDef {
    * their widest child plus their padding.
    */
   minWidth?(node: SayShapeNode, ctx: LayoutContext): number;
+  /**
+   * How wide it is with all the room it wants, in pixels: a line of text unwrapped, a stepper
+   * and its label. A row with justify=start gives it no more, so it sits beside its
+   * neighbours instead of spreading them apart. Leave it out for elements that fill their share.
+   */
+  naturalWidth?(node: SayShapeNode, ctx: LayoutContext): number;
   /** Paint before children. */
   paint?(box: Box, ctx: PaintContext): void;
   /** Paint after children (overlays...). */

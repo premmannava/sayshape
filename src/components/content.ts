@@ -85,6 +85,16 @@ text "**Free** cancellation until *2 days* before; see [the terms](https://north
     box.data = { lines, font: f, lineHeight: m.lineHeight, icon };
     box.h = lines.length * m.lineHeight;
   },
+  naturalWidth(node, ctx) {
+    const p = ctx.props(node);
+    const m = textMetrics(ctx.theme, p.oneOf("style", TEXT_STYLES, "body"), p.has("weight") ? p.oneOf("weight", TEXT_WEIGHTS, "regular") : undefined);
+    const icon = textIcon(p.str("icon"), m.size);
+    const widths = p.bool("rich")
+      ? wrapRich(parseRich(p.template(), (t) => p.fill(t)), Infinity, richFont(ctx.theme, m.weight, m.size, m.family), ctx.measure).map((l) => l.w)
+      : p.text().split("\n").map((line) => ctx.measure.width(line, `${m.weight} ${m.size}px ${m.family}`));
+    // A pixel spare, so a line measured a hair over a whole number still fits on one line.
+    return Math.ceil(Math.max(0, ...widths) + (icon ? icon.indent : 0)) + 1;
+  },
   minWidth(node, ctx) {
     // Text wraps, so it needs only its longest word (up to a point: long words break).
     const p = ctx.props(node);

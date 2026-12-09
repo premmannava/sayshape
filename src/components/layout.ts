@@ -88,14 +88,14 @@ const STRETCH = { type: "boolean", default: false, description: "Cards side by s
 export const row: ComponentDef = {
   type: "row",
   category: "layout",
-  description: "Places children side by side, splitting the width equally, or with justify=start keeping buttons, badges or an avatar together at the start while text takes the rest. On narrow screens they wrap; cards keep their own height, top-aligned.",
+  description: "Places children side by side, splitting the width equally, or with justify=start keeping each at its own width together at the start, like a price beside its old price or a stepper beside its button. On narrow screens they wrap; cards keep their own height, top-aligned.",
   props: {
     gap: gapProp(10),
     pad: padProp(0),
     align: { type: "enum", values: ROW_ALIGN, default: "center", description: "Vertical alignment of children: top, center or bottom." },
     wrap: { type: "boolean", default: true, description: "Move children onto more lines when they don't fit side by side (default true). Set false to always keep them on one line." },
     fit: { type: "boolean", default: false, description: "Keep children at their natural width." },
-    justify: { type: "enum", values: ROW_JUSTIFY, description: "Where children sit: start, end, or between (spread). Implies fit." },
+    justify: { type: "enum", values: ROW_JUSTIFY, description: "Where children sit: start (together, short text, steppers and ratings at their own width too), end, or between (spread). Implies fit." },
     stretch: STRETCH,
   },
   children: "any",

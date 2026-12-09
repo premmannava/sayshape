@@ -182,7 +182,9 @@ function fitRow(box: Box, ctx: LayoutContext, pad: number, gap: number, align: (
     const space = innerW - gap * Math.max(0, idx.length - 1);
     const fill = idx.filter((i) => !hugs[i]);
     const hugW = idx.reduce((t, i) => t + (hugs[i] ? need[i]! : 0), 0);
-    const shares = shareWidths(Math.max(0, space - hugW), fill.map((i) => mins[i]!));
+    const shares = fit.justify === "start"
+      ? naturalShares(Math.max(0, space - hugW), fill.map((i) => mins[i]!), fill.map((i) => ctx.naturalWidth(kids[i]!)))
+      : shareWidths(Math.max(0, space - hugW), fill.map((i) => mins[i]!));
     const width = (i: number) => (hugs[i] ? trial[i]!.w : shares[fill.indexOf(i)]!);
     const total = idx.reduce((t, i) => t + width(i), 0) + gap * Math.max(0, idx.length - 1);
     const spare = Math.max(0, innerW - total);
@@ -209,6 +211,30 @@ function fitRow(box: Box, ctx: LayoutContext, pad: number, gap: number, align: (
     y += tallest;
   });
   box.h = y - box.y + pad;
+}
+
+/**
+ * A row with justify=start: shares of its width, where an element with a natural width
+ * (text, a stepper) takes no more than that, and the rest share what it leaves. When every
+ * one is held to its own, the room left over stays at the end, so they sit together.
+ */
+function naturalShares(space: number, mins: readonly number[], naturals: readonly (number | undefined)[]): number[] {
+  const out = mins.map(() => 0);
+  let open = mins.map((_m, j) => j), room = space;
+  while (open.length) {
+    const shares = shareWidths(room, open.map((j) => mins[j]!));
+    const held = open.filter((j, k) => naturals[j] !== undefined && naturals[j]! < shares[k]!);
+    if (!held.length) {
+      open.forEach((j, k) => { out[j] = shares[k]!; });
+      break;
+    }
+    for (const j of held) {
+      out[j] = Math.max(mins[j]!, naturals[j]!);
+      room -= out[j]!;
+    }
+    open = open.filter((j) => !held.includes(j));
+  }
+  return out;
 }
 
 /** Elements that take their content's width in a row rather than their whole share. */

@@ -662,6 +662,11 @@ stepper "Quantity" bind=qty min=1 max=10`,
     const label = ctx.props(node).text();
     return STEPPER_W + (label ? 12 + Math.min(90, textWidth(ctx, label, 400, ctx.theme.text.body)) : 0);
   },
+  // Its label beside it on one line, with at least the room that keeps it there rather than above.
+  naturalWidth(node, ctx) {
+    const label = ctx.props(node).text();
+    return STEPPER_W + (label ? 12 + Math.max(56, Math.ceil(textWidth(ctx, label, 400, ctx.theme.text.body)) + 1) : 0);
+  },
   paint(box, ctx) {
     const p = ctx.props(box.node);
     const { g, theme } = ctx;
@@ -771,6 +776,10 @@ rating bind=stars`,
   },
   layout(box) {
     box.h = STAR + 4;
+  },
+  naturalWidth(node, ctx) {
+    const max = Math.max(1, Math.min(10, Math.round(ctx.props(node).num("max", 5))));
+    return max * STAR + (max - 1) * STAR_GAP;
   },
   paint(box, ctx) {
     const p = ctx.props(box.node);

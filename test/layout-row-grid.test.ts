@@ -98,3 +98,47 @@ describe("through render() from sayshape/testing", () => {
     ui.destroy();
   });
 });
+
+describe("row justify=start keeps short text and controls at their own width", () => {
+  const kids = (spec: string, width: number) => {
+    const ui = render(spec, { width });
+    return { ui, boxes: ui.find("row").box!.children };
+  };
+  const together = (boxes: { x: number; w: number }[], gap = 10) => {
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.w)).toBeCloseTo(gap, 0);
+  };
+
+  for (const width of [600, 320]) {
+    it(`keeps a price, its old price and a badge together at ${width} px`, () => {
+      const { ui, boxes } = kids(`row justify=start\n  text "$89" style=title\n  text "$120" tone=muted\n  badge "Save 25%" tone=good\n`, width);
+      together(boxes);
+      expect(boxes[0]!.x).toBe(20);
+      // Each text still reads on one line at its own width.
+      for (const t of ui.findAll("text")) expect((t.box!.data as { lines: string[] }).lines).toHaveLength(1);
+    });
+
+    it(`keeps a stepper beside its button, and stars beside their count, at ${width} px`, () => {
+      together(kids(`state q=1\nrow justify=start\n  stepper bind=q min=1\n  button "Add to cart"\n`, width).boxes);
+      together(kids(`row justify=start\n  rating value=4\n  text "(128 reviews)" tone=muted\n`, width).boxes);
+    });
+  }
+
+  it("keeps a labelled stepper's label beside it", () => {
+    const { boxes } = kids(`state q=1\nrow justify=start\n  stepper "Qty" bind=q min=1\n  button "Add to cart"\n`, 600);
+    expect((boxes[0]!.data as { stacked: boolean }).stacked).toBe(false);
+    together(boxes);
+  });
+
+  it("lets long text take the rest and wrap beside what's next to it", () => {
+    const { boxes } = kids(`row justify=start\n  text "${"A long sentence about the product. ".repeat(4)}"\n  badge "New"\n`, 320);
+    expect(boxes[1]!.y).toBe(boxes[0]!.y + (boxes[0]!.h - boxes[1]!.h) / 2);
+    expect(boxes[0]!.w + boxes[1]!.w + 10).toBeCloseTo(280, 0);
+  });
+
+  it("leaves rows without justify=start as they were", () => {
+    const plain = kids(`row\n  text "$89" style=title\n  text "$120" tone=muted\n  badge "Save 25%" tone=good\n`, 600).boxes;
+    expect(plain[2]!.x + plain[2]!.w).toBe(580);
+    const between = kids(`row justify=between\n  text "$89" style=title\n  badge "Save 25%" tone=good\n`, 600).boxes;
+    expect(between[1]!.x + between[1]!.w).toBe(580);
+  });
+});

@@ -33,7 +33,7 @@ column gap=6
 
 ### `row`
 
-Places children side by side, splitting the width equally, or with justify=start keeping buttons, badges or an avatar together at the start while text takes the rest. On narrow screens they wrap; cards keep their own height, top-aligned.
+Places children side by side, splitting the width equally, or with justify=start keeping each at its own width together at the start, like a price beside its old price or a stepper beside its button. On narrow screens they wrap; cards keep their own height, top-aligned.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -42,7 +42,7 @@ Places children side by side, splitting the width equally, or with justify=start
 | `align` | `top` / `center` / `bottom` | Vertical alignment of children: top, center or bottom. |
 | `wrap` | boolean | Move children onto more lines when they don't fit side by side (default true). Set false to always keep them on one line. |
 | `fit` | boolean | Keep children at their natural width. |
-| `justify` | `start` / `end` / `between` | Where children sit: start, end, or between (spread). Implies fit. |
+| `justify` | `start` / `end` / `between` | Where children sit: start (together, short text, steppers and ratings at their own width too), end, or between (spread). Implies fit. |
 | `stretch` | boolean | Cards side by side share the tallest one's height, for panels that should line up. |
 
 Children: any elements.

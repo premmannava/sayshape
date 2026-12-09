@@ -106,6 +106,9 @@ export function createLayoutContext(
     minWidth(node) {
       return minWidthIn(ctx, node);
     },
+    naturalWidth(node) {
+      return naturalWidthIn(ctx, node);
+    },
     screenWidth: () => Math.max(0, screen),
     shift: shiftBox,
     warn,
@@ -121,7 +124,7 @@ export function createLayoutContext(
     if (t === c.theme) return c;
     let d = themed.get(t);
     if (!d) {
-      const inner: LayoutContext = { ...c, theme: t, layout: (n, x, y, w) => layoutIn(inner, n, x, y, w), minWidth: (n) => minWidthIn(inner, n) };
+      const inner: LayoutContext = { ...c, theme: t, layout: (n, x, y, w) => layoutIn(inner, n, x, y, w), minWidth: (n) => minWidthIn(inner, n), naturalWidth: (n) => naturalWidthIn(inner, n) };
       themed.set(t, (d = inner));
     }
     return d;
@@ -157,6 +160,12 @@ export function createLayoutContext(
         mins.set(node, w);
       }
       return w;
+  }
+  function naturalWidthIn(outer: LayoutContext, node: SayShapeNode): number | undefined {
+    const def = registry.get(node.type);
+    if (!def?.naturalWidth) return undefined;
+    const w = collectDataNotes(() => def.naturalWidth!(node, within(outer, node)), false).value;
+    return Number.isFinite(w) && w > 0 ? w : undefined;
   }
   return ctx;
 }

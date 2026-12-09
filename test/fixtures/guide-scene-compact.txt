@@ -35,7 +35,7 @@ DATA AND LISTS
 ELEMENTS (prop=type: ! required, a|b one of these, cond/expr an expression, path a state name or t.field, action an on= value; ["text"] is optional quoted text, written without the brackets: "Sales", never ["Sales"])
 - every element: if=cond
 - column gap=number pad=number [holds elements] — Stacks its children vertically.
-- row gap=number pad=number align=top|center|bottom wrap=true|false fit=true|false justify=start|end|between stretch=true|false [holds elements] — Places children side by side, splitting the width equally, or with justify=start keeping buttons, badges or an avatar together at the start while text takes the rest.
+- row gap=number pad=number align=top|center|bottom wrap=true|false fit=true|false justify=start|end|between stretch=true|false [holds elements] — Places children side by side, splitting the width equally, or with justify=start keeping each at its own width together at the start, like a price beside its old price or a stepper beside its button.
 - overlap at=top-left|top|top-right|left|center|right|bottom-left|bottom|bottom-right inset=number [holds elements] — Puts its later children on top of its first one, at a corner, an edge or the middle: a Sale badge on a picture, a count on an icon, a label over a card.
 - grid min=number cols=number gap=number stretch=true|false [holds elements] — Places children in responsive equal columns.
 - card gap=number pad=number variant=raised|hero|tinted|outline|glass on=action tone=accent|good|warn|bad|muted fill=sky|sunset|dusk|night|accent [holds elements] — A surface that groups related content, stacked vertically.
