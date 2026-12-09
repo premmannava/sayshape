@@ -482,11 +482,19 @@ const BUILTINS: Record<string, Fn> = {
     return isFinite(x) ? x : NaN;
   },
   fixed: (n, d = 2) => toNumber(n).toFixed(toNumber(d)),
-  /** money(2400) is $2,400.00, money(-84.1) is -$84.10; money(n, 'EUR') for another currency. */
-  money: (n, currency = "USD") => {
+  /**
+   * money(2400) is $2,400.00, money(-84.1) is -$84.10; money(n, 'EUR') for another currency.
+   * A number of decimals after either: money(2275.44, 0) is $2,275, money(n, 'EUR', 0).
+   */
+  money: (n, a = "USD", b) => {
     const x = amountOf(n);
     if (!isFinite(x)) return NaN;
-    try { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: textOf(currency) }).format(x); } catch { return NaN; }
+    const currency = typeof a === "number" ? "USD" : textOf(a);
+    const d = typeof a === "number" ? a : b;
+    const digits = d === undefined ? undefined : Math.min(10, Math.max(0, Math.floor(toNumber(d)) || 0));
+    const options: Intl.NumberFormatOptions = { style: "currency", currency };
+    if (digits !== undefined) Object.assign(options, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    try { return new Intl.NumberFormat(LOCALE, options).format(x); } catch { return NaN; }
   },
   /** number(37000) is 37,000; number(n, 2) always shows two decimals. */
   number: (n, d) => {
@@ -566,12 +574,12 @@ const isFunctionName = (name: string) => Object.hasOwn(FUNCTIONS, name) || SPECI
 /**
  * The most arguments each function takes. Extra ones used to be ignored, which hid the mistake:
  * filter(l, 'cat', ['Housing'], false) kept only Housing. min and max take any number; round,
- * fixed and money have a default for their last one, which Function.length doesn't count.
+ * fixed and money have defaults, which Function.length doesn't count.
  */
 const MAX_ARGS: Readonly<Record<string, number>> = Object.freeze(Object.assign(
   Object.create(null) as Record<string, number>,
   Object.fromEntries(Object.entries(BUILTINS).map(([k, f]) => [k, f.length])),
-  { min: Infinity, max: Infinity, round: 2, fixed: 2, money: 2, extend: 3, map: 3 },
+  { min: Infinity, max: Infinity, round: 2, fixed: 2, money: 3, extend: 3, map: 3 },
 ));
 
 /** How to call the functions models most often give too many arguments. */

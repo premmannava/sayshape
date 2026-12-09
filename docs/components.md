@@ -352,9 +352,11 @@ A small rounded label for a status or a short tag, like Shipped or New.
 | `tone` | `accent` / `good` / `warn` / `bad` / `muted` | Color role: accent, good, warn, bad or muted. |
 | `variant` | `soft` / `solid` / `outline` | soft (tint), solid or outline. |
 | `icon` | string | Icon name before the label. |
+| `dot` | boolean | The small dot before the label, which marks a status. dot=false for tags, categories and counts. |
 
 ```
 badge "Shipped" tone=good
+badge "Design" dot=false
 ```
 
 ### `avatar`

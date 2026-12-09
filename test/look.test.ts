@@ -57,7 +57,7 @@ describe("look line: parsing", () => {
   it("a second look line is ignored", () => {
     const r = read(`look mood=bold\nlook shape=round\ntext "Hi"`);
     expect(r.look).toEqual({ mood: "bold", line: 1 });
-    expect(r.diagnostics).toEqual([{ line: 2, severity: "warning", message: `The look was already chosen on line 1, so this line was ignored. Put every choice on that one line, like look mood=bold type=editorial` }]);
+    expect(r.diagnostics).toEqual([{ line: 2, severity: "warning", message: `The look was already chosen on line 1, so this line was ignored. Put every choice on that one line, like look mood=bold shape=soft` }]);
   });
 
   it("an indented look line is ignored", () => {
@@ -305,6 +305,9 @@ describe("look line: the guide", () => {
     // The guide's own example line reads with no diagnostics.
     const example = /look (?:\w+=\w+ ?)+/.exec(lookGuide("full"))![0];
     expect(read(`${example.trim()}\ntext "Hi"`).diagnostics).toEqual([]);
+    // Models copy the example, so it doesn't set a type: serif headings suit stories, not app screens.
+    expect(example).not.toContain("type=");
+    expect(full).toContain("Leave type out of app screens");
   });
 
   it("a model's look line survives the prose filter; a sentence starting with Look doesn't", () => {

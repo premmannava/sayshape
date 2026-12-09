@@ -44,6 +44,15 @@ describe("one currency sign", () => {
     expect(show("Cost $5")).toBe("Cost $5");
   });
 
+  it("leaves cents out when asked for no decimals, in dollars or another currency", () => {
+    store.set("pay", 2275.44);
+    expect(show("{money(pay, 0)}")).toBe("$2,275");
+    expect(show("{money(pay)}")).toBe("$2,275.44");
+    expect(show("{money(pay, 'EUR', 0)}")).toBe("€2,275");
+    expect(show("{money(pay, 1)}")).toBe("$2,275.4");
+    expect(evaluate("money(pay, 'EUR', 0, 1)", store.scope).ok).toBe(false);
+  });
+
   it("only drops a matching sign", () => {
     expect(show("€{money(eur, 'EUR')}")).toBe("€12.50");
     expect(show("${money(eur, 'EUR')}")).toBe("$€12.50");

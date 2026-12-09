@@ -758,7 +758,7 @@ function parseSpec(src: string, registry: Registry, opts: ParseOptions = {}): Pa
       } else if (indent > 0) {
         diagnostics.push({ line: lineNo, severity: "warning", message: `look goes at the top level, unindented, as the first line: it chooses the look of the whole interface, not one element. This one was ignored` });
       } else if (lookLine !== null) {
-        diagnostics.push({ line: lineNo, severity: "warning", message: `The look was already chosen on line ${lookLine}, so this line was ignored. Put every choice on that one line, like look mood=bold type=editorial` });
+        diagnostics.push({ line: lineNo, severity: "warning", message: `The look was already chosen on line ${lookLine}, so this line was ignored. Put every choice on that one line, like look mood=bold shape=soft` });
       } else {
         lookLine = lineNo;
         if (firstElement !== null) diagnostics.push({ line: lineNo, severity: "warning", message: `look goes before the first element (line ${firstElement}), so the screen doesn't change its look while it draws. It still applies to the whole interface; move it to the top` });

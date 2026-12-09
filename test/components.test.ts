@@ -101,6 +101,12 @@ describe("badge, avatar and code", () => {
     expect(render(`badge "New"\n`).text()).toContain("New");
   });
 
+  it("badge leaves its dot out with dot=false, and is narrower for it", () => {
+    const w = (spec: string) => render(spec).find("badge").box!.w;
+    expect(w(`badge "Design" dot=false\n`)).toBeLessThan(w(`badge "Design"\n`));
+    expect(w(`badge "Design" icon=star dot=false\n`)).toBe(w(`badge "Design" icon=star\n`));
+  });
+
   it("avatar shows initials and the name", () => {
     expect(initials("Ada Lovelace")).toBe("AL");
     expect(initials("  cher ")).toBe("C");

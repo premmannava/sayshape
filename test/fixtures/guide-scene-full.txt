@@ -56,7 +56,7 @@ DATA AND LISTS
 - A value worked out for every item: derive rows={extend(orders, 'o', {total: o.price * o.qty})} gives each order a total (o is the item, only inside the braces, and can't be a state name), then derive ranked={rank(rows, 'total', 'desc')} adds rank (1 is best, ties share it) in the list's order. New fields can't read each other: chain a second extend. A list from a formula: derive plan={map(range(1, years + 1), 'y', {year: y, total: save * y})} (range's end is left out; y only inside map's last argument). Never write one numbered copy per row
 - Data the app passes in can be large (thousands of rows). Never copy its rows into the spec: read it by name, and put totals, groups and filters over it in derive lines, so they're worked out once
 - To compare two fields of an item (an answer and its correct answer), set a field when choosing, then count it: radio "{o}" bind=q.pick value={o} on="set:q.ok:{o == q.answer}" and later count(qs, 'ok')
-- Format for people: money(2400) shows $2,400.00, number(37000) shows 37,000, compact(12345678) shows 12.3M and compact(n, 'USD') shows $12.3M (use it for big figures in stats), plural(n, 'item') shows 1 item or 3 items, lower(), upper(), trim()
+- Format for people: money(2400) shows $2,400.00 and money(2400, 0) shows $2,400, number(37000) shows 37,000, compact(12345678) shows 12.3M and compact(n, 'USD') shows $12.3M (use it for big figures in stats), plural(n, 'item') shows 1 item or 3 items, lower(), upper(), trim()
 - Change an item through its fields: bind=t.done, on=toggle:t.done, on=inc:item.qty, on="set:t.text:'Done'"
 - Change the list: on="add:todos:{text: 'Map', done: false}", on=remove:t (inside each), on=clear:todos
 - Show only some items with if= on the repeated element: check "{t.text}" bind=t.done if={!t.done}
@@ -314,8 +314,10 @@ ELEMENTS
     tone=<accent|good|warn|bad|muted>  Color role: accent, good, warn, bad or muted.
     variant=<soft|solid|outline>  soft (tint), solid or outline.
     icon=<string>  Icon name before the label.
+    dot=<boolean>  The small dot before the label, which marks a status. dot=false for tags, categories and counts.
     example:
       badge "Shipped" tone=good
+      badge "Design" dot=false
 
   avatar "<text>"  — A person's initials in a circle, with their name and an optional detail line beside it.
     "<text>" (required)  The person's name. The initials come from it.

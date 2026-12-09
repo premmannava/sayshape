@@ -861,8 +861,10 @@ export const badge: ComponentDef = {
     tone: { type: "enum", values: BADGE_TONES, default: "accent", description: "Color role: accent, good, warn, bad or muted." },
     variant: { type: "enum", values: PILL_VARIANTS, default: "soft", description: "soft (tint), solid or outline." },
     icon: iconBefore("label"),
+    dot: { type: "boolean", default: true, description: "The small dot before the label, which marks a status. dot=false for tags, categories and counts." },
   },
-  example: `badge "Shipped" tone=good`,
+  example: `badge "Shipped" tone=good
+badge "Design" dot=false`,
   check: (props) => iconProblems(props.icon, "icon"),
   semantics(box, ctx) {
     return { role: "text", name: ctx.props(box.node).text() };
@@ -881,10 +883,11 @@ export const badge: ComponentDef = {
   },
 };
 
-/** What starts a badge: its icon, else the status dot. */
-function badgeLead(p: PropReader): "dot" | IconName {
+/** What starts a badge: its icon, else the status dot, unless dot=false. */
+function badgeLead(p: PropReader): "dot" | IconName | null {
   const icon = p.str("icon");
-  return isIconName(icon) ? icon : "dot";
+  if (isIconName(icon)) return icon;
+  return p.bool("dot", true) ? "dot" : null;
 }
 
 function badgeWidth(p: PropReader, ctx: LayoutContext): number {
