@@ -969,8 +969,11 @@ row justify=start align=top
     const d = AVATAR_SIZES[p.oneOf("size", AVATAR_SIZE_NAMES, "md")];
     const lines = p.bool("name", true) ? (p.has("detail") ? 2 : 1) : 0;
     box.h = Math.max(d, lines * Math.round(ctx.theme.text.body * 1.35));
-    // Only the circle, as wide as it's drawn, so a packed row keeps the text beside it close.
-    if (!lines) box.w = Math.min(box.w, d);
+    // As wide as it's drawn (the circle, and its name and detail when shown), so a packed row keeps
+    // what's beside it close and an overlap puts a dot on it, not at the far end of the row.
+    const words = lines ? 12 + Math.max(textWidth(ctx, p.text(), 600, ctx.theme.text.body), p.has("detail") ? textWidth(ctx, p.str("detail"), 400, 13) : 0) : 0;
+    // A pixel spare, so a name measured a hair over a whole number isn't cut short in paint.
+    box.w = Math.min(box.w, lines ? Math.ceil(d + words) + 1 : d);
   },
   minWidth(node, ctx) {
     const p = ctx.props(node);

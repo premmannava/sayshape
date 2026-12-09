@@ -60,11 +60,15 @@ export const overlap: ComponentDef = {
     const first = kids[0];
     if (!first) { box.h = 0; return; }
     const at = p.oneOf("at", OVERLAP_AT, "top-right");
-    const inset = Math.max(0, Math.min(p.num("inset", 8), box.w / 4));
     const base = ctx.layout(first, box.x, box.y, box.w);
+    const inset = Math.max(0, Math.min(p.num("inset", 8), base.w / 4));
     // Laid out in the room inside the inset; an element that hugs its words (a badge) comes back narrower.
     const room = Math.max(0, box.w - inset * 2);
     const tops = kids.slice(1).map((k) => ctx.layout(k, box.x, box.y, room));
+    // The first child sets the size: one narrower than the room (an icon, an avatar's circle) keeps
+    // the overlap to its width, widened only to hold what's on top, so those sit on its corner
+    // rather than at the far end of the row.
+    box.w = Math.min(box.w, Math.max(base.w, ...tops.map((b) => b.w + inset * 2)));
     const tall = tops.reduce((sum, b) => sum + b.h, 0) + OVERLAP_GAP * Math.max(0, tops.length - 1);
     // Never smaller than what sits on top, so nothing is drawn outside the box.
     box.h = Math.max(base.h, tops.length ? tall + inset * 2 : 0);

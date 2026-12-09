@@ -48,4 +48,17 @@ describe("overlap", () => {
     ui.press({ type: "button" });
     expect(ui.state.hit).toBe("top");
   });
+
+  it("keeps to a narrow first child, so a dot sits on an avatar's circle, not at the far end of the row", () => {
+    for (const width of [600, 320]) {
+      const ui = render(`row justify=start\n  overlap at=bottom-right inset=0\n    avatar "Maya Chen" name=false\n    badge "" tone=good\n  text "Maya Chen"\n`, { width });
+      const o = ui.find({ type: "overlap" }).box as Box, circle = o.children[0]!, dot = o.children[1]!;
+      expect(o.w).toBe(circle.w);
+      expect(dot.x + dot.w).toBe(circle.x + circle.w);
+      expect(ui.find("text").box!.x - (o.x + o.w)).toBeLessThanOrEqual(12);
+    }
+    // An avatar showing its name ends where its words do.
+    const named = render(`overlap at=top-right inset=0\n  avatar "Maya Chen" detail="Designer"\n  badge "" tone=good\n`, { width: 600 });
+    expect((named.find({ type: "overlap" }).box as Box).w).toBeLessThan(200);
+  });
 });
