@@ -322,13 +322,21 @@ function readPath(path: string, scope: Scope, fns?: ExpressionFunctions): Value 
 /**
  * Split on `sep` outside braces and quoted arguments, so `notify:'a; b'` and
  * `{x ? 1 : 2}` stay whole. A quote only opens right after a colon, so an
- * apostrophe inside a value (`set:msg:it's`) is just a character.
+ * apostrophe inside a value (`set:msg:it's`) is just a character. Inside
+ * braces a quote is the expression's own string, even within a quoted
+ * argument: `notify:'For {m == 'a' ? 'A' : 'B'}';emit:x` is two actions.
  */
 function splitTopLevel(s: string, sep: string): string[] {
   const out: string[] = [];
-  let depth = 0, quote = "", buf = "", prev = "";
+  let depth = 0, quote = "", str = "", buf = "", prev = "";
   for (const c of s) {
-    if (quote) { if (c === quote) quote = ""; }
+    if (str) { if (c === str) str = ""; }
+    else if (depth > 0) {
+      if (c === "'" || c === '"') str = c;
+      else if (c === "{") depth++;
+      else if (c === "}") depth--;
+    }
+    else if (quote) { if (c === quote) quote = ""; else if (c === "{") depth++; }
     else if ((c === "'" || c === '"') && prev === ":") quote = c;
     else if (c === "{") depth++;
     else if (c === "}") depth--;

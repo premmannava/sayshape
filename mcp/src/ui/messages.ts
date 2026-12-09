@@ -46,17 +46,21 @@ export function visibleMessage(name: string, value: Value | undefined): string {
 export interface EventCaps { message?: boolean; updateModelContext?: boolean }
 
 /**
- * How to send an event. With context, the full details go in silently and
- * nothing shows in the chat (the model reads them with the person's next
- * message). A client that takes only messages gets a short visible line
- * ("Count: 100"): the pressed value reaches the model, but the rest of the
- * interface's state doesn't, since a message is all there is to carry it.
+ * How to send an event. An emit: is the person handing something back, so it
+ * goes into the conversation at once and the model answers it: a short
+ * visible line ("Place order"), with the full details (action, value and the
+ * interface's state) sent first as model context when the client takes it.
+ * A client that takes only messages gets the line alone, so the pressed value
+ * reaches the model but the rest of the state doesn't. A client that takes
+ * only context gets the details silently, read with the person's next message.
  */
 export function eventDelivery(caps: EventCaps, name: string, value: Value | undefined, state: Record<string, Value>):
   { context?: string; message?: string } | null {
   const full = eventMessage(name, value, state);
+  const line = visibleMessage(name, value);
+  if (caps.message && caps.updateModelContext) return { context: full, message: line };
+  if (caps.message) return { message: line };
   if (caps.updateModelContext) return { context: full };
-  if (caps.message) return { message: visibleMessage(name, value) };
   return null;
 }
 

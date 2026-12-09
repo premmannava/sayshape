@@ -58,6 +58,19 @@ describe("actions", () => {
     expect(run("set:msg:it's;inc:n", { n: 0 }).state).toEqual({ msg: "it's", n: 1 });
   });
 
+  it("keeps the actions after a quoted message whose {expression} has quotes of its own", () => {
+    // A model wrote this for "Place order": the notice swallowed the emit, so nothing reached the chat.
+    const parsed = parseActions(`notify:'Order placed: {n} items for {mode == 'pickup' ? 'Pickup' : 'Dine in'}';emit:order:{total}`);
+    expect(parsed).toEqual({ actions: [
+      { op: "notify", message: "Order placed: {n} items for {mode == 'pickup' ? 'Pickup' : 'Dine in'}" },
+      { op: "emit", name: "order", value: "{total}" },
+    ] });
+    expect(parseActions(`notify:"Say {x == '}' ? 'hi' : "a;b"}";inc:n`)).toEqual({ actions: [
+      { op: "notify", message: `Say {x == '}' ? 'hi' : "a;b"}` },
+      { op: "inc", key: "n", by: "1" },
+    ] });
+  });
+
   it("does nothing for go, back and notify when the host has no screens", () => {
     expect(run("go:cart;back;notify:hi;inc:n", { n: 0 }).state.n).toBe(1);
   });
