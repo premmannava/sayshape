@@ -60,7 +60,7 @@ export function writeLlmsFiles(outDir: string, siteUrl: string, intro: { title: 
     "",
     `> ${intro.description}`,
     "",
-    "SayShape is an open-source (MIT) generative UI library. Instead of answering in text, an AI model answers with a working, interactive screen that people can use right away: change a value and the answer updates, without asking the model again. The screen appears line by line while the model is still writing.",
+    "SayShape is an open-source (MIT) generative UI library: an AI model draws a working, interactive screen right inside the chat window, in Claude, ChatGPT, VS Code, Cursor or any chat app that adds it. People can use it right away: change a value and the answer updates, without asking the model again. The screen appears line by line while the model is still writing.",
     "",
     "It works two ways:",
     "",
