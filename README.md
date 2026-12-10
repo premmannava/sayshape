@@ -10,6 +10,7 @@ Also inside Claude, ChatGPT and VS Code. The interface appears while the model i
   <img src="https://img.shields.io/badge/runtime%20dependencies-0-brightgreen" alt="No runtime dependencies">
   <a href="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp"><img src="https://glama.ai/mcp/connectors/io.github.premmannava/sayshape-mcp/badges/score.svg" alt="SayShape MCP connector on Glama" height="20"></a>
   <a href="https://glama.ai/mcp/servers/premmannava/sayshape"><img src="https://glama.ai/mcp/servers/premmannava/sayshape/badges/score.svg" alt="SayShape MCP server on Glama" height="20"></a>
+  <a href="https://m8ven.ai/mcp/premmannava/sayshape?s=readme" rel="noopener"><img src="https://m8ven.ai/badge/mcp/premmannava/sayshape" alt="M8ven Score" height="20"></a>
 </p>
 
 <p align="center">
