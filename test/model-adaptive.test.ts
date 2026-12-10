@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { assembleGuide, languageMap } from "../src/capabilities";
 import { coreComponents } from "../src/components";
-import { generateAdaptive, generateSections, generateSpec, readUseLine, type RefineContext } from "../src/model";
+import { generateAdaptive, generateSections, generateSpec, type RefineContext } from "../src/model";
+import { readUseLine } from "../src/model/adaptive";
 import { languageGuide } from "../src/prompt";
 import { WORKED_EXAMPLES } from "../src/prompt";
 import { Registry } from "../src/registry";

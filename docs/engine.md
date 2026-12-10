@@ -339,3 +339,12 @@ Touch selection is **off by default for now** (`TOUCH_SELECT_DEFAULT` in `src/te
 On, and only where touch is the main pointer (`(pointer: coarse)`), the words of the layer take touches, so the platform's own long press works on them: it selects the word, shows its handles and Copy menu, and the person drags the handles. The layer replays what the canvas would have got: a tap becomes one press and release on the canvas (so a pressable card, row or link runs once; a tap on plain text clears a selection and does nothing else); a long press (500 ms) is the platform's and presses nothing; a swipe that starts on words is replayed from where the finger went down, so the page and scrolling elements scroll and table drags work as before; a second finger (pinch) presses nothing. The layer's words use the canvas's `touch-action`, and the engine's own touch handling is attached to the layer too. Copying a table selection gives tab-separated cells on touch, as with the mouse.
 
 Not covered: chart labels, scenes and slides.
+
+## What stays stable
+
+From 1.0, these change only in a major release: the spec language (elements, props, actions, expressions and their functions), the `SayShape` class with its options, methods and events, the names exported by `sayshape`, `sayshape/model`, `sayshape/testing` and the framework wrappers, and the shape of host tokens and themes.
+
+Not covered yet, and free to change in a minor release:
+
+- **Writing your own elements.** `ComponentDef` and the contexts it is given (`LayoutContext`, `PaintContext`, `PressContext`, `DragContext`, the semantics types) are exported so an element can be written outside this repository, but they follow the engine's internals.
+- **Everything marked experimental**: [scenes](#scenes-experimental-off-by-default), [behavior](#behavior-experimental-off-by-default), `sayshape/device`, and the model guide's opt-in modes and profiles.
