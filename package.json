@@ -1,6 +1,6 @@
 {
   "name": "sayshape",
-  "version": "0.8.3",
+  "version": "1.0.0",
   "description": "Open-source generative UI: AI models draw working interfaces right inside the chat, line by line as they write. Zero dependencies, MIT.",
   "type": "module",
   "license": "MIT",

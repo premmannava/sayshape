@@ -540,7 +540,7 @@ describe("show_interface with --widget-dir", () => {
     expect(page.content[0]!.text).toMatch(/cdn\.jsdelivr\.net/);
   });
 
-  it("gives these clients behavior and decks, which the CDN page can't draw, and passes the settings through", async () => {
+  it("gives these clients behavior, which the CDN page can't draw, and decks, and passes the settings through", async () => {
     setBehavior(true);
     setScenes(true);
     const rule = 'state n=0 running=true\ncard\n  every 1s if={running} do=inc:n\n  stat label="n" value={n}\n  button "Pause" on=toggle:running\n';
@@ -557,10 +557,10 @@ describe("show_interface with --widget-dir", () => {
     const deckFile = await file(await show(c, { spec: deck }));
     expect(deckFile).toContain("S.coreComponents");
     expect(deckFile).toContain("https://cdn.example.com/l.png");
-    // The CDN page (no --widget-dir) still refuses both, as before.
+    // The CDN page (no --widget-dir) still refuses behavior; its pinned engine draws decks.
     const cdn = await connect(undefined, false);
     expect((await show(cdn, { spec: rule })).content[0]!.text).toMatch(/Unknown element "every"/);
-    expect((await show(cdn, { spec: deck })).content[0]!.text).toMatch(/can't show slide decks yet/);
+    expect((await show(cdn, { spec: deck })).content[0]!.text).not.toMatch(/can't show slide decks/);
     // The quick start and docs for these clients include behavior too.
     expect((await c.listTools()).tools.find((t) => t.name === "show_interface")!.description).toMatch(/every/);
     expect((await cdn.listTools()).tools.find((t) => t.name === "show_interface")!.description).not.toMatch(/\bevery 1s\b/);

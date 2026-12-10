@@ -25,12 +25,12 @@
     "subfolder": "mcp"
   },
   "websiteUrl": "https://premmannava.github.io/sayshape/",
-  "version": "0.8.3",
+  "version": "1.0.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "sayshape-mcp",
-      "version": "0.8.3",
+      "version": "1.0.0",
       "transport": {
         "type": "stdio"
       }

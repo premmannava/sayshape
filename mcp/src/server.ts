@@ -58,7 +58,7 @@ import { PRESSES_SAVED, PRESSES_SAVED_RESULT, widgetFailedText, widgetFixLead, W
 import { adapterSource, type WidgetHostName } from "./widget-hosts";
 import { loadPackedEngine, type PackedEngine } from "./widget-engine";
 
-export const VERSION = "0.8.3";
+export const VERSION = "1.0.0";
 
 /**
  * SayShape's logo, for clients and directories that show a server's icon (the MCP Registry,
@@ -147,11 +147,6 @@ function adaptiveOptions(textOnly: boolean, fileMode: boolean): GuideOptions {
     ...(layoutFirstOn ? { layoutFirst: true } : {}),
   };
 }
-
-/** What a text-only client is told in place of a page when the spec is a deck. */
-const PAGE_DECK_TEXT = "The deck is written correctly, but this app can't show slide decks yet, so there is no page to open. Tell the person it needs a chat app that draws SayShape views.";
-/** Whether a spec uses the deck element. */
-const usesDeck = (spec: string): boolean => /^\s*deck\b/m.test(spec);
 
 /**
  * --behavior: turn experimental behavior on (off by default): `every` rules
@@ -784,12 +779,7 @@ export function createServer(opts: ServerOptions): McpServer {
       // Docs for the lines that went wrong; an emit: line needs no element docs to fix.
       const failing = elementsOnLines(spec, [...parsed.errors, ...parsed.warnings].filter((d) => !isHarmless(d)));
       if (failing.length) notes.push(`\nDocs for ${failing.join(", ")}:\n${elementGuide(registry, failing).text}`);
-      // The page's pinned engine (PAGE_ENGINE_VERSION, kept two weeks behind releases) has no slides, so a deck gets a plain
-      // sentence instead of a page that can't draw it. Once that version has slides, this goes.
-      // A widget file carries this server's own engine, slides included, so a deck is fine there.
-      const deckOnly = textOnly && !fileMode && toFix === 0 && usesDeck(spec);
-      const withPage = textOnly && !fileMode && toFix === 0 && !deckOnly;
-      if (deckOnly) notes.push(PAGE_DECK_TEXT);
+      const withPage = textOnly && !fileMode && toFix === 0;
       // The conversation's colors, else the operator's (--colors, --accent); the page works out light and dark itself.
       if (withPage) notes.push(fenced(fallbackPage({ spec, title, scenes: scenesOn, colors: colors.length ? colors : (opts.view?.colors ?? null), imageHosts })));
       let widget = "";
@@ -819,8 +809,7 @@ export function createServer(opts: ServerOptions): McpServer {
         }
       }
       const said = [describeCheck(check, textOnly, fileMode, widget), ...notes].join("\n");
-      // A deck has no page to draw in colors, so there is nothing to keep up.
-      if (textOnly) return text(deckOnly ? said : said + colorLine);
+      if (textOnly) return text(said + colorLine);
       return {
         content: [{ type: "text", text: said + colorLine }],
         structuredContent: {

@@ -106,7 +106,7 @@ Then ask for something that moves or can be pressed: *"Draw a traffic light I ca
 - **`--logo <https url>`** draws a small logo in the bottom left corner of every slide. The address must be https with a plain host; the host is added to `--image-hosts` (and to the view's content security policy), so it loads. It works on its own.
 - **Files.** While a deck is showing, and where the chat app lets views download files (and not with `--no-save-image`), the download button saves a **PDF** and a second button saves a **PowerPoint file**, one page per slide (up to 60). Each page is a picture of the slide as the engine draws it, after anything the person changed, so the file looks exactly like the chat and can't be edited. Nothing is sent to the model.
 - **Present.** Where the chat app has a full-screen mode, a Present button shows the deck at the largest size that fits, and puts it back.
-- **Text-only clients get a sentence, not a page.** Their page loads an engine pinned at least two weeks behind releases (`PAGE_ENGINE_VERSION`, see [releasing](../docs/releasing.md#the-engine-version-the-text-only-page-loads)), which has no slides yet. So `show_interface` checks the deck as usual and answers with one plain sentence: the deck is written correctly, but this app can't show slide decks yet, and the person needs a chat app that draws SayShape views. A server started with `--widget-dir` is the exception: its file carries this server's own engine, so a deck draws there.
+- **Text-only clients get a page too.** Their page loads an engine pinned at least two weeks behind releases (`PAGE_ENGINE_VERSION`, see [releasing](../docs/releasing.md#the-engine-version-the-text-only-page-loads)), which draws slides, so a deck gets a page like any other interface. It has no PDF or PowerPoint buttons; those are in the view.
 
 ### Images
 
@@ -322,7 +322,7 @@ To give Claude, ChatGPT and other chat apps a permanent HTTPS address, run the H
 Start it with an exact version, never `@latest`, so what runs is what you checked:
 
 ```bash
-npx -y sayshape-mcp@0.8.3 --http --host 0.0.0.0 --trust-proxy
+npx -y sayshape-mcp@1.0.0 --http --host 0.0.0.0 --trust-proxy
 ```
 
 | | |

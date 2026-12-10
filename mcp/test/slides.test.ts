@@ -32,10 +32,11 @@ describe("slide decks in the MCP server", () => {
     expect((r as { structuredContent: { toFix: number } }).structuredContent.toFix).toBe(0);
   });
 
-  it("give a text-only client a plain sentence, not a page that can't draw a deck", async () => {
+  it("give a text-only client a page for a deck, now that the page's pinned engine has slides", async () => {
     const said = textOf(await show({}));
-    expect(said).toMatch(/can't show slide decks yet/);
-    expect(said).not.toMatch(/<html|<script/i);
+    expect(said).not.toMatch(/can't show slide decks/);
+    expect(said).toMatch(/<html/i);
+    expect(said).toMatch(/cdn\.jsdelivr\.net\/npm\/sayshape@/);
   });
 
   it("take a logo for every slide, and allow its host like any image host", () => {
