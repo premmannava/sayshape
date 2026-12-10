@@ -47,3 +47,12 @@ describe("table text cells", () => {
     expect(geo(ui).rows[0]!.cells[1]!.more).toBe("closed");
   });
 });
+
+describe("table number cells", () => {
+  it("never cut a number in a column sized to fit it, beside a text column", () => {
+    // 12,500 measures a rounding error over its room once the padding is taken off again.
+    const ui = render(`state q=[{a: 1, revenue: 12500}]\ntable items=q\n  table-column field=a\n  table-column field=revenue format=number`, { width: 600 });
+    expect(geo(ui).rows[0]!.cells[1]!.lines).toEqual(["12,500"]);
+    expect(ui.text()).toContain("12,500");
+  });
+});

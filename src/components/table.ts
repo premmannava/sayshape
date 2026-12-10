@@ -565,7 +565,9 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     const key = usable[i] ? keys[i]! : null;
     const selectable = bindable && key !== null;
     const cells = texts[r]!.map((full, ci) => {
-      const room = columns[ci]!.w - 2 * pad;
+      // Half a pixel of slack, as for headers: a column sized to its widest value is that width plus
+      // padding, and taking the padding off again can leave it a rounding error short, cutting "12,500".
+      const room = columns[ci]!.w - 2 * pad + 0.5;
       // Only text wraps; numbers keep to one line (their column is never narrower than they are).
       const badge = badges[r]![ci], n = numbers[r]![ci], col = columns[ci]!;
       let more: TableCell["more"];
