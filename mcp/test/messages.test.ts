@@ -32,14 +32,15 @@ describe("view helpers", () => {
     }
   });
 
-  it("sends the details as silent context, with nothing visible in the chat, when the client takes context", () => {
+  it("posts a short line in the chat, with the details as context, when the client takes both", () => {
     const state = { product: "laptop", price: 1200 };
     const d = eventDelivery({ message: true, updateModelContext: true }, "confirm_laptop", undefined, state);
-    expect(d).toEqual({ context: eventMessage("confirm_laptop", undefined, state) });
+    // The visible line makes the model answer straight away; the context carries everything else.
+    expect(d).toEqual({ context: eventMessage("confirm_laptop", undefined, state), message: "Confirm laptop" });
     expect(d!.context).toContain('"price":1200');
   });
 
-  it("sends only a short visible line when the client takes messages alone, never the state", () => {
+  it("sends only a short visible line when the client takes messages alone, and silent context when it takes context alone", () => {
     const state = { qty: 2, secret: "x" };
     expect(eventDelivery({ message: true }, "count", 100, state)).toEqual({ message: "Count: 100" });
     expect(eventDelivery({ updateModelContext: true }, "save", undefined, state)).toEqual({ context: eventMessage("save", undefined, state) });

@@ -392,12 +392,6 @@ app.onteardown = async () => {
   return {};
 };
 
-/**
- * Send an event to the model. When the client allows both, the details go in
- * as model context (not shown in the chat) and the conversation shows only a
- * short line like "Confirm laptop", which also makes the model answer straight
- * away. The context is sent first, so it is there when the model answers.
- */
 /** Opens an https address through the host, which shows it in a new tab outside the sandbox. */
 async function openAddress(url: string): Promise<void> {
   try {
@@ -408,6 +402,12 @@ async function openAddress(url: string): Promise<void> {
   }
 }
 
+/**
+ * Send an event to the model. When the client allows both, the details go in
+ * as model context (not shown in the chat) and the conversation shows only a
+ * short line like "Confirm laptop", which also makes the model answer straight
+ * away. The context is sent first, so it is there when the model answers.
+ */
 async function deliver(name: string, value: Value | undefined, state: Record<string, Value>): Promise<void> {
   const caps = app.getHostCapabilities();
   const plan = eventDelivery({ message: !!caps?.message, updateModelContext: !!caps?.updateModelContext }, name, value, state);
@@ -419,8 +419,8 @@ async function deliver(name: string, value: Value | undefined, state: Record<str
     }
     if (plan.message !== undefined) {
       const r = await app.sendMessage({ role: "user", content: content(plan.message) });
-      // Says only what the host confirmed: some hosts place the message in the box for the person to send.
-      sayshape?.notify(r?.isError ? "Couldn't add that to the chat" : "Added to the chat");
+      // The message showing in the chat is confirmation enough; only a failure needs saying.
+      if (r?.isError) sayshape?.notify("Couldn't add that to the chat");
     } else {
       sayshape?.notify("Saved for the assistant's next reply");
     }
