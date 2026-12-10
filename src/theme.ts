@@ -565,22 +565,74 @@ function followAccent(from: Theme["colors"], to: Theme["colors"], patch: Partial
 }
 
 /**
- * A color as red, green, blue and alpha, from #rgb, #rrggbb, #rrggbbaa or
- * rgb()/rgba() (what browsers give back for a resolved CSS color), or null.
+ * A color as red, green, blue (0–255) and alpha, or null. Reads #rgb, #rrggbb,
+ * #rrggbbaa, rgb()/rgba() (what browsers give back for a resolved CSS color),
+ * and hsl()/hsla(), oklch() and oklab(), which design systems now write their
+ * tokens in (shadcn's are oklch). Colors outside sRGB are clipped into it.
  */
 export function parseColor(v: string): [number, number, number, number] | null {
   const s = v.trim().toLowerCase();
-  let m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(s);
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(s);
   if (m) {
     const h = m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join("") : m[1]!;
     const n = (i: number) => parseInt(h.slice(i, i + 2), 16);
     return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
   }
-  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(s);
-  if (!m) return null;
-  const a = m[4] === undefined ? 1 : m[4].endsWith("%") ? Number(m[4].slice(0, -1)) / 100 : Number(m[4]);
-  const out: [number, number, number, number] = [Number(m[1]), Number(m[2]), Number(m[3]), a];
+  const fn = /^(rgba?|hsla?|oklch|oklab)\(([^()]*)\)$/.exec(s);
+  if (!fn) return null;
+  // Both syntaxes: "1, 2, 3, 0.5" and "1 2 3 / 50%".
+  const parts = fn[2]!.trim().split(/\s*[/,]\s*|\s+/);
+  if (parts.length !== 3 && parts.length !== 4) return null;
+  const alpha = parts[3] === undefined ? 1 : cssNumber(parts[3], 1);
+  const rgb = toRgb(fn[1]!, parts[0]!, parts[1]!, parts[2]!);
+  if (alpha === null || !rgb) return null;
+  const out: [number, number, number, number] = [...rgb, Math.min(1, Math.max(0, alpha))];
   return out.every((x) => Number.isFinite(x)) ? out : null;
+}
+
+/** A CSS number, angle in degrees, percentage (100% is `full`) or `none` (0); null for anything else. */
+function cssNumber(t: string, full: number): number | null {
+  if (t === "none") return 0;
+  const m = /^(-?(?:\d+\.?\d*|\.\d+))(%|deg)?$/.exec(t);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return m[2] === "%" ? (n / 100) * full : n;
+}
+
+/** The three channels of an rgb, hsl, oklch or oklab color as sRGB 0–255, or null. */
+function toRgb(kind: string, x: string, y: string, z: string): [number, number, number] | null {
+  if (kind.startsWith("rgb")) {
+    const r = cssNumber(x, 255), g = cssNumber(y, 255), b = cssNumber(z, 255);
+    return r === null || g === null || b === null ? null : [r, g, b];
+  }
+  if (kind.startsWith("hsl")) {
+    const h = cssNumber(x, 360), sat = cssNumber(y, 1), l = cssNumber(z, 1);
+    if (h === null || sat === null || l === null) return null;
+    // CSS Color 4's hsl-to-rgb.
+    const f = (n: number) => {
+      const k = (((n + h / 30) % 12) + 12) % 12;
+      return 255 * (l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+    };
+    return [f(0), f(8), f(4)];
+  }
+  const L = cssNumber(x, 1);
+  const p = cssNumber(y, 0.4), q = cssNumber(z, kind === "oklch" ? 360 : 0.4);
+  if (L === null || p === null || q === null) return null;
+  const a = kind === "oklch" ? p * Math.cos((q * Math.PI) / 180) : p;
+  const b = kind === "oklch" ? p * Math.sin((q * Math.PI) / 180) : q;
+  // OKLab to linear sRGB (Björn Ottosson's matrices), clipped, then the sRGB curve.
+  const l3 = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m3 = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s3 = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const encode = (linear: number) => {
+    const c = Math.min(1, Math.max(0, linear));
+    return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  };
+  return [
+    encode(4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3),
+    encode(-1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3),
+    encode(-0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3),
+  ];
 }
 
 /** a mixed toward b by t (0 = a, 1 = b), as #rrggbb; null if either isn't an opaque color. */

@@ -7,7 +7,7 @@
  * The engine is created once, in an effect (so never on the server), and
  * destroyed in that effect's cleanup (so React's StrictMode double mount
  * leaves exactly one). Everything else a prop can change is applied to that
- * engine: a new spec, streaming text, a theme. Handlers are read through a
+ * engine: a new spec, streaming text, data, a theme. Handlers are read through a
  * ref, so passing a new inline function never resubscribes anything.
  */
 import {
@@ -30,6 +30,13 @@ export type SayShapeEngineOptions = Omit<SayShapeOptions, "components">;
 export interface SayShapeProps {
   /** The spec. A new string replaces the screen, keeping state unless `resetStateOnChange`. */
   spec: string;
+  /**
+   * Your app's own values, by state name (`{ orders: rows }`), for the spec to
+   * read (`table items=orders`). Given to the engine before the first spec is
+   * drawn, so a table never draws empty first; a key whose value changes (by
+   * identity) is set again. Taking a key away leaves its last value.
+   */
+  data?: Readonly<Record<string, unknown>>;
   /** Reset state to the spec's initial values whenever `spec` changes. Default false. */
   resetStateOnChange?: boolean;
   /**
@@ -70,13 +77,15 @@ interface Live {
   text: string | null;
   streaming: boolean;
   theme: Theme | "auto" | undefined;
+  /** The value last set for each data key. */
+  data: Map<string, unknown>;
 }
 
 // useLayoutEffect warns when rendered on a server (React 18); nothing runs there anyway.
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function SayShapeImpl(props: SayShapeProps, ref: Ref<Engine>): ReactElement {
-  const { spec, resetStateOnChange = false, streaming = false, theme, options, components, className, style } = props;
+  const { spec, data, resetStateOnChange = false, streaming = false, theme, options, components, className, style } = props;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const live = useRef<Live | null>(null);
@@ -84,10 +93,10 @@ function SayShapeImpl(props: SayShapeProps, ref: Ref<Engine>): ReactElement {
   // The latest handlers and creation-time inputs, so the effects below can have no dependencies on them.
   const handlers = useRef<Handlers>(props);
   const creation = useRef({ theme, options, components });
-  const latest = useRef({ spec, streaming, resetStateOnChange });
+  const latest = useRef({ spec, data, streaming, resetStateOnChange });
   useIsoLayoutEffect(() => {
     handlers.current = props;
-    latest.current = { spec, streaming, resetStateOnChange };
+    latest.current = { spec, data, streaming, resetStateOnChange };
   });
 
   // One engine per mount: made here, destroyed in the cleanup. StrictMode runs
@@ -98,7 +107,7 @@ function SayShapeImpl(props: SayShapeProps, ref: Ref<Engine>): ReactElement {
     const { theme: t, options: o, components: c } = creation.current;
     const initialTheme = t ?? o?.theme;
     const engine = new Engine(canvas, { ...o, components: c ?? coreComponents, ...(initialTheme !== undefined ? { theme: initialTheme } : {}) });
-    const state: Live = { engine, text: null, streaming: false, theme: initialTheme };
+    const state: Live = { engine, text: null, streaming: false, theme: initialTheme, data: new Map() };
     live.current = state;
 
     const off = [
@@ -109,7 +118,8 @@ function SayShapeImpl(props: SayShapeProps, ref: Ref<Engine>): ReactElement {
       engine.on("notify", (e) => handlers.current.onNotify?.(e)),
       engine.on("render", (e) => handlers.current.onRender?.(e)),
     ];
-    // The spec the engine starts with is whatever the props say now.
+    // The data and spec the engine starts with are whatever the props say now: data first, so nothing draws without it.
+    applyData(state, latest.current.data, o?.onWarning);
     applySpec(state, latest.current.spec, latest.current.streaming, latest.current.resetStateOnChange);
 
     return () => {
@@ -121,6 +131,12 @@ function SayShapeImpl(props: SayShapeProps, ref: Ref<Engine>): ReactElement {
 
   // The forwarded ref gets the engine (null until it exists, and again after unmount).
   useImperativeHandle(ref, () => live.current?.engine as Engine);
+
+  // Before the spec's effect, so a new answer's spec and its rows arrive together.
+  useIsoLayoutEffect(() => {
+    const state = live.current;
+    if (state) applyData(state, data, creation.current.options?.onWarning);
+  }, [data]);
 
   useIsoLayoutEffect(() => {
     const state = live.current;
@@ -143,6 +159,26 @@ function SayShapeImpl(props: SayShapeProps, ref: Ref<Engine>): ReactElement {
       <canvas ref={canvasRef} style={{ display: "block" }} />
     </div>
   );
+}
+
+/**
+ * Set each data key whose value changed. A value that can't be data (a
+ * function, a cycle) or a name the spec derives is a warning, never a throw,
+ * so one bad key doesn't take the page down with it.
+ */
+function applyData(live: Live, data: Readonly<Record<string, unknown>> | undefined, onWarning: ((m: string) => void) | undefined): void {
+  if (!data) return;
+  for (const [key, value] of Object.entries(data)) {
+    if (live.data.has(key) && live.data.get(key) === value) continue;
+    live.data.set(key, value);
+    try {
+      live.engine.state.set(key, value as Parameters<Engine["state"]["set"]>[1]);
+    } catch (e) {
+      const m = `data "${key}" wasn't set: ${e instanceof Error ? e.message : String(e)}`;
+      if (onWarning) onWarning(m);
+      else if (typeof console !== "undefined") console.warn(`SayShape: ${m}`);
+    }
+  }
 }
 
 /**

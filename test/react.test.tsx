@@ -198,3 +198,51 @@ describe("<SayShape>", () => {
     expect(destroyed).toHaveLength(0);
   });
 });
+
+describe("data", () => {
+  const TABLE = `table items=orders\n  table-column field=id\n`;
+  const ROWS = [{ id: 1 }, { id: 2 }];
+
+  it("is in state before the spec is first drawn, so nothing warns about a missing list", () => {
+    const ref = createRef<Engine>();
+    const warnings: string[] = [];
+    render(<SayShape ref={ref} spec={TABLE} data={{ orders: ROWS }} options={{ onWarning: (m) => warnings.push(m) }} />);
+    const engine = engineOf(ref);
+    engine.renderNow();
+    expect(engine.state.get("orders")).toEqual(ROWS);
+    expect(engine.diagnostics.filter((d) => /orders/.test(d.message))).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("sets a key again only when its value changes, and keeps one engine", () => {
+    const ref = createRef<Engine>();
+    const { rerender } = render(<SayShape ref={ref} spec={TABLE} data={{ orders: ROWS }} />);
+    const engine = engineOf(ref);
+    const set = vi.spyOn(engine.state, "set");
+    rerender(<SayShape ref={ref} spec={TABLE} data={{ orders: ROWS }} />);
+    expect(set).not.toHaveBeenCalled();
+    const next = [{ id: 3 }];
+    rerender(<SayShape ref={ref} spec={TABLE} data={{ orders: next }} />);
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(engine.state.get("orders")).toEqual(next);
+    expect(engineOf(ref)).toBe(engine);
+  });
+
+  it("warns instead of throwing for a value that can't be data", () => {
+    const ref = createRef<Engine>();
+    const warnings: string[] = [];
+    render(<SayShape ref={ref} spec={TABLE} data={{ bad: () => 1, orders: ROWS }} options={{ onWarning: (m) => warnings.push(m) }} />);
+    expect(warnings.some((m) => /data "bad" wasn't set/.test(m))).toBe(true);
+    expect(engineOf(ref).state.get("orders")).toEqual(ROWS);
+  });
+
+  it("gives a StrictMode remount's engine the data too", () => {
+    const ref = createRef<Engine>();
+    render(
+      <StrictMode>
+        <SayShape ref={ref} spec={TABLE} data={{ orders: ROWS }} />
+      </StrictMode>,
+    );
+    expect(engineOf(ref).state.get("orders")).toEqual(ROWS);
+  });
+});
