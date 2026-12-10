@@ -34,6 +34,7 @@ export function Counter() {
 | Prop | What it does |
 |---|---|
 | `spec` | The spec text. A new string replaces the screen and keeps state, unless `resetStateOnChange`. The same string again does nothing. |
+| `data` | Your app's own values by state name, such as query rows (`{ orders: rows }`), for the spec to read. See [Your app's data](#your-apps-data). |
 | `resetStateOnChange` | Reset state to the spec's initial values whenever `spec` changes. Default `false`. |
 | `streaming` | Treat `spec` as text still arriving. See [Streaming from a model](#streaming-from-a-model). |
 | `theme` | A `Theme`, or `"auto"` to follow light and dark mode. Changing it restyles the running engine. |
@@ -49,6 +50,16 @@ export function Counter() {
 ```
 
 Handlers are kept in a ref, so a new inline function on every render never resubscribes anything or recreates the engine.
+
+## Your app's data
+
+Pass rows your app already has with `data`, rather than copying them into the spec:
+
+```tsx
+<SayShape spec={"table items=orders\n  table-column field=id label=\"Order\""} data={{ orders: rows }} />
+```
+
+The values are set before the spec is first drawn, so a table or chart never draws empty and never warns that `orders` isn't a list. A key is set again when its value changes (compared by identity, so keep the same array between renders, with `useMemo` if it's built during render); taking a key away leaves its last value. A value that can't be data (a function, a cycle) is skipped with a warning (`options.onWarning`, or the console), never thrown. It's the same as `ref.current.state.set(key, value)` ([Lists](../language.md#lists)), at the right moment.
 
 ## Streaming from a model
 

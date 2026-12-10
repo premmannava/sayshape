@@ -25,6 +25,8 @@ card
       text "{money(p.price)}" align=right
 ```
 
+In React, pass the same values as the component's `data` prop (`<SayShape spec={spec} data={{ products }} />`): they're set before the spec is first drawn, so a list never shows empty first.
+
 What your app passes is copied into plain, frozen SayShape data. Functions, class instances and cycles are refused with a clear error, so a spec can only ever see data, never your objects. Values your app sets are never replaced by a `state` line in the spec.
 
 When a model writes a spec that reads host data, tell the parser and the model client which names your app supplies (`knownNames` for `parse`, `stateNames` for `generateSpec`), so reading them isn't reported as an unknown name.

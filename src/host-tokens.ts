@@ -8,7 +8,8 @@
  *
  * Tokens come from the host app, never from a spec, and become an ordinary
  * Theme (SayShape's own token names), so every element follows them. Values
- * that aren't plain colors, lengths or font stacks are ignored, and text
+ * that aren't plain colors, lengths or font stacks are ignored (colors with
+ * a console warning), and text
  * colors that wouldn't read on the background (WCAG AA) are corrected. With
  * no chart palette, the series colors are worked out from the accent, spaced
  * apart in hue so neighbors stay distinct, and kept at 3:1 against the
@@ -55,11 +56,24 @@ export function isHostTokens(v: unknown): v is HostTokens {
 const AA = 4.5;
 const GRAPHIC = 3;
 
-/** A plain color (#rgb, #rrggbb, rgb()) that's opaque, or undefined. */
+/** Colors already warned about, so a host reading its tokens again on every theme change warns once. */
+const warned = new Set<string>();
+
+/**
+ * An opaque color the host gave (hex, rgb(), hsl(), oklch(), oklab()), as
+ * #rrggbb; undefined when left out. One that can't be read is left out too,
+ * with a warning, so a host whose colors all vanish finds out why.
+ */
 function color(v: unknown): string | undefined {
-  if (typeof v !== "string") return undefined;
-  const c = parseColor(v);
-  return c && c[3] === 1 ? v.trim() : undefined;
+  if (v === undefined) return undefined;
+  const c = typeof v === "string" ? parseColor(v) : null;
+  if (c && c[3] === 1) return hex(c[0], c[1], c[2]);
+  const text = String(v);
+  if (!warned.has(text) && typeof console !== "undefined") {
+    warned.add(text);
+    console.warn(`SayShape: host color "${text.slice(0, 60)}" was ignored: ${c ? "it isn't opaque" : "it isn't a color SayShape reads"}. Give an opaque hex, rgb(), hsl(), oklch() or oklab() color, with var() already worked out (getComputedStyle).`);
+  }
+  return undefined;
 }
 
 /** A font stack that can't break out of the canvas font string. */
