@@ -36,6 +36,10 @@
   "types": "./dist/types/index.d.ts",
   "unpkg": "./dist/sayshape.global.js",
   "jsdelivr": "./dist/sayshape.global.js",
+  "sideEffects": [
+    "./dist/element.js",
+    "./dist/sayshape.global.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
