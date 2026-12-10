@@ -33,7 +33,7 @@ import { DEFAULT_PRESET, resolveTheme } from "../../playground/appearance/preset
  * than the one that checked the spec, so a brand-new element can be skipped
  * on the page. The server's check still catches every mistake a model makes.
  */
-export const PAGE_ENGINE_VERSION = "0.1.1";
+export const PAGE_ENGINE_VERSION = "0.7.0";
 export const PAGE_CDN = "https://cdn.jsdelivr.net/npm";
 export const engineScriptUrl = (file: "sayshape.global.js", version = PAGE_ENGINE_VERSION) =>
   `${PAGE_CDN}/sayshape@${version}/dist/${file}`;

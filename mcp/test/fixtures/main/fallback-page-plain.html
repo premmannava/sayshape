@@ -17,7 +17,7 @@ canvas { display: block; max-width: 100%; }
 </head>
 <body>
 <main><canvas id="view" aria-label="An interface drawn by SayShape"></canvas><p id="note" hidden></p></main>
-<script src="https://cdn.jsdelivr.net/npm/sayshape@0.1.1/dist/sayshape.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sayshape@0.7.0/dist/sayshape.global.js"></script>
 <script>
 (function () {
   var spec = "state days=2\ncard\n  text \"Weekend hike\" style=title\n  stat label=\"Days\" value={days}\n  button \"Add day\" on=inc:days\n";
@@ -25,7 +25,7 @@ canvas { display: block; max-width: 100%; }
   if (!S) {
     var note = document.getElementById("note");
     // A failed script can't tell a missing version from no connection, so say both.
-    note.textContent = "The SayShape engine (sayshape@0.1.1) didn't load from cdn.jsdelivr.net, so this interface can't be drawn. Either there's no internet connection, or that version isn't available from the CDN yet.";
+    note.textContent = "The SayShape engine (sayshape@0.7.0) didn't load from cdn.jsdelivr.net, so this interface can't be drawn. Either there's no internet connection, or that version isn't available from the CDN yet.";
     note.hidden = false;
     return;
   }

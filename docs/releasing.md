@@ -49,8 +49,6 @@ At each release, before step 1: set `PAGE_ENGINE_VERSION` to the newest `sayshap
 
 The page also needs `extendTheme` from that build: with brand colors it lays the accent and chart series the server worked out over `lightTheme` and `darkTheme` (`mcp/src/fallback.ts`), and falls back to the plain themes without it. 0.1.1 has it.
 
-Slide decks are the visible case of that trade-off. The pinned build predates `deck` and `slide`, so for a deck `show_interface` writes a plain sentence in place of a page (`deckOnly` and `PAGE_DECK_TEXT` in `mcp/src/server.ts`). Once `PAGE_ENGINE_VERSION` is a release that includes slides, delete `deckOnly` and the sentence, so decks get a page like any other interface.
-
 The trade-off: the page can draw with an engine one release older than the server that checked the spec, so an element added in the newest release may not draw on the page yet.
 
 ### The engine inside the widget file
@@ -75,6 +73,12 @@ Check it: `curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io
 ## Breaking changes
 
 Each release that breaks importers says so here, with the migration, so the release notes and the code agree.
+
+In 1.0.0:
+
+- **Internal names are no longer exported.** From `sayshape`: `tokenizeLine`, `runActions`, `layoutTree`, `boxAt`, `walkBoxes`, `isVisible`, `Inspector`, `DrawCall`, `humanize`, `REPORT_EXAMPLE`, `FIGURE_OPS`, `CHART_KINDS`, `COMPACT_EXAMPLE_ORDER`, `WorkedExampleName`, `capabilityElements`, `sceneElements`, `USE_PREFIX`, `DEFAULT_ASK`, `TopicProblem`, `ALWAYS_EXPOSED`, `themeFromCSS`, `smallControlOf`, `seriesFromAccent`, `NESTED_CARD`, `MAX_LAYOUT_PROBLEMS`, `LOOK_PROPS`, `lookOptions`, `LookProp`, `CanvasMeasurer`, `MonoMeasurer`, `ROLES`, `accessibleKey`, `noAccessibility`, `noTextLayer` and the `components` namespace. From `sayshape/model`: `planText`, `plannerInstructions`, `sectionInstructions`, `SpecFilter` and `readUseLine`. Use `coreComponents` for the elements, `ui.inspector` for the inspector, `accessibility: "off"` and `selectText: false` for the hidden layers, and `themeFromTokens` for host colors. Nothing in the spec language changed.
+- **What stays stable from here** is in [engine.md](engine.md#what-stays-stable). Writing your own elements and the experimental parts aren't covered yet.
+- **The MCP server's text-only page loads sayshape 0.7.0** (was 0.1.1), so slide decks get a page there instead of a sentence.
 
 In 0.8.0:
 

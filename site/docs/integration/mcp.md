@@ -89,7 +89,7 @@ The public server reads only the specs it's sent and keeps nothing between reque
 To run it yourself, start it on a host that puts its own HTTPS proxy in front, such as Google Cloud Run or Render, with an exact version:
 
 ```bash
-npx -y sayshape-mcp@0.8.3 --http --host 0.0.0.0 --trust-proxy
+npx -y sayshape-mcp@1.0.0 --http --host 0.0.0.0 --trust-proxy
 ```
 
 On Cloud Run, [`deploy/cloud-run/Dockerfile`](https://github.com/premmannava/sayshape/tree/main/deploy/cloud-run/Dockerfile) does this. Your address is then your host's address plus `/mcp`, such as `https://your-domain.example/mcp`; add it the same way. The [server's README](https://github.com/premmannava/sayshape/tree/main/mcp#host-it-publicly) explains each flag, the rate limit, the health check at `/`, and what the server logs. Don't add `--data` there: on a public address it would let anyone read the whole database, so the server refuses it.
@@ -176,7 +176,7 @@ Ask for a presentation and the model writes a [`deck`](../language/slides) of sl
 
 Where the chat app can download files, the toolbar saves a deck as a **PDF** or a **PowerPoint file**, with a page per slide. Each page is a picture of the slide as the engine draws it, so the file looks exactly like the chat, and nothing in it can be edited. In chat apps that can show full screen, **Present** fills the screen with the deck.
 
-Coding agents and other text-only clients get no page for a deck. The page they would be given loads an engine from a CDN that is kept a couple of weeks behind the newest release, so it cannot draw slides yet. Instead the model gets the usual check of its spec and a plain sentence saying the deck is written correctly but this app can't show it, so it can tell the person to use a chat app that draws SayShape views. (A server started with `--widget-dir` carries its own engine in the file it writes, so decks work there.) The [server's README](https://github.com/premmannava/sayshape/tree/main/mcp#slide-decks) has the details.
+Coding agents and other text-only clients get a page for a deck, like any other interface: it loads an engine from a CDN that is kept a couple of weeks behind the newest release, which draws slides. The PDF and PowerPoint buttons are only in the view. The [server's README](https://github.com/premmannava/sayshape/tree/main/mcp#slide-decks) has the details.
 
 ## Compared with the website
 
