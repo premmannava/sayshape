@@ -121,12 +121,12 @@ export const scatter: ChartKindDef = {
     items.forEach((item, i) => {
       const x = numberAt(item, input.x), y = numberAt(item, input.y);
       if (x === null || y === null) { gaps++; return; }
-      const label = labelField && isRecord(item) ? labelOf(fieldOf(item, labelField)) : `Item ${i + 1}`;
+      const label = labelField && isRecord(item) ? labelOf(fieldOf(item, labelField), labelField) : `Item ${i + 1}`;
       const size = sizeField ? numberAt(item, sizeField) : null;
-      const group = groupField && isRecord(item) ? labelOf(fieldOf(item, groupField)) : "";
+      const group = groupField && isRecord(item) ? labelOf(fieldOf(item, groupField), groupField) : "";
       // The name drawn beside the dot: label= if given, else a name or label field the item has.
       const nameField = labelField || (isRecord(item) && ["name", "label"].find((f) => typeof fieldOf(item, f) === "string") || "");
-      const name = nameField && isRecord(item) ? labelOf(fieldOf(item, nameField)) : "";
+      const name = nameField && isRecord(item) ? labelOf(fieldOf(item, nameField), nameField) : "";
       raw.push({ name, label, x, y, size, group });
     });
     if (gaps) ctx.warn?.(`${where}: ${gaps} of ${items.length} items have no number in ${input.x} or ${input.y}, so they aren't drawn`);

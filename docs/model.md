@@ -344,6 +344,23 @@ prompt.cacheKey; // a fingerprint of the cached part: if it changes between requ
 
 `prompt.stable` is the cached part, `prompt.variable` the per-request part and `prompt.text` both. Measured through OpenRouter with a different user on each request, the marked forms let Claude Haiku 5.5 read the whole guide from the cache on the second request (5,541 of 5,574 input tokens) and GPT-6 Luna on every request after its first; a single plain system text was reused only when it repeated exactly. Give lasting instructions as `instructions` (or `guide.notes`, not both), and keep anything personal or dated in `context`, so the cached part stays the same for every user.
 
+#### Check a spec before showing it
+
+When the model writes SayShape through a tool call, check it on your server and send any problems back in the tool's result, so the model fixes them in the same turn. `parse` runs in Node; pass the names of the data your app will supply as `knownNames`. Send back everything `needsFix` picks out, not only errors: a broken expression such as `first(rows, 'revenue')` is a warning, because the element still draws, but its value comes out empty. The few warnings `needsFix` lets through change nothing on screen (an unknown prop or stray text that was ignored).
+
+```ts
+import { coreComponents, needsFix, parse, Registry } from "sayshape";
+
+const registry = new Registry(coreComponents);
+
+function checkSpec(spec: string, dataNames: string[]) {
+  const problems = parse(spec, registry, { knownNames: dataNames }).diagnostics.filter(needsFix);
+  return problems.length
+    ? { ok: false, fix: problems.map((d) => `line ${d.line}: ${d.message}`) }
+    : { ok: true };
+}
+```
+
 Send the user's choices back to the model with `emit` actions, passing `result.messages` as `history` to continue the conversation:
 
 ```ts

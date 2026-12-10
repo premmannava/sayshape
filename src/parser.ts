@@ -639,6 +639,19 @@ function renamedIn(stack: readonly SayShapeNode[], indent: number, type: string,
   return type;
 }
 
+/** Warnings that change nothing on screen: the parser ignored a prop or some text (the messages below in parse()). */
+const HARMLESS = /has no prop "|is a weight, not a style|doesn't take quoted text; it was ignored/;
+
+/**
+ * Whether a model should be asked to fix this problem before its interface is shown.
+ * Every error does, and so does nearly every warning: a broken expression, a value
+ * outside a prop's choices or a name nothing defines keeps the element but leaves part
+ * of it wrong or empty, so a host that sends back only errors misses those.
+ */
+export function needsFix(d: Diagnostic): boolean {
+  return d.severity === "error" || !HARMLESS.test(d.message);
+}
+
 export function parse(src: string, registry: Registry, opts: ParseOptions = {}): ParseResult {
   if (!opts.presets || !HAS_PRESET.test(src)) return parseSpec(src, registry, opts);
   if (opts.partial) {
