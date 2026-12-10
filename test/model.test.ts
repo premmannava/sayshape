@@ -1,7 +1,8 @@
 import { render } from "../src/testing";
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { generateSpec, sayShapeLineTest, ModelError, SpecFilter, streamChat, tidySpec, type ChatMessage } from "../src/model";
+import { generateSpec, sayShapeLineTest, ModelError, streamChat, tidySpec, type ChatMessage } from "../src/model";
+import { SpecFilter } from "../src/model/clean";
 import { Registry } from "../src/registry";
 import { fakeModel, type Reply } from "./fake-model";
 

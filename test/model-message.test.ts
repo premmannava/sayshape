@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { generateAdaptive, generateSpec, sayShapeLineTest, SpecFilter } from "../src/model";
+import { generateAdaptive, generateSpec, sayShapeLineTest } from "../src/model";
+import { SpecFilter } from "../src/model/clean";
 import { Registry } from "../src/registry";
 import { fakeModel } from "./fake-model";
 
