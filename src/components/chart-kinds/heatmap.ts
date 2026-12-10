@@ -109,8 +109,8 @@ export const heatmap: ChartKindDef = {
     const picked: Array<{ row: number; col: number; value: number | null }> = [];
     let dupes = 0, gaps = 0;
     for (const item of items) {
-      const rowLabel = rowsField && isRecord(item) ? labelOf(fieldOf(item, rowsField)) : "—";
-      const colLabel = isRecord(item) ? labelOf(fieldOf(item, input.x)) : "—";
+      const rowLabel = rowsField && isRecord(item) ? labelOf(fieldOf(item, rowsField), rowsField) : "—";
+      const colLabel = isRecord(item) ? labelOf(fieldOf(item, input.x), input.x) : "—";
       if (!rowIndex.has(rowLabel)) rowIndex.set(rowLabel, rowIndex.size);
       if (!colIndex.has(colLabel)) colIndex.set(colLabel, colIndex.size);
       const row = rowIndex.get(rowLabel)!, col = colIndex.get(colLabel)!;

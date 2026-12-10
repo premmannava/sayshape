@@ -651,9 +651,29 @@ export interface SeriesData {
   gaps: number[];
 }
 
-export function labelOf(v: Value | undefined): string {
+/**
+ * Whether a field's whole numbers are names rather than amounts: years and IDs
+ * (year, fiscal_year, customerid, order_id, orderId). Databases hand these over
+ * as numbers, and 2,012 or 18,529 would read as counts, so they show as written.
+ * Words that end in "id" or "year" but hold amounts (paid, bid, per_year) are left out.
+ */
+export function holdsNameNumbers(field: string | undefined): boolean {
+  if (!field) return false;
+  if (/(?:^|[^A-Za-z])id$|[a-z0-9](?:Id|ID)$/.test(field) || field === "ID") return true;
+  const joined = field.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (/year$/.test(joined)) return !/peryear$/.test(joined);
+  if (joined === "yr" || joined === "fy") return true;
+  return /[a-z]id$/.test(joined) && !/paid$/.test(joined) && !["bid", "mid", "grid", "void", "valid", "solid", "liquid", "fluid", "rapid", "humid", "hybrid", "squid", "android"].includes(joined);
+}
+
+/** A whole number from a field that holds names (holdsNameNumbers) as written, with no thousands commas. */
+export const nameNumberText = (v: number, field: string | undefined): string | null =>
+  Number.isInteger(v) && Math.abs(v) < 1e15 && holdsNameNumbers(field) ? String(v) : null;
+
+/** A category's label. field: where the value came from, so years and IDs keep their digits as written. */
+export function labelOf(v: Value | undefined, field?: string): string {
   if (typeof v === "string") return v;
-  if (typeof v === "number" && isFinite(v)) return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(v);
+  if (typeof v === "number" && isFinite(v)) return nameNumberText(v, field) ?? new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(v);
   if (typeof v === "boolean") return String(v);
   return "—";
 }
@@ -678,7 +698,7 @@ export function chartSeries(items: Value | undefined, x: string, ys: readonly st
       if (v === null) gaps[k]!++;
       return v;
     });
-    return { label: isRecord(item) ? labelOf(fieldOf(item, x)) : "—", values };
+    return { label: isRecord(item) ? labelOf(fieldOf(item, x), x) : "—", values };
   });
   const empty = slots.every((s) => s.values.every((v) => v === null));
   return { slots, gaps, problem: empty ? "no-values" : undefined };

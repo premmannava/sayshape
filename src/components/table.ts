@@ -216,9 +216,9 @@ const GHOST_ROWS = 5;
 
 // ---------------------------------------------------------------- cells
 
-/** A cell's text, and whether the value didn't suit its column (for one warning). cents: false drops .00 from whole money amounts. */
-export function cellText(v: Value | undefined, format: Format, cents = true): { text: string; incompatible: boolean } {
-  return formatValue(v, format, cents);
+/** A cell's text, and whether the value didn't suit its column (for one warning). cents: false drops .00 from whole money amounts; field keeps years and IDs as written. */
+export function cellText(v: Value | undefined, format: Format, cents = true, field?: string): { text: string; incompatible: boolean } {
+  return formatValue(v, format, cents, field);
 }
 
 // ---------------------------------------------------------------- sorting
@@ -440,7 +440,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     badges.push(tones);
     return specs.map((c, ci) => {
       const v = valueAt(item, c.field);
-      const r = cellText(v, c.format, cents[ci]);
+      const r = cellText(v, c.format, cents[ci], c.field);
       if (r.incompatible && isRecord(item)) incompatible++;
       nums.push(isNumericFormat(c.format) && typeof v === "number" ? v : undefined);
       const t = isRecord(item) && c.tone && c.tone !== "sign" ? fieldOf(item, c.tone) : undefined;

@@ -35,7 +35,7 @@ import { getUiCapability, registerAppResource, registerAppTool, RESOURCE_MIME_TY
 import { z } from "zod";
 import { colorEntries, DEFAULT_VIEW_OPTIONS, withViewOptions, type ViewOptions } from "./ui/view-options";
 import { colorList } from "../../playground/appearance/color";
-import { parse } from "../../src/parser";
+import { needsFix, parse } from "../../src/parser";
 import { Registry } from "../../src/registry";
 import { coreComponents } from "../../src/components";
 import { sceneComponents, reviewScenes } from "../../src/components/scene";
@@ -476,13 +476,8 @@ export function checkSpec(spec: string, hostNames: readonly string[] = [], textO
   };
 }
 
-/**
- * Warnings that change nothing on screen: the parser ignored a prop or some text.
- * Every other warning (a bad expression, a value outside a prop's choices, a
- * name nothing defines) leaves part of the interface wrong, so it needs a fix.
- */
-const HARMLESS = /has no prop "|is a weight, not a style|doesn't take quoted text; it was ignored/;
-export const isHarmless = (d: Diagnostic) => d.severity !== "error" && HARMLESS.test(d.message);
+/** A warning that changes nothing on screen (the parser ignored a prop or some text). */
+export const isHarmless = (d: Diagnostic) => !needsFix(d);
 
 /**
  * textOnly: the client can't draw MCP Apps views, so the wording says nothing

@@ -76,7 +76,7 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
     // One number across two dimensions: a row per item, with both of its labels.
     const rowsField = p.str("rows"), y = ys[0] ?? "";
     const list = isList(items) ? items.slice(0, MAX_CHART_ITEMS * 4) : [];
-    const cells = list.filter(isRecord).map((it) => ({ row: labelOf(fieldOf(it, rowsField)), col: labelOf(fieldOf(it, x)), value: numberAt(it, y) }));
+    const cells = list.filter(isRecord).map((it) => ({ row: labelOf(fieldOf(it, rowsField), rowsField), col: labelOf(fieldOf(it, x), x), value: numberAt(it, y) }));
     const known = cells.filter((c) => c.value !== null) as Array<{ row: string; col: string; value: number }>;
     if (!known.length) return figure("No values to show");
     const { hi, lo } = extremes(known.map((c) => ({ label: `${c.row}, ${c.col}`, value: c.value })));
@@ -110,7 +110,7 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
     const dots = list.flatMap((it, i) => {
       const xv = numberAt(it, x), yv = numberAt(it, y);
       if (xv === null || yv === null) return [];
-      return [{ label: labelF && isRecord(it) ? labelOf(fieldOf(it, labelF)) : `Item ${i + 1}`, x: xv, y: yv, size: sizeF ? numberAt(it, sizeF) : null, group: groupF && isRecord(it) ? labelOf(fieldOf(it, groupF)) : "" }];
+      return [{ label: labelF && isRecord(it) ? labelOf(fieldOf(it, labelF), labelF) : `Item ${i + 1}`, x: xv, y: yv, size: sizeF ? numberAt(it, sizeF) : null, group: groupF && isRecord(it) ? labelOf(fieldOf(it, groupF), groupF) : "" }];
     }).sort((a, b) => a.x - b.x || a.y - b.y);
     if (!dots.length) return figure("No values to show");
     const num = (n: number) => preciseText(n, "number");

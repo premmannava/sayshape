@@ -176,7 +176,7 @@ export const treemap: ChartKindDef = {
         ctx.warn?.(`${where}: a treemap shows shares of a total, and ${labelOf(isRecord(item) ? fieldOf(item, input.x) : undefined)} is below 0. Use kind=waterfall for changes up and down, or filter() out the negatives`);
         return done(say("A treemap can't show negative values"));
       }
-      all.push({ label: isRecord(item) ? labelOf(fieldOf(item, input.x)) : "—", value });
+      all.push({ label: isRecord(item) ? labelOf(fieldOf(item, input.x), input.x) : "—", value });
     }
     if (gaps) ctx.warn?.(`${where}: ${gaps} of ${items.length} items have no number above 0 in ${input.y}, so they aren't drawn`);
     if (!all.length) return done(say("No values above 0 to chart"));

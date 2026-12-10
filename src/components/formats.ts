@@ -3,7 +3,8 @@
  * board and tree can adopt them). One function turns a value into the text a
  * cell shows; nothing here draws or reads the theme.
  *
- * - text: text as is, numbers as 1,200.5, true/false as Yes/No.
+ * - text: text as is, numbers as 1,200.5 (years and IDs as written: 2012,
+ *   18529; see holdsNameNumbers), true/false as Yes/No.
  * - number: 1,200.5. money: $1,200.00 (US dollars).
  * - percent: the value is already a percentage (42 reads 42%), like charts.
  * - compact: 1,250,000 reads 1.25M.
@@ -13,7 +14,7 @@
  */
 import { MONTHS, parseDate } from "../dates";
 import type { Value } from "../types";
-import { formatter } from "./chart-kit";
+import { formatter, nameNumberText } from "./chart-kit";
 
 export const FORMAT_NAMES = ["text", "number", "money", "percent", "date", "compact"] as const;
 export type FormatName = (typeof FORMAT_NAMES)[number];
@@ -53,12 +54,12 @@ export const dateText = (s: string): string | null => {
   return c ? `${MONTHS[c.m - 1]!.slice(0, 3)} ${c.d}, ${c.y}` : null;
 };
 
-/** A value's text in a format, and whether it didn't suit the format (for one warning). */
-export function formatValue(v: Value | undefined, format: FormatName, cents = true): { text: string; incompatible: boolean } {
+/** A value's text in a format, and whether it didn't suit the format (for one warning). field: where it came from, for years and IDs. */
+export function formatValue(v: Value | undefined, format: FormatName, cents = true, field?: string): { text: string; incompatible: boolean } {
   if (v === undefined || v === null) return { text: EMPTY_CELL, incompatible: false };
   if (format === "text") {
     if (typeof v === "string") return { text: v, incompatible: false };
-    if (typeof v === "number") return { text: formatNumber(v, "number"), incompatible: false };
+    if (typeof v === "number") return { text: nameNumberText(v, field) ?? formatNumber(v, "number"), incompatible: false };
     if (typeof v === "boolean") return { text: v ? "Yes" : "No", incompatible: false };
     return { text: EMPTY_CELL, incompatible: true };
   }

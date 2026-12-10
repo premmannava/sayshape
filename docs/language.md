@@ -609,7 +609,7 @@ Lines starting with `#` are ignored.
 SayShape never stops on a mistake. Each problem becomes a diagnostic with a line number:
 
 - **Errors** (unknown element, element in the wrong place, nesting more than 100 levels deep): that line and anything nested under it are skipped.
-- **Warnings** (unknown prop, bad value, broken expression, a name nothing defines, a loop variable outside its `each`): the element still renders, and the bad part is ignored.
+- **Warnings** (unknown prop, bad value, broken expression, a name nothing defines, a loop variable outside its `each`): the element still renders, and the bad part is ignored. A broken expression or an unknown name still leaves part of the element empty, so a host that checks a model's spec should send those back too: `needsFix(diagnostic)` is true for every problem worth fixing ([checking a spec](model.md#check-a-spec-before-showing-it)).
 - **Data warnings** (a chart with no numbers in its field, or whose `items=` can't be worked out; a total or chart that left out values it couldn't read; a slash date that needs its order): found when the screen is laid out with its data, on the line that showed it. The screen still draws, and they go away when the data is fixed.
 
 ```

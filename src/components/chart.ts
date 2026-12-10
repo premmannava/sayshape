@@ -213,7 +213,7 @@ export function pieData(items: Value | undefined, x: string, y: string): PieData
     const value = numberAt(item, y);
     if (value === null) { gaps++; continue; }
     if (value < 0) return { ...base, gaps, problem: "negative" };
-    if (value > 0) all.push({ label: isRecord(item) ? labelOf(fieldOf(item, x)) : "—", value });
+    if (value > 0) all.push({ label: isRecord(item) ? labelOf(fieldOf(item, x), x) : "—", value });
   }
   if (gaps === items.length) return { ...base, gaps, problem: "no-values" };
   const total = all.reduce((t, s) => t + s.value, 0);
