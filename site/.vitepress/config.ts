@@ -126,8 +126,8 @@ export default defineConfig({
     ["meta", { name: "twitter:card", content: "summary_large_image" }],
   ],
   // A shared link previews with the page's own title, description and address, the same title and
-  // description its <title> and meta description use, so the landing page's preview reads "Let your
-  // AI show, not tell". The 404 page has no address of its own: GitHub Pages serves it at whatever
+  // description its <title> and meta description use. The 404 page has no address of its own:
+  // GitHub Pages serves it at whatever
   // missing address was asked for, so it gets no og:url rather than one that points somewhere else.
   // The canonical link tells search engines which address a page goes by; the landing page also
   // describes the project as structured data (schema.org), which search results can show.
