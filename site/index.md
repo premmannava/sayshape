@@ -1,9 +1,9 @@
 ---
 layout: page
 pageClass: landing
-title: Let your AI show, not tell
-titleTemplate: SayShape
-description: Some answers are easier to see than to read. SayShape is an open-source generative UI library that lets your AI answer with screens you can use. Free and MIT licensed.
+title: SayShape – Open-Source Generative UI for AI Chatbots
+titleTemplate: false
+description: Build interactive charts, dashboards, forms and interfaces inside AI chatbots with SayShape. Open-source generative UI library and MCP server with streaming rendering.
 ---
 
 <Landing />
