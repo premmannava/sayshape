@@ -62,6 +62,20 @@ describe("date()", () => {
   ];
   for (const [text, iso] of cases) it(`reads ${JSON.stringify(text)} as ${iso}`, () => expect(val(`date('${text}')`)).toBe(iso));
 
+  it("reads times in minutes only when asked", () => {
+    const cases: Array<[string, number]> = [["2:55", 175], ["1h 30m", 90], ["2h", 120], ["145 min", 145], ["170m", 170], ["50", 50]];
+    for (const [text, n] of cases) expect(val(`num('${text}', 'time')`), text).toBe(n);
+    for (const text of ["1:05:00", "2:75", "abc", "", "h"]) expect(val(`num('${text}', 'time')`), text).toBeNull();
+    expect(val("num('2:55')")).toBeNull();
+  });
+
+  it("says how to read a time plain num() leaves blank", () => {
+    const { value, notes } = collectDataNotes(() => evaluate("num('1h 30m')", store.scope));
+    expect(value).toEqual({ ok: true, value: null });
+    expect(notes.join(" ")).toMatch(/num\(v, 'time'\)/);
+    expect(collectDataNotes(() => evaluate("num('abc')", store.scope)).notes).toEqual([]);
+  });
+
   it("never guesses an ambiguous slash date, and says which argument settles it", () => {
     const { value, notes } = collectDataNotes(() => evaluate("date('03/04/2026')", store.scope));
     expect(value).toEqual({ ok: true, value: null });

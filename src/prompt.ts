@@ -416,7 +416,7 @@ const LIST_OPS = new Set<string>(["add", "remove", "clear"]);
 export const COMMENTARY = "- Commentary for the person goes after the spec as plain sentences; anything that belongs on the screen goes in a text or callout element.";
 
 /** Every guide and the map say this once: real data often holds numbers and dates as text. */
-export const DATA_AS_TEXT = "- Data from the app may hold numbers and dates as text: read them with num('$36,626') and date('9 Jan 2026') (YYYY-MM-DD; month(), quarter(), year() of it), and tidy names with tidy() so they group. Totals and charts already read numbers written as text";
+export const DATA_AS_TEXT = "- Data from the app may hold numbers and dates as text: read them with num('$36,626') and date('9 Jan 2026') (YYYY-MM-DD; month(), quarter(), year() of it), and tidy names with tidy() so they group. Totals and charts already read numbers written as text. Slash dates need their order, date(v, 'mdy') or date(v, 'dmy'), and times like 2:55 or 1h 30m need num(v, 'time') (minutes)";
 
 /** Every guide says this once: rows a model was given go in state, totalled with group(), so a chart can show what each bar is made of. */
 export const ROWS_NOT_TOTALS = "- Given the individual rows (about 50 or fewer), put them in state and total them with group() instead of typing totals: items={group(orders, 'region', 'amount')} x=region y=amount";
