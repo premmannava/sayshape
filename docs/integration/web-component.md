@@ -58,7 +58,7 @@ Boolean attributes are on when present; `streaming="false"` is off. Several prop
 
 To look like part of the page it sits in, give the `theme` property the page's own design tokens: `background`, `surface`, `text`, `textSecondary` (or `textMuted`), `border`, `accent`, `onAccent`, `radius` (px), `fontFamily`, `fontSize` (body text, px), `series` (chart colors) and `dark`. Each is optional. They become an ordinary theme (`themeFromTokens` in `sayshape`), so every element follows them: text that wouldn't reach WCAG AA on the background is darkened or lightened until it does, and with no `series` the chart colors are worked out from the accent, apart in hue and at 3:1 against the background. Colors can be hex, `rgb()`, `hsl()`, `oklch()` or `oklab()`, so a design system's CSS variables (shadcn's are oklch) can be passed as `getComputedStyle` gives them; colors outside sRGB are clipped into it. A color SayShape can't read, such as an unresolved `var(--x)` or a color name, is ignored with one console warning; other values that aren't plain numbers or font stacks are ignored. Set a new object when the page switches between light and dark.
 
-In Angular, bind it like any property (with `CUSTOM_ELEMENTS_SCHEMA` on the component):
+In Angular, bind it like any property (with `CUSTOM_ELEMENTS_SCHEMA` on the component). `[options]` and `[components]` are the exception: Angular sets them after the element connects, too late to be read. [Generative UI in Angular](https://sayshape.dev/docs/integration/angular.html) shows a way around it.
 
 ```html
 <say-shape [spec]="spec" [theme]="portalTokens"></say-shape>
