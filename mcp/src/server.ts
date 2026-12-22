@@ -552,8 +552,14 @@ export interface ServerOptions {
   widgetHost?: { name: WidgetHostName; ignoreAppColors?: boolean };
 }
 
-/** How long after a good interface the same spec again counts as a repeat, not a new request. */
-export const REPEAT_WINDOW_MS = 10 * 60_000;
+/**
+ * How long after a good interface the same spec again counts as a repeat, not a new request. A model that
+ * sends one again to "confirm" it does so in the same turn, within seconds. It is kept short because one
+ * stdio server serves every chat in an app like Claude Desktop, and a call says nothing of which chat it
+ * came from, so a longer window would hide an interface another chat had just asked for. Showing a copy
+ * twice is the lesser harm.
+ */
+export const REPEAT_WINDOW_MS = 2 * 60_000;
 
 /**
  * What makes two calls the same interface: the spec without blank lines or trailing spaces, the datasets it
@@ -626,8 +632,9 @@ export function createServer(opts: ServerOptions): McpServer {
   const hostSource = widgetDir !== undefined && opts.widgetHost ? adapterSource(opts.widgetHost.name, { ignoreAppColors: opts.widgetHost.ignoreAppColors === true }) : undefined;
   const pressesSavedFor = (textOnly: boolean) => fileModeFor(textOnly) && hostSource !== undefined;
   // The last interface shown with nothing to fix. Smaller models often send the same one again
-  // to "confirm" it, which would leave a second copy in the chat. Kept per server, so per
-  // conversation over stdio; the stateless HTTP mode makes a server per request and never repeats.
+  // to "confirm" it, which would leave a second copy in the chat. Kept per server: over stdio
+  // that is every chat the app runs (Claude Desktop shares one process), hence the short
+  // REPEAT_WINDOW_MS; the stateless HTTP mode makes a server per request and never repeats.
   let lastGood: { key: string; at: number } | null = null;
   // --no-model-colors: no colors argument and no note, so the tool is exactly what it was before it existed.
   const modelColors = opts.view?.modelColors !== false;
