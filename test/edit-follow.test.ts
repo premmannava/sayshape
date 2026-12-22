@@ -128,9 +128,11 @@ describe("a spec edit moves what is kept by element id", () => {
     ui.clock.advance(ENTER_MS * 4);
     const box = ui.find("table").box!;
     ui.wheel(box.x + 100, box.y + 40, 0, { deltaX: 120 });
-    const before = offset(ui);
     for (let i = 0; i < 30 && ui.focused?.text !== "Go"; i++) ui.tab();
     expect(ui.focused?.text).toBe("Go");
+    // Read after tabbing: the headers are Tab stops (the table sorts), and focusing one scrolls it into view.
+    const before = offset(ui);
+    expect(before).toBeGreaterThan(0);
     // A derive near the top and a chart near the bottom: one setSpec per edit, nothing drawn between.
     const one = start.replace("\n", `\nderive n={count(rows)}\n`);
     const two = one.replace(`button "Go"`, `chart kind=bar items=rows x=team y=a enter=rise\nbutton "Go"`);

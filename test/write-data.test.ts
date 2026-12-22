@@ -68,7 +68,8 @@ describe("bind= inside each, for every component that binds", () => {
     ["pagination", `pagination bind=r.v pages=3`, "v", 1, "last"],
     ["select", `select items=rows value=name bind=r.v`, "v", "", "pick"],
     ["date-picker", `date-picker bind=r.v`, "v", "", "pick"],
-    ["table", `table items=rows key=name bind=r.v\n      table-column "Name" field=name`, "v", "", "press"],
+    // "last": a row, since the headers (which sort) come first.
+    ["table", `table items=rows key=name bind=r.v\n      table-column "Name" field=name`, "v", "", "last"],
     ["segmented", `segmented bind=r.v options="A,B"`, "v", "A", "last"],
     ["schedule", `schedule items={[{id: "a", start: "09:00", title: "Standup"}]} view=day bind=r.v`, "v", "", "press"],
     ["board", `board items={[{id: "a", stage: "Open", title: "Ticket"}]} stage=stage bind=r.v`, "v", "", "press"],

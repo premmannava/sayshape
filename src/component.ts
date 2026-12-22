@@ -137,6 +137,13 @@ export interface LayoutContext {
    * sits, like a segmented control showing its label among form fields.
    */
   ancestors?(node: SayShapeNode): readonly SayShapeNode[];
+  /**
+   * The expression a derived name is worked out from (derive top={take(sales, 5)}
+   * gives "take(sales, 5)"), or undefined for any other name. For an element
+   * that depends on where its data comes from, like a table showing one page
+   * of a longer list.
+   */
+  derivation?(name: string): string | undefined;
 }
 
 /**
