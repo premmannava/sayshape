@@ -38,12 +38,6 @@ describe("a spec edit moves what is kept by element id", () => {
     expect(offset(ui)).toBe(before);
   });
 
-  it("a scroll offset is dropped when its own line changes", () => {
-    const ui = scrolled(`state rows=[${teams.join(", ")}]\n${TABLE}`);
-    ui.setSpec(`state rows=[${teams.join(", ")}]\n${TABLE.replace("key=id", "key=id total=true")}`);
-    expect(offset(ui)).toBe(0);
-  });
-
   it("keyboard focus stays on the same element, not on one that moved into its old line", () => {
     const ui = render(`button "One" on=emit:one\nbutton "Two" on=emit:two\n`);
     ui.tab();
@@ -82,12 +76,49 @@ describe("a spec edit moves what is kept by element id", () => {
     expect([1, 2, 3, 4].map(twice)).toEqual([2, 3, 4, null]);
   });
 
-  it("a field being typed in closes when its own line changes", () => {
+  it("a field being typed in stays open, focused, when only its own line changes to the same element", () => {
+    const ui = render(`state q=""\ntext "Find a deal"\ninput "Search" bind=q\ntext "Results"\n`);
+    ui.type({ type: "input" }, "fle");
+    ui.setSpec(`state q=""\ntext "Find a deal"\ninput "Find" bind=q\ntext "Results"\n`);
+    expect(ui.sayshape.editing?.node.id).toBe("3:input");
+    expect(ui.focused?.type).toBe("input");
+    ui.type({ type: "input" }, "et");
+    expect(ui.state.q).toBe("fleet");
+  });
+
+  it("and when lines above and below it change too", () => {
+    const ui = render(`state q=""\ntext "Find a deal"\ninput "Search" bind=q\ntext "Results"\n`);
+    ui.type({ type: "input" }, "fle");
+    ui.setSpec(`state q="" n=2\ntext "Find a deal fast"\ninput "Find" bind=q\ntext "Results so far"\nbutton "Go" on=emit:go\n`);
+    expect(ui.sayshape.editing?.node.id).toBe("3:input");
+    ui.type({ type: "input" }, "et");
+    expect(ui.state.q).toBe("fleet");
+  });
+
+  it("a replaced table keeps its scroll offset when it stays a table in the same place", () => {
+    const ui = scrolled(`state rows=[${teams.join(", ")}]\n${TABLE}`);
+    const before = offset(ui);
+    ui.setSpec(`state rows=[${teams.join(", ")}]\n${TABLE.replace("key=id", "key=id total=true")}`);
+    expect(offset(ui)).toBe(before);
+  });
+
+  it("a field being typed in closes when its line becomes another element", () => {
     const ui = render(`state name=""\ninput bind=name label="Name"\n`);
     ui.type({ type: "input" }, "Ada");
-    ui.setSpec(`state name=""\ninput bind=name label="Full name"\n`);
+    ui.setSpec(`state name=""\ntext "Name: {name}"\n`);
     expect(ui.sayshape.editing).toBeNull();
     expect(ui.state.name).toBe("Ada");
+  });
+
+  it("lineShift pairs a changed line with one of the same element at the same depth, in the same place", () => {
+    const one = lineShift(`card\n  input "Search" bind=q\n  text "x"`, `card\n  input "Find" bind=q\n  text "x"`);
+    expect(one(2)).toBe(2);
+    // Another element, another depth, or one line turned into two: changed.
+    expect(lineShift(`card\n  input "S" bind=q`, `card\n  select bind=q options="a,b"`)(2)).toBeNull();
+    expect(lineShift(`card\n  input "S" bind=q\nx`, `card\ninput "S" bind=q\nx`)(2)).toBeNull();
+    // Counted from either end of the changed run: a new line before it doesn't break the pairing.
+    const added = lineShift(`a\ninput "S" bind=q\nz`, `a\ntext "New"\ninput "F" bind=q\nz`);
+    expect(added(2)).toBe(3);
   });
 
   it("edits applied one setSpec at a time keep everything between them, in one parse and one frame", () => {

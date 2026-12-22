@@ -230,10 +230,12 @@ describe("motion: streaming and edits", () => {
     expect(progressOf(ui, "Kept")).toBe(1);
     expect(progressOf(ui, "Also")).toBe(1);
     expect(progressOf(ui, "New")).toBe(0);
-    // A changed line is new.
+    // A line edited into the same element stays at rest; one that becomes another element is new.
     ui.clock.advance(ENTER_MS * 2);
     ui.setSpec(`text "New" enter=scale\ntext "Changed" enter=rise\ntext "Also" enter=fade\n`);
-    expect(progressOf(ui, "Changed")).toBe(0);
+    expect(progressOf(ui, "Changed")).toBe(1);
+    ui.setSpec(`text "New" enter=scale\nbutton "Changed" enter=rise\ntext "Also" enter=fade\n`);
+    expect(ui.entrance({ type: "button" })?.progress).toBe(0);
     expect(progressOf(ui, "Also")).toBe(1);
   });
 
