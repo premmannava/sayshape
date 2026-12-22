@@ -345,7 +345,8 @@ describe("text layer: when it is built", () => {
 
 describe("text layer: long tables", () => {
   const rows = Array.from({ length: 200 }, (_, i) => `{id: "r${i}", name: "Row${i}", qty: ${i}}`).join(", ");
-  const spec = `state rows=[${rows}]\ntable items=rows key=id\n  table-column "Name" field=name\n  table-column "Qty" field=qty\n`;
+  // dress=false: every row drawn at once, rather than the first ones and Show all.
+  const spec = `state rows=[${rows}]\ntable items=rows key=id dress=false\n  table-column "Name" field=name\n  table-column "Qty" field=qty\n`;
 
   it("creates nodes only for the rows in sight", () => {
     const ui = shown(spec, { viewport: { top: 0, bottom: 300 } });

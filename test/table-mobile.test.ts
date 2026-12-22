@@ -105,7 +105,8 @@ table items=rows
 
   it("(b) keeps the header in view over a table taller than the screen, and pressable there", () => {
     const rows = Array.from({ length: 60 }, (_, i) => `{id: ${i}, name: "Item ${i}", qty: ${i}}`);
-    const spec = `state rows=[${rows.join(", ")}] by="" dir="asc"\ntable items=rows sort=by direction=dir\n  table-column "Name" field=name\n  table-column "Qty" field=qty format=number\n`;
+    // dress=false: every row drawn at once, rather than the first ones and Show all.
+    const spec = `state rows=[${rows.join(", ")}] by="" dir="asc"\ntable items=rows sort=by direction=dir dress=false\n  table-column "Name" field=name\n  table-column "Qty" field=qty format=number\n`;
     const ui = render(spec, { width: PHONE, viewport: { top: 900, bottom: 1600 } });
     const g = geo(ui);
     const box = ui.find("table").box!;

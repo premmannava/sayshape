@@ -162,14 +162,17 @@ describe("empty, invalid and oversized data", () => {
 
   it(`shows up to ${MAX_TABLE_ROWS} rows, and a message rather than a cut-off table past that`, () => {
     const rows = (n: number) => `[${Array.from({ length: n }, (_, i) => `{v: ${i}}`).join(", ")}]`;
-    expect(geo(simple(rows(MAX_TABLE_ROWS))).rows).toHaveLength(MAX_TABLE_ROWS);
+    // Every row is laid out: the first few shown, the rest behind Show all (dressing folds long tables).
+    const all = geo(simple(rows(MAX_TABLE_ROWS)));
+    expect(all.rows.length + (all.fold?.hidden.length ?? 0)).toBe(MAX_TABLE_ROWS);
     const ui = simple(rows(MAX_TABLE_ROWS + 1), "key=v bind=pick");
     expect(geo(ui).message).toBe(`Too many rows to show: ${MAX_TABLE_ROWS + 1}, at most ${MAX_TABLE_ROWS}`);
     expect(geo(ui).rows).toEqual([]);
     expect(ui.hits).toEqual([]);
     expect(ui.warnings[0]).toMatch(/Show a page with slice\(\) and pagination/);
     // A page of a longer list works.
-    expect(geo(render(`state rows=${rows(500)}\ntable items={take(rows, 50)}\n  table-column field=v\n`)).rows).toHaveLength(50);
+    const page = geo(render(`state rows=${rows(500)}\ntable items={take(rows, 50)}\n  table-column field=v\n`));
+    expect(page.rows.length + (page.fold?.hidden.length ?? 0)).toBe(50);
   });
 
   it(`shows up to ${MAX_TABLE_COLUMNS} columns`, () => {

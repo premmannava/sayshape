@@ -64,7 +64,7 @@ ELEMENTS (prop=type: ! required, a|b one of these, cond/expr an expression, path
 - chart-band ["text"] from=expr! to=expr! tone=default|muted|accent|good|warn|bad [only in chart] — Under a bar or line chart: a shaded range between two levels, drawn behind the data, such as a healthy range or a target zone.
 - chart-note "text" at=text! [only in chart] — Under a bar or line chart: a marker at one item with a few words, such as a launch or an outage.
 - meter ["text"] value=expr! kind=ring|gauge min=number max=number bands=text good=up|down format=number|money|percent — One number against its range, as a ring or a gauge: progress toward a goal, a score, utilization or a budget used.
-- table ["text"] items=expr! key=name bind=path sort=path direction=path sortable=true|false on=action total=text [holds table-column] — Rows of a list of records, one table-column per field, for things like inventory, orders or expenses.
+- table ["text"] items=expr! key=name bind=path sort=path direction=path sortable=true|false dress=true|false on=action total=text [holds table-column] — Rows of a list of records, one table-column per field, for things like inventory, orders or expenses.
 - table-column ["text"] field=name! format=text|number|money|percent|date|compact align=left|right tone=name bar=true|false [only in table] — One column of a table: its header and the field it shows.
 - compare ["text"] items=expr! name=name pick=text [holds compare-row] — Two to four options side by side with one row per attribute, marking the best value in each row: plans, products or choices to weigh up.
 - compare-row ["text"] field=name! format=text|number|money best=low|high [only in compare] — One row of a comparison: an attribute and the field each option's value comes from.
