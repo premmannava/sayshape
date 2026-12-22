@@ -1,7 +1,7 @@
 <h1 align="center">SayShape: generative UI for AI chatbots</h1>
 
 <p align="center"><b>A free, open-source generative UI library: your AI draws charts, dashboards, forms and tables right inside your own chatbox.</b><br>
-It also works inside Claude, ChatGPT and VS Code, through an MCP server. The interface appears while the model is still writing, and nothing the model writes is ever run as code.</p>
+It also works inside Claude, ChatGPT, Slack and VS Code, through an MCP server. The interface appears while the model is still writing, and nothing the model writes is ever run as code.</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/sayshape"><img src="https://img.shields.io/npm/v/sayshape" alt="npm version"></a>
@@ -25,7 +25,7 @@ It also works inside Claude, ChatGPT and VS Code, through an MCP server. The int
   <b><a href="https://youtu.be/AHwT0vcnILk">Watch the 1-minute video</a></b> ·
   <b><a href="https://sayshape.dev/examples/">Examples</a></b> ·
   <b><a href="https://sayshape.dev/docs/">Docs</a></b> ·
-  <b><a href="https://sayshape.dev/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
+  <b><a href="https://sayshape.dev/docs/integration/mcp">Use it in Claude, ChatGPT or Slack</a></b>
 </p>
 
 ## What you can use it for
@@ -38,15 +38,17 @@ It also works inside Claude, ChatGPT and VS Code, through an MCP server. The int
 
 [See live examples](https://sayshape.dev/examples/), or [try it in your browser](https://sayshape.dev/chat.html) with nothing to install.
 
-## Draw charts and dashboards in Claude, ChatGPT, Cursor and VS Code
+## Draw charts and dashboards in Claude, ChatGPT, Slack, Cursor and VS Code
 
-The SayShape MCP server works in Claude, ChatGPT, VS Code, Cursor and other chat apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps). Ask a question, and the answer is a working interface inside the conversation.
+The SayShape MCP server works in Claude, ChatGPT, Slack, VS Code, Cursor and other chat apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps). Ask a question, and the answer is a working interface inside the conversation.
 
 ```bash
 npx -y sayshape-mcp install
 ```
 
 This finds the AI apps on your computer and adds SayShape to them. Setup for each app, and hosting it for a team, are in [`mcp/README.md`](mcp/README.md#install).
+
+**In Slack:** [add SayShape to your workspace](https://sayshape.dev/docs/integration/mcp#slack), then ask Slackbot for a chart, form or calculator.
 
 Ask for a change and the updated interface appears below, with the values you set kept. This works with the server installed on your computer, in chat apps that support it. It isn't on the hosted server yet: there, the model draws the whole interface again.
 

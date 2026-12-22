@@ -1,9 +1,13 @@
 ---
-title: Charts and dashboards in Claude, ChatGPT and other chat apps
-description: The free SayShape MCP server lets Claude, ChatGPT, Cursor and VS Code draw interactive charts, dashboards, tables and forms inside the conversation.
+title: Charts and dashboards in Claude, ChatGPT, Slack and other chat apps
+description: The free SayShape MCP server lets Claude, ChatGPT, Slack, Cursor and VS Code draw interactive charts, dashboards, tables and forms inside the conversation.
 ---
 
-# Charts and dashboards in Claude, ChatGPT and other chat apps
+<script setup>
+import { ADD_TO_SLACK } from "../../.vitepress/slack";
+</script>
+
+# Charts and dashboards in Claude, ChatGPT, Slack and other chat apps
 
 The SayShape MCP server lets a chat app's own model draw charts, dashboards, tables and forms **inside the conversation**. It's an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) server, so it works in chat apps that support MCP Apps, such as Claude, ChatGPT, VS Code and Goose. Support differs between apps and versions.
 
@@ -50,7 +54,7 @@ You need Node.js 20 or later. In a terminal, run:
 npx -y sayshape-mcp install
 ```
 
-It finds the AI apps on your computer, asks which to set up (all of them, unless you pick), adds SayShape to each, and tells you what it changed and what to do next, usually restarting the app. It knows Claude Desktop, Claude Code, Codex, Cursor, VS Code (with GitHub Copilot) and Antigravity. Claude on the web and ChatGPT [connect to an address instead](#hosted).
+It finds the AI apps on your computer, asks which to set up (all of them, unless you pick), adds SayShape to each, and tells you what it changed and what to do next, usually restarting the app. It knows Claude Desktop, Claude Code, Codex, Cursor, VS Code (with GitHub Copilot) and Antigravity. Claude on the web and ChatGPT [connect to an address instead](#hosted), and [Slack has its own button](#slack).
 
 - **One app:** `npx -y sayshape-mcp install cursor`. The names are `claude-desktop`, `claude-code`, `codex`, `cursor`, `vscode` and `antigravity`.
 - **No question:** add `--yes` to set up every app it finds.
@@ -64,6 +68,7 @@ What you see depends on the app:
 |---|---|---|
 | Claude Desktop, VS Code, Goose and other MCP Apps clients | On your computer | The interface, inside the chat |
 | Claude on the web and phone, ChatGPT | At SayShape's public address, or one you host | The interface, inside the chat |
+| Slack, through Slackbot | At SayShape's public address, or one you host | The interface, inside the chat; on a phone, a tap on **View** opens it |
 | Claude Code, Codex, Antigravity | On your computer | A page the agent publishes or saves for you to open in a browser ([why](#coding-agents)) |
 
 Support differs between apps, versions and plans.
@@ -85,7 +90,24 @@ Add it:
 
 The public server reads only the specs it's sent and keeps nothing between requests ([privacy](/privacy)). Because it keeps nothing, it can't show an updated interface below an earlier one yet: asked for a change, the model draws the whole interface again. It has a rate limit per caller. The address is meant to stay the same; the version behind it moves to each new release, and may change what interfaces look like while SayShape is a prototype.
 
-#### Host your own {#host-your-own}
+### Slack {#slack}
+
+Slackbot can draw SayShape's interfaces in your chat with it.
+
+<p><a :href="ADD_TO_SLACK" target="_blank" rel="noopener"><strong>Add to Slack</strong></a></p>
+
+1. The link opens Slack with SayShape's settings filled in. Pick your workspace, then **Next** and **Create**.
+2. Open **Install App** in the app's settings and install it to the workspace.
+3. In Slack, open **Slackbot**, choose **Apps** under the message box and add SayShape.
+4. Ask for something, and allow the tool when Slackbot asks:
+
+```text
+Use SayShape to make a loan calculator with sliders
+```
+
+It's a Slack app that only connects Slackbot to SayShape's public server: its one permission is `mcp:connect`, so it can't read or post messages. To use [your own server](#host-your-own), change the address under **MCP Servers** in the app's settings.
+
+### Host your own {#host-your-own}
 
 To run it yourself, start it on a host that puts its own HTTPS proxy in front, such as Google Cloud Run or Render, with an exact version:
 

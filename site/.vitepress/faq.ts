@@ -22,7 +22,7 @@ export const FAQ: readonly Faq[] = [
   },
   {
     q: "Which AI apps does it work with?",
-    a: "Run npx -y sayshape-mcp install to add it to Claude Desktop, Claude Code, Cursor, VS Code, Codex or Antigravity on your computer. On Claude on the web or ChatGPT, add https://mcp.sayshape.workers.dev/mcp as a custom connector.",
+    a: "Run npx -y sayshape-mcp install to add it to Claude Desktop, Claude Code, Cursor, VS Code, Codex or Antigravity on your computer. On Claude on the web or ChatGPT, add https://mcp.sayshape.workers.dev/mcp as a custom connector. For Slack, use the Add to Slack button on this page, then ask Slackbot.",
   },
   {
     q: "Can I use it in my own app, with my own model?",
