@@ -10,7 +10,11 @@ export interface Faq {
 export const FAQ: readonly Faq[] = [
   {
     q: "What is SayShape?",
-    a: "SayShape is an open-source generative UI library. Instead of answering in text, your AI answers with a working screen you can use: change a value and the answer updates, without asking again. The screen appears while the AI is still writing it.",
+    a: "SayShape is a free, open-source generative UI library. Instead of answering in text, your AI answers with a working screen you can use: change a value and the answer updates, without asking again. The screen appears while the AI is still writing it.",
+  },
+  {
+    q: "How do I show charts in an AI chatbot?",
+    a: "A model can only write text, so something has to draw the chart. With SayShape, the model writes a few lines describing it, and SayShape draws an interactive chart in your chat while the model is still writing. It works with any model that writes text, in React, Vue, Svelte, Angular or plain JavaScript.",
   },
   {
     q: "Is SayShape free and open source?",
