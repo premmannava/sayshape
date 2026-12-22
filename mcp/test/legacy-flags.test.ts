@@ -14,7 +14,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const VITE_NODE = fileURLToPath(new URL("../node_modules/vite-node/vite-node.mjs", import.meta.url));
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
-const LEGACY = ["--adaptive-guides", "--slides"];
+// --change-chart-shape asked for the chart shape button, which is now on by default.
+const LEGACY = ["--adaptive-guides", "--slides", "--change-chart-shape"];
 
 describe("flags that do nothing still start the server", () => {
   for (const flag of LEGACY) {

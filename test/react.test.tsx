@@ -246,3 +246,16 @@ describe("data", () => {
     expect(engineOf(ref).state.get("orders")).toEqual(ROWS);
   });
 });
+
+const CHART = `state r=[{n: "North", v: 4}, {n: "South", v: 3}]\nchart "Sales" kind=bar items=r x=n y=v`;
+const hasShapeButton = (e: { renderNow(): void; hitRegions: ReadonlyArray<{ detail?: unknown }> }) => { e.renderNow(); return e.hitRegions.some((h) => h.detail === "shape"); };
+
+describe("<SayShape> and the chart shape button", () => {
+  it("is on by default, and options={{ changeChartShape: false }} turns it off", () => {
+    const on = createRef<Engine>(), off = createRef<Engine>();
+    render(<SayShape ref={on} spec={CHART} options={{ width: 600 }} />);
+    render(<SayShape ref={off} spec={CHART} options={{ width: 600, changeChartShape: false }} />);
+    expect(hasShapeButton(engineOf(on))).toBe(true);
+    expect(hasShapeButton(engineOf(off))).toBe(false);
+  });
+});

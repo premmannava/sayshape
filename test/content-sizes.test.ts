@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
 import type { ChartGeometry } from "../src/components/chart-kit";
 import { plotHeight } from "../src/components/chart-kit";
+import { shapeButtonSize } from "../src/components/chart-shape";
 import { render } from "./teal";
 import { DEFAULT_SIZES, lightTheme, sizesOf } from "../src/theme";
 import { exampleSpec } from "./examples";
@@ -107,7 +108,12 @@ describe("content sizes for a default host", () => {
     [375, { stat: [97, 142], badge: 22, callout: 98, empty: 202, chart: 174 }],
     [1024, { stat: [54, 116], badge: 22, callout: 98, empty: 202, chart: 268 }],
   ] as const)("lay out as before at %ipx", (width, want) => {
-    const ui = render(CONTENT, { width });
+    // As before with the chart's shape button off; with it on (the default), only the chart grows, by the button's row.
+    const ui = render(CONTENT, { width, changeChartShape: false });
+    const on = render(CONTENT, { width });
+    const t = on.sayshape.theme;
+    expect(on.find("chart").box!.h).toBe(want.chart + shapeButtonSize(t) + t.space.sm);
+    on.destroy();
     const got = {
       stat: ui.findAll("stat").map((f) => f.box!.h),
       badge: ui.find("badge").box!.h,

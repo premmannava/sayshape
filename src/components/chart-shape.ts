@@ -69,9 +69,9 @@ export function clearShape(view: ElementView | undefined): void {
   delete view.shapeFor;
 }
 
-/** The button's side: a title line's height, a little more. */
-export function shapeButtonSize(t: { text: { body: number }; space: { xs: number } }): number {
-  return Math.round(t.text.body * 1.4) + t.space.xs * 2;
+/** The button's side: a title line and the gap under it, so beside a title it adds no height. */
+export function shapeButtonSize(t: { text: { body: number }; space: { sm: number } }): number {
+  return Math.round(t.text.body * 1.4) + t.space.sm;
 }
 
 /** The icon for a shape, drawn turned a quarter for bars across (kind=bar too, where it draws across). */

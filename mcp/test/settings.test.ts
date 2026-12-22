@@ -52,7 +52,7 @@ describe("the server reading the file", () => {
   it("uses every kind of value in a valid file", () => {
     write(JSON.stringify({
       theme: "blue", colors: ["#e4572e", "#2e86ab"], "model-colors": false, "theme-picker": true, "chat-look": false,
-      scene: true, behavior: true, "layout-first": true, "select-text": false, "select-touch": true, "change-chart-shape": true,
+      scene: true, behavior: true, "layout-first": true, "select-text": false, "select-touch": true, "change-chart-shape": false,
       "image-hosts": ["cdn.example.com"], logo: "https://cdn.example.com/logo.png", "save-image": false, "copy-text": false,
     }));
     const s = start();
@@ -61,7 +61,7 @@ describe("the server reading the file", () => {
     expect(s.args).toContain("--layout-first");
     expect(s.view).toMatchObject({
       theme: "blue", colors: ["#e4572e", "#2e86ab"], modelColors: false, themePicker: true, chatLook: false,
-      scene: true, behavior: true, selectText: false, selectTouch: true, changeChartShape: true, imageHosts: ["cdn.example.com"],
+      scene: true, behavior: true, selectText: false, selectTouch: true, changeChartShape: false, imageHosts: ["cdn.example.com"],
       logo: "https://cdn.example.com/logo.png", saveImage: false, copyText: false,
     });
   });

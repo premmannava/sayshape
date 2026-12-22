@@ -24,8 +24,8 @@ const scenes = new URLSearchParams(location.search).get("scene") === "1";
 const behavior = new URLSearchParams(location.search).get("behavior") === "1";
 // The experimental device frame (phone and laptop mockups) is off unless asked for too: ?device=1
 const devices = new URLSearchParams(location.search).get("device") === "1";
-// The button that switches a chart's shape (bars to a line) is off unless asked for too: ?shapes=1
-const changeChartShape = new URLSearchParams(location.search).get("shapes") === "1";
+// The button that switches a chart's shape (bars to a line) is on, as in the engine; ?shapes=0 turns it off.
+const changeChartShape = new URLSearchParams(location.search).get("shapes") !== "0";
 const sayshape = new SayShape(canvas, { components: [...coreComponents, ...(scenes ? sceneComponents : []), ...(devices ? deviceComponents : [])], imageHosts, behavior, changeChartShape }).expose("sayshape");
 // Scene and behavior samples only work with those on. Slide decks are always on.
 const samples = {

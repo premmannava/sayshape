@@ -342,3 +342,16 @@ describe("<say-shape>", () => {
     expect(document.activeElement).toBe(light);
   });
 });
+
+const CHART = `state r=[{n: "North", v: 4}, {n: "South", v: 3}]\nchart "Sales" kind=bar items=r x=n y=v`;
+const hasShapeButton = (e: { renderNow(): void; hitRegions: ReadonlyArray<{ detail?: unknown }> }) => { e.renderNow(); return e.hitRegions.some((h) => h.detail === "shape"); };
+
+describe("<say-shape> and the chart shape button", () => {
+  it("is on by default, and options = { changeChartShape: false } turns it off", async () => {
+    const on = mount({}, { spec: CHART, options: { width: 600 } });
+    const off = mount({}, { spec: CHART, options: { width: 600, changeChartShape: false } });
+    await flush();
+    expect(hasShapeButton(on.engine!)).toBe(true);
+    expect(hasShapeButton(off.engine!)).toBe(false);
+  });
+});

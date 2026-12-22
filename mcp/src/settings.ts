@@ -68,7 +68,7 @@ export const SETTINGS: Setting[] = [
   onOff("layout-first", "Features", "ask models to write the layout first, so interfaces draw while written", false, "--layout-first", ""),
   onOff("select-text", "Features", "words can be selected, copied and found with Ctrl+F", true, "", "--no-select-text"),
   onOff("select-touch", "Features", "a long press on a touch screen selects a word", false, "--select-touch", "--no-select-touch"),
-  onOff("change-chart-shape", "Features", "a button on charts to switch their shape, such as bars to a line", false, "--change-chart-shape", ""),
+  onOff("change-chart-shape", "Features", "a button on charts to switch their shape, such as bars to a line", true, "", "--no-change-chart-shape"),
   { key: "image-hosts", group: "Images", kind: "hosts", about: "the only hosts images may load from (a list), or none", flags: ["--image-hosts", "--no-image-hosts"], fallback: `well-known sites (${COMMON_IMAGE_HOSTS.length})` },
   { key: "logo", group: "Images", kind: "url", about: "an https image in the corner of every slide of a deck", flags: ["--logo"], fallback: "none" },
   onOff("save-image", "Buttons", "the Save image button", true, "", "--no-save-image"),

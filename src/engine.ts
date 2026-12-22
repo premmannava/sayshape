@@ -166,7 +166,8 @@ export interface SayShapeOptions {
    * touching it: a small button at the chart's top right opens a list of
    * the shapes that suit its data (src/components/chart-shape.ts). The
    * choice is view state, so the spec and the app's state never change.
-   * Default off: charts draw exactly as before.
+   * Default on; false turns it off completely, and charts draw exactly as
+   * they did before it existed.
    */
   changeChartShape?: boolean;
   /**
@@ -747,7 +748,7 @@ export class SayShape {
     const found: Array<{ line: number; message: string }> = [];
     const ctx = createLayoutContext(this.registry, this.theme, this.measurer, scope, (m) => this.layoutWarning(m), this.today, (n) => lv.isLoading(n, scopeOf(n, scope)), this.viewOf,
       (node, message) => { if (!lv.isLoading(node, scopeOf(node, scope))) found.push({ line: node.line, message }); },
-      { changeChartShape: !!this.opts.changeChartShape && !this.streaming });
+      { changeChartShape: this.opts.changeChartShape !== false && !this.streaming });
     if (this.opts.bareRootCard) {
       const root = this.parsed.root;
       const top = ctx.visibleChildren(root).filter((n) => !this.registry.get(n.type)?.overlay);

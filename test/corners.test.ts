@@ -55,7 +55,8 @@ const CORNER_OPS = new Set(["arc", "arcTo", "bezierCurveTo", "roundRect"]);
 function fingerprint(theme: Theme): string {
   const h = createHash("sha256");
   for (const spec of SCREENS) {
-    const { ui, paths } = renderPaths(spec, { theme, animate: false, components, width: 480 });
+    // With the chart shape button off, which must draw exactly as before it existed: the hashes were recorded then.
+    const { ui, paths } = renderPaths(spec, { theme, animate: false, components, width: 480, changeChartShape: false });
     h.update(JSON.stringify(paths.filter(([op]) => CORNER_OPS.has(op)).map(([op, ...a]) => [op, a.map(round)])));
     ui.destroy();
   }

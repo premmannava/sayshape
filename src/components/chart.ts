@@ -46,7 +46,8 @@ import type { ComponentDef, LayoutContext, PropReader } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
 import { isBlank } from "../expr";
 import { ellipsize } from "../text";
-import { SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf } from "../theme";
+import { SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf, PHONE_WIDTH } from "../theme";
+import { ICON_TAP } from "./input";
 import type { Box, SayShapeNode, Value } from "../types";
 import { easeOut, paintGhost, staggered } from "../ghost";
 import { themeFont } from "./util";
@@ -1139,7 +1140,11 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     let out = draw(size);
     // A chart showing a message has no button, nor room kept for one.
     if (size && out.g.message) out = draw(0);
-    else if (size) out.g.shapes = { choices, button: { x: box.w - size, y: 0, w: size, h: size }, barAcross: bars.barAcross };
+    else if (size) {
+      // On a phone the engine grows the button's region to a finger's size around its middle: keep that inside the chart.
+      const inset = ctx.screenWidth() < PHONE_WIDTH ? Math.max(0, (ICON_TAP - size) / 2) : 0;
+      out.g.shapes = { choices, button: { x: box.w - size - inset, y: 0, w: size, h: size }, barAcross: bars.barAcross };
+    }
     if (kind === written) for (const w of held) ctx.warn?.(w);
     box.data = out.g;
     box.h = out.h;

@@ -741,8 +741,8 @@ async function start(): Promise<void> {
     // The invisible text layer (selecting, copying by drag, Ctrl/Cmd+F) unless --no-select-text.
     ...(viewOptions.selectText === false ? { selectText: false } : {}),
     ...(viewOptions.selectTouch !== undefined ? { selectTouch: viewOptions.selectTouch } : {}),
-    // A button on charts to switch their shape, with --change-chart-shape.
-    ...(viewOptions.changeChartShape ? { changeChartShape: true } : {}),
+    // A button on charts to switch their shape: the engine's default, off with --no-change-chart-shape.
+    ...(viewOptions.changeChartShape === false ? { changeChartShape: false } : {}),
     theme: faceTheme(theme),
     // The chat app already boxes the view: a card that is the whole interface draws no frame of its own.
     bareRootCard: true,

@@ -417,7 +417,9 @@ export function header(box: { w: number }, kind: Kind, title: string, ctx: Ctx) 
   // The change-shape button sits at the top right: the title wraps short of it, and the plot starts below it.
   const corner = ctx.corner ?? 0;
   const titleLines = title ? wrapText(title, corner ? Math.max(0, box.w - corner - t.space.sm) : box.w, titleFont, m) : [];
-  const top = Math.max(titleLines.length ? titleLines.length * titleLH + t.space.sm : 0, corner ? corner + t.space.sm : 0);
+  // Beside a title the button takes no more height than the title's line and its gap; alone it keeps that gap below it.
+  const titled = titleLines.length ? titleLines.length * titleLH + t.space.sm : 0;
+  const top = corner ? Math.max(titled, titled ? corner : corner + t.space.sm) : titled;
   const base: ChartGeometry = {
     kind, title: titleLines, titleFont, titleLH, labelFont,
     plot: { x: 0, y: top, w: box.w, h: 0 }, ticks: [], zeroY: null, min: 0, max: 0, slots: [], segments: [], seriesSegments: [],

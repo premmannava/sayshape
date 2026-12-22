@@ -38,7 +38,8 @@ table "Gear" items=gear key=id bind=pick sort=by direction=dir
     const n = first(`state sales=[{m: "Jan", v: 1200}, {m: "Feb", v: 900}, {m: "Mar", v: 1600}]
 chart "Revenue" kind=bar items=sales x=m y=v format=money`);
     expect(n).toMatchObject({ role: "figure", roleDescription: "bar chart", name: "Revenue", description: "3 items. Highest: Mar, $1,600. Lowest: Feb, $900." });
-    expect(names(n)).toEqual(["figure", [["table", [
+    // The chart's shape button comes first, where it's drawn (on by default), then the numbers.
+    expect(names(n)).toEqual(["figure", ["button:Change chart shape", ["table", [
       ["row", ["columnheader:m", "columnheader:v"]],
       ["row", ["rowheader:Jan", "cell:$1,200"]],
       ["row", ["rowheader:Feb", "cell:$900"]],
@@ -50,7 +51,8 @@ chart "Revenue" kind=bar items=sales x=m y=v format=money`);
     const n = first(`state s=[{m: "Jan", a: 1, b: 4}, {m: "Feb", a: 3, b: 2}]
 chart "Signups" kind=line items=s x=m y=a,b labels="This year,Last year"`);
     expect(n.description).toBe("2 items. 2 series: This year, Last year. From Jan, 1, to Feb, 3. Highest This year: Feb, 3. Lowest This year: Jan, 1.");
-    expect(n.children[0]!.children[0]!.children.map((c) => c.name)).toEqual(["m", "This year", "Last year"]);
+    const table = n.children.find((c) => c.role === "table")!;
+    expect(table.children[0]!.children.map((c) => c.name)).toEqual(["m", "This year", "Last year"]);
   });
 
   it("pie: the total and the largest share", () => {

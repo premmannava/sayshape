@@ -160,6 +160,14 @@ describe("the widget fragment", () => {
     expect(r.g.__opts.selectText).toBe(false);
   });
 
+  it("leaves the chart shape button to the engine's default (on), and turns it off with --no-change-chart-shape", async () => {
+    const unset = await run(widgetFragment(base({})));
+    expect("changeChartShape" in unset.g.__opts).toBe(false);
+    const off = await run(widgetFragment(base({ changeChartShape: false })));
+    expect(off.failures).toEqual([]);
+    expect(off.g.__opts.changeChartShape).toBe(false);
+  });
+
   it("passes touch selection to the engine only when the operator said so", async () => {
     const unset = await run(widgetFragment(base({})));
     expect("selectTouch" in unset.g.__opts).toBe(false);

@@ -88,10 +88,15 @@ describe("chart kind=scatter", () => {
     expect(chartHoverAt(d, d.plot.x + 1, d.plot.y + 1)).toBeNull();
   });
 
-  it("is never a Tab stop for other kinds", () => {
+  it("is never a Tab stop for other kinds: only their change-shape button is", () => {
     const ui = render(`state s=[{m: "a", v: 1}]\nchart kind=bar items=s x=m y=v\n`);
     ui.tab();
-    expect(ui.focused).toBeNull();
+    expect(ui.mirror.focused).toBe("2:chart|shape");
+    // The button is the chart's one Tab stop: the plot itself never is.
+    expect(ui.hits.filter((h) => h.box.node.type === "chart" && h.focusable).map((h) => h.detail)).toEqual(["shape"]);
+    const off = render(`state s=[{m: "a", v: 1}]\nchart kind=bar items=s x=m y=v\n`, { changeChartShape: false });
+    off.tab();
+    expect(off.focused).toBeNull();
   });
 
   it("is a figure with a summary of how the numbers relate, and the data as a table", () => {

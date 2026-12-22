@@ -104,16 +104,28 @@ const walk = (n: AccessibleNode, out: AccessibleNode[] = []): AccessibleNode[] =
 const figureOf = (ui: Rendered) => walk(ui.accessibility({ full: true })).find((n) => n.role === "figure")!;
 
 describe("the change-shape button", () => {
-  it("is off by default: drawing, regions and the accessibility tree are as before", () => {
-    const on = show(TIME, { on: false });
-    const plain = render("", { width: 600 });
-    plain.set("months", months as unknown as Value);
-    plain.setSpec(TIME);
-    plain.sayshape.renderNow();
-    expect(button(on)).toBeUndefined();
-    expect(on.drawOps).toEqual(plain.drawOps);
-    expect(on.hits.map((h) => [h.box.x, h.box.y, h.box.w, h.box.h, h.detail])).toEqual(plain.hits.map((h) => [h.box.x, h.box.y, h.box.w, h.box.h, h.detail]));
-    expect(on.accessibility()).toEqual(plain.accessibility());
+  it("is on by default", () => {
+    const ui = render(TIME, { width: 600 });
+    ui.set("months", months as unknown as Value);
+    ui.sayshape.renderNow();
+    expect(button(ui)).toBeDefined();
+    expect(walk(ui.accessibility({ full: true })).some((n) => n.name === SHAPE_BUTTON_NAME)).toBe(true);
+  });
+
+  it("changeChartShape: false removes it completely: no button, region, room or screen-reader node", () => {
+    const off = show(TIME, { on: false });
+    expect(button(off)).toBeUndefined();
+    expect(geo(off).shapes).toBeUndefined();
+    expect(walk(off.accessibility({ full: true })).some((n) => n.name === SHAPE_BUTTON_NAME)).toBe(false);
+    // No room kept: the plot starts right under the title, as it did before the button existed.
+    const t = off.sayshape.theme;
+    expect(geo(off).plot.y).toBe(Math.round(t.text.body * 1.4) + t.space.sm + Math.ceil(Math.round(t.text.caption * 1.4) / 2));
+    // Where the button wouldn't show anyway (one shape suits), off and on draw exactly the same.
+    const one = `chart "Shares" kind=bar items=regions x=name y=sales format=percent\n`;
+    const a = show(one, { on: false }), b = show(one);
+    expect(a.drawOps).toEqual(b.drawOps);
+    expect(a.hits.map((h) => [h.box.x, h.box.y, h.box.w, h.box.h, h.detail])).toEqual(b.hits.map((h) => [h.box.x, h.box.y, h.box.w, h.box.h, h.detail]));
+    expect(a.accessibility()).toEqual(b.accessibility());
   });
 
   it("sits at the top right, clear of the title and the plot", () => {

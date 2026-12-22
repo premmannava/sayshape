@@ -180,3 +180,13 @@ describe("sayshape/svelte", () => {
     expect(() => action.destroy()).not.toThrow();
   });
 });
+
+const CHART = `state r=[{n: "North", v: 4}, {n: "South", v: 3}]\nchart "Sales" kind=bar items=r x=n y=v`;
+const hasShapeButton = (e: { renderNow(): void; hitRegions: ReadonlyArray<{ detail?: unknown }> }) => { e.renderNow(); return e.hitRegions.some((h) => h.detail === "shape"); };
+
+describe("sayshape/svelte and the chart shape button", () => {
+  it("is on by default, and options { changeChartShape: false } turns it off", () => {
+    expect(hasShapeButton(use({ spec: CHART, options: { width: 600 } }).engine)).toBe(true);
+    expect(hasShapeButton(use({ spec: CHART, options: { width: 600, changeChartShape: false } }).engine)).toBe(false);
+  });
+});

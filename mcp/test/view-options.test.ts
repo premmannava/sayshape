@@ -42,13 +42,19 @@ describe("view options", () => {
     expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1")).not.toHaveProperty("selectTouch");
   });
 
-  it("turns the chart shape button on with --change-chart-shape, and leaves it out of the tag when off", () => {
+  it("has the chart shape button on by default, off with --no-change-chart-shape, and still accepts --change-chart-shape", () => {
+    // On: nothing in the options or the tag, so the view keeps the engine's default.
     expect(parseViewArgs([])).not.toHaveProperty("changeChartShape");
-    const o = { ...DEFAULT_VIEW_OPTIONS, changeChartShape: true };
-    expect(parseViewArgs(["--change-chart-shape"])).toEqual({ ...o, ...COMMON });
-    expect(encodeViewOptions(o)).toBe("picker=0&theme=system&save=1&copy=1&shapes=1");
-    expect(decodeViewOptions(encodeViewOptions(o))).toEqual(o);
     expect(encodeViewOptions(DEFAULT_VIEW_OPTIONS)).not.toContain("shapes");
+    expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1")).not.toHaveProperty("changeChartShape");
+    const off = { ...DEFAULT_VIEW_OPTIONS, changeChartShape: false };
+    expect(parseViewArgs(["--no-change-chart-shape"])).toEqual({ ...off, ...COMMON });
+    expect(encodeViewOptions(off)).toBe("picker=0&theme=system&save=1&copy=1&shapes=0");
+    expect(decodeViewOptions(encodeViewOptions(off))).toEqual(off);
+    // The old flag asked for what's now the default: accepted, no error, nothing changes.
+    expect(parseViewArgs(["--change-chart-shape"])).toEqual(parseViewArgs([]));
+    // A tag written while it was opt-in (shapes=1) still means on.
+    expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1&shapes=1")).not.toHaveProperty("changeChartShape");
   });
 
   it("says which themes exist when --theme names one it doesn't know", () => {
