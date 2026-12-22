@@ -48,6 +48,8 @@ Changing the spec keeps the state (a counter stays where it was) unless `reset-s
 | `components` | none | The components to register. Default: the core components. Pass `[...coreComponents, ...sceneComponents]` for scenes. |
 | `engine` (read only) | none | The `SayShape` instance, or `null` before the element is connected and after it is removed. |
 
+Charts show a "Change chart shape" button by default ([Changing a chart's shape](../engine.md#changing-a-charts-shape)). To leave it out, pass `options: { changeChartShape: false }`.
+
 `options` and `components` are read once, when the element connects. Set them before you add the element to the page. Changing them afterwards does nothing until the element is removed and added again (a remount).
 
 Boolean attributes are on when present; `streaming="false"` is off. Several property changes in the same task are applied together, in one update.

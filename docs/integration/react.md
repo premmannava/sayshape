@@ -43,6 +43,8 @@ export function Counter() {
 | `onAction` `onChange` `onDiagnostics` `onNavigate` `onNotify` `onRender` | The engine's events: `action`, `change`, `diagnostics`, `navigate`, `notify` and `render`. |
 | `className`, `style` | For the element around the canvas. |
 
+Charts show a "Change chart shape" button by default ([Changing a chart's shape](../engine.md#changing-a-charts-shape)). To leave it out, pass `options: { changeChartShape: false }`.
+
 `options` and `components` are read when the engine is created and never again. To change them, give the component a new `key`, which remounts it:
 
 ```tsx

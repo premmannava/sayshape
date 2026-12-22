@@ -41,6 +41,8 @@ The action puts a canvas inside the element it is used on, and the canvas fills 
 | `onNotify` | `(e) => void` | `{ text }` |
 | `onRender` | `(metrics) => void` | After each frame. |
 
+Charts show a "Change chart shape" button by default ([Changing a chart's shape](../engine.md#changing-a-charts-shape)). To leave it out, pass `options: { changeChartShape: false }`.
+
 `options` and `components` are read once, when the action starts. To change them, recreate the element, for example with `{#key}`:
 
 ```svelte

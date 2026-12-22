@@ -41,6 +41,8 @@ function onAction(e: { name: string; value: unknown }) {
 | `options` | engine options | `animate`, `imageHosts`, `minHeight`, and so on (everything but `components` and `theme`). |
 | `components` | `ComponentDef[]` | Default: the core components. |
 
+Charts show a "Change chart shape" button by default ([Changing a chart's shape](../engine.md#changing-a-charts-shape)). To leave it out, pass `options: { changeChartShape: false }`.
+
 `options` and `components` are read once, when the component mounts. Changing them later does nothing: give the component a new `key` to remount it.
 
 The canvas fills the width of its container, and the engine tracks resizing. Attributes you add (`class`, `style`) go to the wrapping `<div>`.
