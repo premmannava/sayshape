@@ -77,10 +77,10 @@ export interface Showcase {
 }
 
 export const showcases: Showcase[] = [
+  showcase("sales-this-week", "Sales this week", "How did sales go this week?"),
   showcase("weekend-away", "Weekend away", "Find us a place for a weekend away."),
   showcase("cafe-order", "Café order", "I'm at the corner café. What should I get?"),
   showcase("order-tracking", "Order tracking", "Where is my order?"),
-  showcase("sales-this-week", "Sales this week", "How did sales go this week?"),
 ];
 
 /** An everyday example from the gallery, in the default look, following the site's light/dark. */

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * The landing page: a live answer drawing itself in a chat window, how it
- * works in three steps, why it's safe and free, a small gallery of example
- * answers, how to install it, the few lines a developer needs, questions, and
+ * The landing page: a live answer drawing itself in a chat window, a small
+ * gallery of example answers with what SayShape draws in words, how it works
+ * in three steps, why it's safe and free, how to install it, the few lines a developer needs, questions, and
  * a closing call to action. Every screen is the real engine drawing a saved
  * spec (site/examples/home.ts, checked by test/home.test.ts); no model runs here.
  *
@@ -27,6 +27,20 @@ const INSTALL = "npx -y sayshape-mcp install";
 const LIB = "npm install sayshape";
 const PUBLIC_MCP = "https://mcp.sayshape.workers.dev/mcp";
 const APPS = ["Claude", "ChatGPT", "Claude Code", "Cursor", "VS Code", "Codex"];
+// What SayShape draws, in words: the demos are canvases, which search engines and AI assistants can't read.
+const DRAWS = [
+  { what: "Charts", list: "Bar, line, area, stacked, pie, donut, scatter, funnel, waterfall, bullet, heatmap, treemap and Sankey" },
+  { what: "Dashboards", list: "Key numbers, charts and tables on one screen, with filters that update them all" },
+  { what: "Forms", list: "Booking forms, calculators, sliders, date pickers and checklists" },
+  { what: "Diagrams and plans", list: "Flow diagrams, org charts, boards, schedules and timelines" },
+];
+const FRAMEWORKS = [
+  { name: "React", page: "/docs/integration/react.html" },
+  { name: "Vue", page: "/docs/integration/vue.html" },
+  { name: "Svelte", page: "/docs/integration/svelte.html" },
+  { name: "Angular", page: "/docs/integration/angular.html" },
+  { name: "JavaScript", page: "/docs/integration/embedding.html" },
+];
 const ownApp = `import { SayShape, coreComponents } from "sayshape";
 
 const ui = new SayShape(canvas, { components: coreComponents });
@@ -80,8 +94,9 @@ onBeforeUnmount(() => revealer?.disconnect());
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
-        <h1 id="hero-title">Let your AI <em>show</em>, not&nbsp;tell.</h1>
-        <p class="lede">SayShape is an open-source generative UI library. The AI you already use answers with live charts, forms and dashboards right inside the chat, drawn as it writes them.</p>
+        <p class="slogan">Let your AI <em>show</em>, not&nbsp;tell.</p>
+        <h1 id="hero-title">Generative&nbsp;UI for your AI&nbsp;chatbot</h1>
+        <p class="lede">SayShape is a free, open-source library. Your AI answers with live charts, dashboards, forms and tables, drawn right inside the chat as it writes them.</p>
         <div class="actions">
           <a class="btn primary" :href="href('/chat.html')">Try it live <span aria-hidden="true">→</span></a>
           <a class="btn secondary" href="#install">Install</a>
@@ -104,11 +119,28 @@ onBeforeUnmount(() => revealer?.disconnect());
       </ul>
     </section>
 
+    <!-- Examples -->
+    <section class="section" aria-labelledby="examples-title">
+      <div class="head reveal">
+        <p class="eyebrow">Examples</p>
+        <h2 id="examples-title">Charts, dashboards, forms and more</h2>
+        <p class="sub">Each answer below is a few dozen lines a model wrote and SayShape drew. Pick one and try it.</p>
+      </div>
+      <HomeShowcases class="reveal" />
+      <dl class="draws reveal">
+        <div v-for="d in DRAWS" :key="d.what">
+          <dt>{{ d.what }}</dt>
+          <dd>{{ d.list }}</dd>
+        </div>
+      </dl>
+      <p class="after reveal"><a class="more" :href="href('/docs/integration/charts-in-a-chatbot.html')">How to show charts in an AI chatbot →</a></p>
+    </section>
+
     <!-- How it works -->
     <section class="section" aria-labelledby="how-title">
       <div class="head reveal">
         <p class="eyebrow">How it works</p>
-        <h2 id="how-title">From a question to a screen you can use.</h2>
+        <h2 id="how-title">How your AI draws a screen in the chat</h2>
       </div>
       <ol class="steps">
         <li class="step reveal" style="--i: 0">
@@ -140,7 +172,7 @@ onBeforeUnmount(() => revealer?.disconnect());
     <section class="section why" aria-labelledby="why-title">
       <div class="head reveal">
         <p class="eyebrow">Why SayShape</p>
-        <h2 id="why-title">Built to be safe, free and fast.</h2>
+        <h2 id="why-title">Free, open source and safe by design</h2>
       </div>
       <ul class="features">
         <li class="feature reveal" style="--i: 0">
@@ -162,21 +194,11 @@ onBeforeUnmount(() => revealer?.disconnect());
       </ul>
     </section>
 
-    <!-- Examples -->
-    <section class="section" aria-labelledby="examples-title">
-      <div class="head reveal">
-        <p class="eyebrow">Examples</p>
-        <h2 id="examples-title">What your AI could show you.</h2>
-        <p class="sub">Each answer below is a few dozen lines a model wrote and SayShape drew. Pick one and try it.</p>
-      </div>
-      <HomeShowcases class="reveal" />
-    </section>
-
     <!-- Install -->
     <section id="install" class="section" aria-labelledby="install-title">
       <div class="head reveal">
         <p class="eyebrow">Install</p>
-        <h2 id="install-title">Set up in under a minute.</h2>
+        <h2 id="install-title">Add it to Claude, ChatGPT, Cursor or VS&nbsp;Code</h2>
       </div>
       <div class="install-grid">
         <div class="panel reveal" style="--i: 0">
@@ -202,9 +224,11 @@ onBeforeUnmount(() => revealer?.disconnect());
     <section class="section dev" aria-labelledby="dev-title">
       <div class="dev-text reveal">
         <p class="eyebrow">For developers</p>
-        <h2 id="dev-title">Build it into your own app.</h2>
+        <h2 id="dev-title">Add it to your own chatbot or app</h2>
         <p>The engine is one npm package with no dependencies. Pass it your model’s stream and it draws each line as it arrives, then hands your code the actions people take. A spec can’t run code, so a model can’t either.</p>
-        <p><a class="more" :href="href('/docs/integration/embedding.html')">Read the embedding guide →</a></p>
+        <ul class="frameworks" aria-label="Guides by framework">
+          <li v-for="f in FRAMEWORKS" :key="f.name"><a :href="href(f.page)">{{ f.name }}</a></li>
+        </ul>
       </div>
       <div class="code reveal" style="--i: 1">
         <div class="code-bar">
@@ -221,8 +245,8 @@ onBeforeUnmount(() => revealer?.disconnect());
     <!-- FAQ -->
     <section class="section faq" aria-labelledby="faq-title">
       <div class="reveal">
-        <p class="eyebrow">Questions</p>
-        <h2 id="faq-title">Good to know.</h2>
+        <p class="eyebrow">FAQ</p>
+        <h2 id="faq-title">Questions about SayShape</h2>
       </div>
       <div class="faq-list reveal" style="--i: 1">
         <details v-for="item in FAQ" :key="item.q" class="faq-item">
@@ -283,9 +307,10 @@ onBeforeUnmount(() => revealer?.disconnect());
 .home { max-width: var(--ss-content); margin: 0 auto; padding: 0 var(--ss-gutter) 40px; overflow-x: clip }
 
 h1, h2 { margin: 0; font-family: var(--sayshape-display); font-weight: 500; color: var(--vp-c-text-1); text-wrap: balance }
-h1 { font-size: clamp(46px, 5.8vw, 80px); line-height: 1; letter-spacing: -0.03em }
+h1 { font-size: clamp(42px, 5vw, 70px); line-height: 1.02; letter-spacing: -0.03em }
 h2 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1.06; letter-spacing: -0.025em }
-h1 em, h2 em { font-style: italic; color: var(--ss-coral) }
+h1 em, h2 em, .slogan em { font-style: italic; color: var(--ss-coral) }
+.slogan { margin: 0 0 18px; font-family: var(--sayshape-display); font-size: clamp(20px, 1.8vw, 24px); line-height: 1.3; color: var(--vp-c-text-2) }
 h3 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; color: var(--vp-c-text-1) }
 a { color: var(--vp-c-text-1); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px }
 a:hover { text-decoration-color: currentColor }
@@ -328,6 +353,15 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
 .works-label { margin: 0; font-size: 14px; color: var(--vp-c-text-2) }
 .works-list { display: flex; flex-wrap: wrap; gap: 12px 36px; margin: 0; padding: 0; list-style: none }
 .works-list li { font-family: var(--sayshape-display); font-size: 20px; font-weight: 600; color: var(--vp-c-text-1); opacity: 0.72; letter-spacing: -0.01em }
+
+/* What it draws, in words */
+.draws { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin: 40px 0 0 }
+.draws dt { font-size: 17px; font-weight: 600; color: var(--vp-c-text-1) }
+.draws dd { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: var(--vp-c-text-2) }
+.after { margin: 32px 0 0; font-size: 16px }
+.frameworks { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 0; padding: 0; list-style: none }
+.frameworks a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ss-card); box-shadow: inset 0 0 0 1px var(--vp-c-border); font-size: 15px; text-decoration: none }
+.frameworks a:hover { box-shadow: inset 0 0 0 1px var(--vp-c-text-2) }
 
 /* Sections */
 .section { padding-top: clamp(88px, 11vw, 144px) }
@@ -422,7 +456,7 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
   .lede { max-width: 44ch }
   .steps { grid-template-columns: minmax(0, 1fr) }
   .step-art { min-height: 0 }
-  .features { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .features, .draws { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .install-grid { grid-template-columns: minmax(0, 1fr) }
   /* Stacked, the third step comes into view on its own: build its screen straight away. */
   .reveals .step.in .step-art.mini > :nth-child(1) { animation-delay: 0.35s }
@@ -431,14 +465,14 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
 }
 @media (max-width: 560px) {
   .hero { padding-top: 24px; gap: 40px }
-  h1 { font-size: 44px }
+  h1 { font-size: 40px }
   .lede { margin-top: 18px; font-size: 17px }
   .hero .actions { margin-top: 28px }
   .btn { flex: 1 1 auto; justify-content: center }
   .works { flex-direction: column; align-items: flex-start }
   .works-list { gap: 10px 24px }
   .works-list li { font-size: 17px }
-  .features { grid-template-columns: minmax(0, 1fr); gap: 28px }
+  .features, .draws { grid-template-columns: minmax(0, 1fr); gap: 28px }
   .step, .panel { padding: 22px }
   .sub, .dev-text p { font-size: 16px }
   .cmd { padding-left: 16px; gap: 8px }
