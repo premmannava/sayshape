@@ -10,6 +10,8 @@
  * test/fixtures/main/ holds the same two files as they were recorded from
  * main before the colors argument existed. They're never recorded again: a
  * server started with --no-model-colors must still give exactly them.
+ * Both tool fixtures include the explicit destructiveHint=false annotation for
+ * show_interface and sayshape_docs regardless of the color setting.
  * (One exception, on purpose: the two tools files changed when slide decks
  * stopped being behind a flag, which adds deck to the quick start and the docs.
  * Another, on purpose: button's new icon=, size= and fit= props changed the docs

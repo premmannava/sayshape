@@ -52,6 +52,10 @@ describe("SayShape MCP server", () => {
     for (const t of tools) {
       expect(t.annotations?.title, t.name).toBe(t.title);
       expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+      if (t.name === "show_interface" || t.name === "sayshape_docs") {
+        expect(t.annotations?.openWorldHint, t.name).toBe(false);
+        expect(t.annotations?.destructiveHint, t.name).toBe(false);
+      }
     }
   });
 

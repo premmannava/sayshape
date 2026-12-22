@@ -762,7 +762,7 @@ export function createServer(opts: ServerOptions): McpServer {
         : "Returns the props and an example for the SayShape elements you name, and any topics you ask for. " +
           "Ask only for what you're about to use, e.g. elements: [\"chart\", \"table\"]. With nothing named, returns the quick start.",
       inputSchema: docsShape(false),
-      annotations: { title: "SayShape docs", readOnlyHint: true, openWorldHint: false },
+      annotations: { title: "SayShape docs", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
     },
     async ({ elements, topics: names }) => {
       const textOnly = cannotDrawViews(server);
@@ -806,7 +806,7 @@ export function createServer(opts: ServerOptions): McpServer {
             }
           : {}),
       },
-      annotations: { title: "Show an interface", readOnlyHint: true, openWorldHint: false },
+      annotations: { title: "Show an interface", readOnlyHint: true, openWorldHint: false, destructiveHint: false },
       _meta: { ui: { resourceUri: UI_URI } },
     },
     async (args) => {

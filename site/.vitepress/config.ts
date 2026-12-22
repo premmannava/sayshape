@@ -168,7 +168,7 @@ export default defineConfig({
     outline: { level: [2, 3] },
     editLink: { pattern: `${REPO}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
-      message: `Open source under the MIT License. <a href="${BASE}docs/architecture/limitations.html">Status</a> · <a href="${BASE}privacy.html">Privacy</a> · <a href="${REPO}">GitHub</a>`,
+      message: `Open source under the MIT License. <a href="${BASE}docs/architecture/limitations.html">Status</a> · <a href="${BASE}privacy.html">Privacy</a> · <a href="${BASE}terms.html">Terms of Service</a> · <a href="${REPO}">GitHub</a>`,
     },
   },
   markdown: {
