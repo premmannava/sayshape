@@ -41,7 +41,7 @@
 import { LAYER_TYPES, layerValues, paintBands, paintLayers, placeLayers, readLayers, type LayerInput } from "./chart-layers";
 import { chartSemantics } from "./chart-a11y";
 import { chartShape, clearShape, isShape, lineKey, openShapes, paintShapeButton, shapeButtonSize, shapePopup, SHAPE_DETAIL, SHAPES, type ShapeChoice } from "./chart-shape";
-import { BLOCKS, blockBarThickness, blocksChosen, blocksSource, findRow, isBlocksDetail, keyBlocks, layoutBlocks, paintBlocks, pressBlocks, setBlocks, withoutRow } from "./chart-blocks";
+import { BLOCKS, blockBarThickness, blocksChosen, blocksSource, isBlocksDetail, keyBlocks, layoutBlocks, paintBlocks, pressBlocks, setBlocks } from "./chart-blocks";
 import { REVEAL_MS } from "../loading";
 import type { ComponentDef, LayoutContext, PropReader } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
@@ -1141,15 +1141,11 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       blocks = false;
     }
     if (offer && source) choices = [...(choices.length ? choices : [written]), BLOCKS];
-    const taken = blocks && source && view?.blockOut ? findRow(source, view.blockOut - 1) : null;
-    if (blocks && view?.blockOut && !taken) delete view.blockOut;
-    // With a row taken out, its bar is drawn from a copy without it: the data never changes.
-    const drawn = taken && isList(items) ? withoutRow(items, source!, fields[0]!, taken.row.index) : items;
     // Its warnings are held until the drawing is kept, and dropped for a shape a person chose: never a warning about the spec.
     const held: string[] = [];
     const draw = (corner: { w: number; h: number } | undefined, barThickness?: number) => {
       held.length = 0;
-      return chartGeometry(box, { ...ctx, ...(corner ? { corner } : {}), ...(barThickness ? { barThickness } : {}), warn: (w: string) => { held.push(w); } }, p, kind, drawn, x, fields, format, layerKids, line);
+      return chartGeometry(box, { ...ctx, ...(corner ? { corner } : {}), ...(barThickness ? { barThickness } : {}), warn: (w: string) => { held.push(w); } }, p, kind, items, x, fields, format, layerKids, line);
     };
     const size = offer && choices.length > 1 ? shapeButtonSize(ctx.theme) : 0;
     // On a phone the engine grows the button's region to a finger's size around its middle: the button sits far

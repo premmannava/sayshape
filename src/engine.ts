@@ -28,7 +28,8 @@ import { placePopup, POPUP_MARGIN, type PopupState, type Viewport } from "./popu
 import { localToday, parseDate } from "./dates";
 import { parse, type ParseResult } from "./parser";
 import { Registry } from "./registry";
-import { Store } from "./state";
+import { actualScope, Store } from "./state";
+import { PUT_BACK, WHAT_IF, whatIfLine, whatIfNode, whatIfText } from "./components/what-if";
 import { CanvasMeasurer, ellipsize, font as fontString, wrapText } from "./text";
 import { defaultTheme, forcedColorsTheme, isDarkTheme, PHONE_WIDTH, themeFromCSS, type Theme } from "./theme";
 import { applyLook, CHAT_DENSITY, lookKey, type AppliedLook, type Look } from "./look";
@@ -346,6 +347,8 @@ export class SayShape {
   /** The element being dragged, while the pointer is held on one that defines drag. */
   private dragging: HitTarget | null = null;
   focus: HitTarget | null = null;
+  /** A row was just left out: the next layout moves focus to the what-if line's Put back. */
+  private focusPutBack = false;
   pressed: HitTarget | null = null;
   pointer: { x: number; y: number } | null = null;
   /** The element whose tip a tap pinned open, by id, until another press. */
@@ -397,7 +400,7 @@ export class SayShape {
     this.canvas = canvas;
     this.opts = opts;
     this.clock = opts.clock ?? realClock;
-    this.registry = new Registry(opts.components);
+    this.registry = new Registry(opts.components).internal(whatIfLine);
     this.loading = new Loading(this.registry);
     const g = canvas.getContext("2d");
     if (!g) throw new Error("SayShape needs a 2D canvas context");
@@ -750,14 +753,23 @@ export class SayShape {
     const found: Array<{ line: number; message: string }> = [];
     const ctx = createLayoutContext(this.registry, this.theme, this.measurer, scope, (m) => this.layoutWarning(m), this.today, (n) => lv.isLoading(n, scopeOf(n, scope)), this.viewOf,
       (node, message) => { if (!lv.isLoading(node, scopeOf(node, scope))) found.push({ line: node.line, message }); },
-      { changeChartShape: this.opts.changeChartShape !== false && !this.streaming, derived: this.parsed.derived, picture: this.drawingPicture });
+      { changeChartShape: this.opts.changeChartShape !== false && !this.streaming, derived: this.parsed.derived, picture: this.drawingPicture, isLeftOut: this.leftOutCheck() });
     if (this.opts.bareRootCard) {
       const root = this.parsed.root;
       const top = ctx.visibleChildren(root).filter((n) => !this.registry.get(n.type)?.overlay);
       const only = top.length === 1 && top[0]!.type === "card" ? top[0]! : null;
       ctx.bare = (n) => n === only;
     }
-    this.rootBox = ctx.layout(this.parsed.root, 0, 0, width);
+    // While rows are left out for a what if, a line says so first on the screen (components/what-if.ts).
+    const out = this.state.leftOut();
+    const root = out.length ? { ...this.parsed.root, children: [whatIfNode(out), ...this.parsed.root.children] } : this.parsed.root;
+    this.rootBox = ctx.layout(root, 0, 0, width);
+    // Just after a row was taken out, the keyboard goes to the line's Put back, as it went to the chart's own before.
+    if (this.focusPutBack) {
+      this.focusPutBack = false;
+      const line = this.rootBox.children.find((b) => b.node.type === WHAT_IF);
+      if (line) this.focus = { node: line.node, box: line, detail: PUT_BACK };
+    }
     let height = Math.max(this.rootBox.h, this.opts.minHeight ?? 0);
     // An open overlay floats centred in what's in sight. One at a time: if several are open,
     // the first written shows, and the next when it closes.
@@ -1437,15 +1449,17 @@ export class SayShape {
       copy.setSpec(this.source);
       // A chosen shape, blocks with any row taken out, and a table's own sorting (never a selection: a picture has no controls).
       for (const [id, v] of this.views) {
-        const kept = (["blocks", "blocksFor", "blockOut", "sort:c", "sort:d"] as const).filter((k) => v[k] !== undefined);
+        const kept = (["blocks", "blocksFor", "sort:c", "sort:d"] as const).filter((k) => v[k] !== undefined);
         if (v.shape === undefined && !kept.length) continue;
         copy.views.set(id, Object.assign(Object.create(null) as ElementView, v.shape !== undefined ? { shape: v.shape, ...(v.shapeFor !== undefined ? { shapeFor: v.shapeFor } : {}) } : {},
-          // Blocks' keys (chart-blocks.ts): chosen, for which line, and the row taken out; a table's column and direction (table.ts).
+          // Blocks' keys (chart-blocks.ts): chosen, and for which line; a table's column and direction (table.ts).
           ...kept.map((k) => ({ [k]: v[k] }))));
       }
       // Every value, including which screen is showing, before the copy's first frame.
       for (const [key, value] of Object.entries(this.state.snapshot())) copy.state.set(key, value);
       for (const [key, value] of Object.entries(opts.state ?? {})) copy.state.set(key, value);
+      // Rows left out for a what if stay out, and the picture says so.
+      for (const o of this.state.leftOut()) copy.state.leaveOut(o.list, o.row, o.name);
       // The first frame lays everything out and asks for the images it shows.
       copy.renderNow();
       const more = opts.widen === false ? 0 : copy.hiddenWidth();
@@ -1501,6 +1515,33 @@ export class SayShape {
   }
 
   // ---------------------------------------------------------------- notifications
+
+  /**
+   * Leave a row of a list out of the screen as a what if (a chart block's Take out): everything that reads
+   * the list works without it, the list keeps it, and a line at the top says so, read out to screen readers too.
+   */
+  private leaveOut(list: string, row: Value, name: string): void {
+    if (!this.state.leaveOut(list, row, name)) return;
+    this.focusPutBack = true;
+    this.invalidate("layout");
+    this.a11y.announce(whatIfText(this.state.leftOut()));
+  }
+
+  /** Put every row left out back (the line's Put back). */
+  private putBack(): void {
+    if (!this.state.leftOut().length) return;
+    const was = this.focus?.detail === PUT_BACK;
+    this.state.putBack();
+    this.invalidate("layout");
+    this.a11y.announce("Every row is back");
+    if (was) this.focus = null;
+  }
+
+  /** Whether a record is left out: for elements that show every row and mark those (a table). */
+  private leftOutCheck(): ((row: Value) => boolean) | undefined {
+    const out = this.state.leftOut();
+    return out.length ? (row) => out.some((o) => o.row === row) : undefined;
+  }
 
   /** Show a short message over the screen for a few seconds, replacing any current one. */
   notify(text: string): void {
@@ -1618,6 +1659,8 @@ export class SayShape {
     // A region grown for fingers: handlers see the box as drawn.
     const ring = region?.ring;
     const target = local ? { ...screenTarget, box: local.box } : ring ? { ...screenTarget, box: ring } : screenTarget;
+    // A press reads what was drawn (a select's options, a board's cards: lists as the screen shows them, so the
+    // part pressed is the item drawn there); what it writes and the actions it runs reach the actual data.
     return {
       target,
       scope: scopeOf(target.node, this.state.scope),
@@ -1636,6 +1679,8 @@ export class SayShape {
       inState: (value) => findItem(value, this.state.entries()) !== null,
       warn: (message) => this.warnOnce(message),
       relayout: () => this.invalidate("layout"),
+      leaveOut: (list, row, name) => this.leaveOut(list, row, name),
+      putBack: () => this.putBack(),
       focusPart: (detail) => {
         const h = this.hits.find((r) => r.box.node.id === target.node.id && r.detail === detail);
         this.focus = { node: target.node, box: h?.box ?? target.box, detail };
@@ -2078,7 +2123,7 @@ export class SayShape {
     try {
       for (const rule of due) {
         runActions(rule.actions.filter((a) => RULE_OPS.has(a.op)), {
-          scope: this.state.scope,
+          scope: actualScope(this.state.scope),
           functions: RULE_FUNCTIONS,
           set: (path, v) => { if (this.ruleMayWrite(path, v)) this.writePath(root, path, v); },
           warn: (m) => this.warnOnce(m),
@@ -2180,7 +2225,8 @@ export class SayShape {
 
   /** What a node's actions read through: its own copy's names (a scene's each item), then its each's, then state. */
   private scopeFor(node: SayShapeNode, own?: OwnCopy): Scope {
-    const base = scopeOf(node, this.state.scope);
+    // Actions read the actual data: a row left out of the screen is still written, emitted and kept.
+    const base = scopeOf(node, actualScope(this.state.scope));
     if (!own) return base;
     return (name) => { const v = own.scope(name); return v === undefined ? base(name) : v; };
   }

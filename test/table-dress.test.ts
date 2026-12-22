@@ -134,7 +134,8 @@ describe("long tables", () => {
     const before = ui.find("table").box!.h;
     clickDetail(ui, "rows:all");
     expect(geo(ui).rows).toHaveLength(50);
-    expect(geo(ui).fold).toBeUndefined();
+    // The line stays, now to fold them again.
+    expect(geo(ui).fold!.label).toBe("Show fewer");
     expect(ui.find("table").box!.h).toBeGreaterThan(before);
     // The choice is view state: app state is untouched.
     expect(ui.state).toEqual({ pick: "", rows: expect.any(Array) });

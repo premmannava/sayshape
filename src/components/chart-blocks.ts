@@ -4,16 +4,21 @@
  * counted, Blocks splits each bar into the rows it's made of, each block's
  * area its value, the blocks filling the bar exactly (squarify, from the
  * treemap). Hovering or focusing a block tells its name, value and share of
- * the bar; pressing it shows the same under the chart with Take out, which
- * redraws that bar without the row and says so ("Without Harbor", Put back).
+ * the bar; pressing it shows the same under the chart with Take out.
  *
- * Everything here is view state (ctx.view(node)): the data, other charts and
- * totals elsewhere never change. It's offered only when the rows can be
- * traced with certainty (traceGroup in expr.ts) and every bar adds up.
+ * Take out is a "what if" for the whole screen: the row is left out of its
+ * list (Store.leaveOut), so this chart and every figure, chart, table total and
+ * derive line reading that list work as if it weren't there, while the list
+ * itself, the app's state and what's sent to it keep every row. The engine
+ * says so in one line at the top of the screen, with Put back. Take out is
+ * offered only when the rows are a list in state's own records.
+ *
+ * Choosing blocks is view state (ctx.view(node)). It's offered only when the
+ * rows can be traced with certainty (traceGroup in expr.ts) and every bar adds up.
  */
 import type { ElementView, LayoutContext, PaintContext, PressContext } from "../component";
 import type { PartSemantics } from "../a11y/semantics";
-import { fieldOf, isList, isRecord, toData } from "../data";
+import { fieldOf, isList, isRecord } from "../data";
 import { traceGroup } from "../expr";
 import { easeOut } from "../ghost";
 import { accentFillOf, type Theme } from "../theme";
@@ -35,13 +40,15 @@ export const BLOCKS_MS = 500;
 
 const PART = "block:";
 export const TAKE_OUT = "blocks:take";
-export const PUT_BACK = "blocks:back";
 
 /** One row of the list a bar totals. */
 export interface BlockRow { index: number; name: string; value: number }
 
-/** Where a chart's bars come from: for each item (bar), the rows that make it up. */
-export interface BlocksSource { field: string | null; bars: BlockRow[][] }
+/**
+ * Where a chart's bars come from: for each item (bar), the rows that make it up (index: its place in rows),
+ * and the state list rows are the records of, for Take out (null: they can't be taken out).
+ */
+export interface BlocksSource { field: string | null; bars: BlockRow[][]; rows: readonly Value[]; list: string | null }
 
 /** One block as drawn, relative to the chart's box. */
 export interface Block {
@@ -58,7 +65,7 @@ export interface Block {
   id: string;
 }
 
-/** A line under the chart: the chosen block's details, or what's taken out, with its action. */
+/** A line under the chart: the chosen block's details, with Take out when it can be. */
 export interface BlocksLine { text: string; y: number; h: number; action?: { label: string; detail: string; rect: Rect } }
 
 export interface BlocksGeometry {
@@ -67,6 +74,7 @@ export interface BlocksGeometry {
   /** The bars' labels, for the details. */
   labels: string[];
   format: Format;
+  source: BlocksSource;
 }
 
 // ---------------------------------------------------------------- view state
@@ -76,9 +84,9 @@ export function blocksChosen(view: Readonly<ElementView> | undefined, key: numbe
   return view?.blocks === 1 && view.blocksFor === key;
 }
 
-/** Choose blocks (or leave them): a plain chart again forgets what was taken out or chosen. */
+/** Choose blocks (or leave them): a plain chart again forgets what was chosen. Rows taken out stay out: they're the screen's. */
 export function setBlocks(view: ElementView, on: boolean, key: number): void {
-  for (const k of ["blocks", "blocksFor", "blockOut", "blockSel", "blockAt"]) delete view[k];
+  for (const k of ["blocks", "blocksFor", "blockSel", "blockAt"]) delete view[k];
   if (on) {
     view.blocks = 1;
     view.blocksFor = key;
@@ -152,17 +160,7 @@ export function blocksSource(
     if (mine.length > 1) split = true;
     bars.push(mine);
   }
-  return split ? { field: traced.field, bars } : null;
-}
-
-/** The items with a row taken out of its bar: a copy, so the data never changes. */
-export function withoutRow(items: readonly Value[], source: BlocksSource, y: string, row: number): Value {
-  return toData(items.map((item, i) => {
-    const gone = source.bars[i]?.find((r) => r.index === row);
-    if (!gone || !isRecord(item)) return item;
-    const total = fieldOf(item, y);
-    return { ...item, [y]: typeof total === "number" ? total - gone.value : total };
-  }));
+  return split ? { field: traced.field, bars, rows, list: traced.list } : null;
 }
 
 /** A row by its place in the list, and the bar it belongs to. */
@@ -207,20 +205,19 @@ function barBlocks(bar: Rect, rows: readonly BlockRow[], slot: number): Block[] 
 }
 
 /**
- * The blocks of every bar and the lines under the chart. Returns how much
- * taller the chart grows for its lines. `controls` is false in a saved picture:
- * no chosen block's details and no Put back, only what's taken out.
+ * The blocks of every bar and the line under the chart. Returns how much
+ * taller the chart grows for it. `controls` is false in a saved picture: no
+ * chosen block's details.
  */
 export function layoutBlocks(
   g: ChartGeometry, source: BlocksSource, view: Readonly<ElementView> | undefined, format: Format, top: number, width: number,
   ctx: Pick<LayoutContext, "theme" | "measure">, controls: boolean,
 ): { geometry: BlocksGeometry; extra: number } {
   const t = ctx.theme;
-  const out = view?.blockOut ? findRow(source, view.blockOut - 1) : null;
   const blocks: Block[] = [];
   g.slots.forEach((slot, i) => {
     const bar = slot.bar;
-    const rows = (source.bars[i] ?? []).filter((r) => r.index !== out?.row.index);
+    const rows = source.bars[i] ?? [];
     if (bar && rows.length) blocks.push(...barBlocks(bar, rows, i));
   });
   const labels = g.slots.map((s) => s.label);
@@ -236,13 +233,12 @@ export function layoutBlocks(
     });
     y += h;
   };
-  if (out) line(`Without ${out.row.name}`, controls ? { label: "Put back", detail: PUT_BACK } : null);
   const sel = controls && view?.blockSel ? findRow(source, view.blockSel - 1) : null;
-  if (sel && sel.row.index !== out?.row.index) {
+  if (sel) {
     const b = blocks.find((k) => k.row === sel.row.index);
-    if (b) line(`${b.name}: ${detailText(b, labels, format)}`, { label: "Take out", detail: TAKE_OUT });
+    if (b) line(`${b.name}: ${detailText(b, labels, format)}`, source.list ? { label: "Take out", detail: TAKE_OUT } : null);
   }
-  return { geometry: { blocks, lines, labels, format }, extra: lines.length ? y - top : 0 };
+  return { geometry: { blocks, lines, labels, format, source }, extra: lines.length ? y - top : 0 };
 }
 
 /** A block's value and share of its bar, as its tip and details say them. */
@@ -355,7 +351,7 @@ export function paintBlocks(
 
 // ---------------------------------------------------------------- press and keys
 
-/** Pressing a block chooses it (its details and Take out show under the chart); Take out and Put back do what they say. */
+/** Pressing a block chooses it (its details and Take out show under the chart); Take out leaves its row out of the screen. */
 export function pressBlocks(ctx: PressContext, bg: BlocksGeometry): boolean {
   const detail = ctx.target.detail;
   const view = ctx.view(ctx.target.node);
@@ -368,18 +364,13 @@ export function pressBlocks(ctx: PressContext, bg: BlocksGeometry): boolean {
     return true;
   }
   if (detail === TAKE_OUT && view.blockSel) {
-    view.blockOut = view.blockSel;
+    const found = findRow(bg.source, view.blockSel - 1);
+    const row = found && bg.source.rows[found.row.index];
     delete view.blockSel;
     delete view.blockAt;
+    // The engine lays the screen out again, announces it and moves the keyboard to Put back at the top.
+    if (found && row !== undefined && bg.source.list) ctx.leaveOut?.(bg.source.list, row, found.row.name);
     ctx.relayout?.();
-    ctx.focusPart?.(PUT_BACK);
-    return true;
-  }
-  if (detail === PUT_BACK) {
-    delete view.blockOut;
-    ctx.relayout?.();
-    const first = bg.blocks[0];
-    if (first) ctx.focusPart?.(blockDetail(first));
     return true;
   }
   return false;
@@ -401,7 +392,7 @@ export function keyBlocks(ctx: PressContext, bg: BlocksGeometry, key: string): b
 
 /** Whether a region's detail is one of the blocks' own. */
 export const isBlocksDetail = (detail: unknown): boolean =>
-  typeof detail === "string" && (detail.startsWith(PART) || detail === TAKE_OUT || detail === PUT_BACK);
+  typeof detail === "string" && (detail.startsWith(PART) || detail === TAKE_OUT);
 
 // ---------------------------------------------------------------- screen readers
 
@@ -417,13 +408,7 @@ export function blocksParts(bg: BlocksGeometry, view: Readonly<ElementView> | un
   }
   for (const line of bg.lines) {
     parts.push({ detail: `blocks:line:${line.y}`, role: "text", name: line.text });
-    if (line.action) parts.push({ detail: line.action.detail, role: "button", name: `${line.action.label}: ${line.text.split(":")[0]!.replace(/^Without /, "")}` });
+    if (line.action) parts.push({ detail: line.action.detail, role: "button", name: `${line.action.label}: ${line.text.split(":")[0]!}` });
   }
   return parts;
-}
-
-/** What the screen reader's description adds when a row is taken out. */
-export function blocksNote(bg: BlocksGeometry): string {
-  const out = bg.lines.find((l) => l.text.startsWith("Without "));
-  return out ? ` ${out.text}.` : "";
 }

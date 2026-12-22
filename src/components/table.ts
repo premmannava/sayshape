@@ -43,7 +43,8 @@
  *   message replaces the table.
  */
 import type { PartSemantics } from "../a11y/semantics";
-import type { ComponentDef, ElementView, LayoutContext, PaintContext, PressContext, PropReader } from "../component";
+import { PropReader, type ComponentDef, type ElementView, type LayoutContext, type PaintContext, type PressContext } from "../component";
+import { actualScope } from "../state";
 import { fieldOf, isList, isRecord } from "../data";
 import { identifiers } from "../expr";
 import type { TextMeasurer } from "../text";
@@ -163,6 +164,8 @@ export interface TableRow {
   detail: string | null;
   /** Each cell's lines as drawn (wrapped or cut to fit its column), and its text in full. */
   cells: TableCell[];
+  /** Left out of the screen for a what if (a chart block's Take out): kept in sight, faded and struck through, out of the totals. */
+  out?: boolean;
 }
 
 /** The pinned totals row under the rows. */
@@ -205,9 +208,10 @@ export type TableGeometry = {
   /**
    * More than FOLD_OVER rows, dressed: the first FOLD_SHOWN are drawn and the rest
    * wait behind Show all (rect: its line under the frame). The rest are still
-   * laid out in hidden, for screen readers and copied text.
+   * laid out in hidden, for screen readers and copied text. Once open, every row
+   * is drawn and the same line says Show fewer (open, hidden empty).
    */
-  fold?: { total: number; label: string; rect: Rect; hidden: TableRow[] };
+  fold?: { total: number; label: string; rect: Rect; hidden: TableRow[]; open?: boolean };
 };
 
 /**
@@ -315,6 +319,8 @@ function sortDirection(p: PropReader): "asc" | "desc" {
 // back to the list's order. The choice is the person's, so it's view state, never app state.
 const VIEW_SORT_COLUMN = "sort:c";
 const VIEW_SORT_DIRECTION = "sort:d";
+/** How strongly a row left out for a what if is drawn. */
+const LEFT_OUT_ALPHA = 0.45;
 /** Show all pressed on a long table: every row is shown (view state). */
 const VIEW_ALL_ROWS = "rows:all";
 /** The Show all line's part. */
@@ -379,7 +385,8 @@ function keyFromDetail(detail: string): string | number | null {
 
 /** Cut text to fit a width, ending with an ellipsis. */
 function fit(text: string, width: number, font: string, m: TextMeasurer): string {
-  if (m.width(text, font) <= width) return text;
+  // A column sized to its text exactly gets that width back through sums: rounding mustn't cut it ("$12,7…").
+  if (m.width(text, font) <= width + 1e-6) return text;
   let lo = 0, hi = text.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
@@ -451,7 +458,7 @@ function readColumns(node: SayShapeNode, ctx: Pick<LayoutContext, "visibleChildr
   });
 }
 
-function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx: Pick<LayoutContext, "theme" | "measure" | "warn" | "visibleChildren" | "props" | "view" | "ancestors" | "derivation" | "picture">, loading = false): TableGeometry {
+function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx: Pick<LayoutContext, "theme" | "measure" | "warn" | "visibleChildren" | "props" | "view" | "ancestors" | "derivation" | "picture" | "isLeftOut">, loading = false): TableGeometry {
   const t: Theme = ctx.theme, m = ctx.measure;
   const line = box.node.line;
   const warn = (msg: string) => ctx.warn?.(`table on line ${line}: ${msg}`);
@@ -475,7 +482,8 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     return say(`Too many columns: at most ${MAX_TABLE_COLUMNS}`);
   }
 
-  const raw = loading ? undefined : p.expr("items");
+  // Every row of the list, also those left out for a what if: they stay in sight, marked (isLeftOut), out of the totals.
+  const raw = loading ? undefined : ctx.isLeftOut ? new PropReader(box.node, actualScope(p.scope)).expr("items") : p.expr("items");
   if (!loading && p.has("items") && !isList(raw)) warn(`items is not a list. Use a list of records, like items=equipment`);
   const items: readonly Value[] = isList(raw) ? raw : [];
   if (items.length > MAX_TABLE_ROWS) {
@@ -556,10 +564,11 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   // total=: sums of the numeric columns (percent can't be summed), the first cell the label.
   const totalRaw = p.has("total") ? p.str("total").trim() : "";
   const totalLabel = totalRaw === "" || totalRaw === "false" ? null : totalRaw === "true" ? "Total" : totalRaw;
+  const out = order.map((i) => !!ctx.isLeftOut?.(items[i]!));
   const totalTexts = totalLabel === null ? null : specs.map((c, ci) => {
     if (ci === 0) return totalLabel;
     if (!isNumericFormat(c.format) || c.format === "percent") return "";
-    const vals = numbers.map((row) => row[ci]).filter((n): n is number => n !== undefined);
+    const vals = numbers.filter((_, r) => !out[r]).map((row) => row[ci]).filter((n): n is number => n !== undefined);
     return vals.length ? cellText(vals.reduce((a, b) => a + b, 0), c.format, cents[ci]).text : "";
   });
 
@@ -664,7 +673,10 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   // Long dressed tables show their first rows, unless Show all was pressed, it's a saved picture,
   // or the selected row would be out of sight.
   const selectedAt = selectedValue === undefined ? -1 : order.findIndex((i) => usable[i] && keys[i] === selectedValue);
-  const folds = !loading && p.bool("dress", true) && items.length > FOLD_OVER && !view?.[VIEW_ALL_ROWS] && !ctx.picture && selectedAt < FOLD_SHOWN;
+  // Once Show all is pressed the same line says Show fewer, which folds them again.
+  const foldable = !loading && p.bool("dress", true) && items.length > FOLD_OVER && !ctx.picture && selectedAt < FOLD_SHOWN;
+  const unfolded = foldable && !!view?.[VIEW_ALL_ROWS];
+  const folds = foldable && !unfolded;
   const shownRows = folds ? FOLD_SHOWN : Infinity;
   const rows: TableRow[] = order.map((i, r) => {
     const key = usable[i] ? keys[i]! : null;
@@ -710,6 +722,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
       selected: selectable && selectedValue === key,
       detail: selectable ? rowDetail(key) : null,
       cells,
+      ...(out[r] ? { out: true } : {}),
     };
   });
   let totals: TableTotals | undefined;
@@ -728,14 +741,15 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   }
   const emptyH = items.length ? 0 : rowH * 1.5;
   const frame = { x: 0, y: top, w: box.w, h: headerH + rowsH + emptyH + strip };
+  const foldRect = { x: 0, y: frame.y + frame.h, w: box.w, h: cellLH + 2 * t.space.sm };
   const fold = folds
-    ? { total: items.length, label: `Show all ${items.length}`, rect: { x: 0, y: frame.y + frame.h, w: box.w, h: cellLH + 2 * t.space.sm }, hidden: rows.slice(FOLD_SHOWN) }
-    : undefined;
+    ? { total: items.length, label: `Show all ${items.length}`, rect: foldRect, hidden: rows.slice(FOLD_SHOWN) }
+    : unfolded ? { total: items.length, label: "Show fewer", rect: foldRect, hidden: [], open: true } : undefined;
   return {
     ...base,
     frame,
     columns,
-    rows: fold ? rows.slice(0, FOLD_SHOWN) : rows,
+    rows: fold && !fold.open ? rows.slice(0, FOLD_SHOWN) : rows,
     ...(fold ? { fold } : {}),
     ...(totals ? { totals } : {}),
     empty: items.length ? undefined : isList(raw) ? "Nothing to show" : "No data",
@@ -1050,6 +1064,8 @@ function paintTable(box: Box, ctx: PaintContext): void {
       const tone = col.dressed ? null : tableValueTone(cell.full, col.format);
       const x = ox + colX(ci);
       clipped(ci, () => {
+        // A row left out for a what if is faded, its text struck through.
+        if (row.out) g.globalAlpha = base * shown * LEFT_OUT_ALPHA;
         const right = col.align === "right";
         g.textAlign = right ? "right" : "left";
         // Lines sit centred in the row, so a short cell next to a tall one lines up with its middle.
@@ -1067,13 +1083,22 @@ function paintTable(box: Box, ctx: PaintContext): void {
           g.textAlign = "left";
           g.fillText(text, bx + BADGE_PAD, ry + row.h / 2 + 0.5);
           g.font = d.cellFont;
+          if (row.out) g.globalAlpha = base * shown;
           return;
         }
         g.fillStyle = cell.full === EMPTY_CELL ? c.muted : cell.sign ? c[cell.sign] : col.tone === "sign" ? c.ink : tone === "negative" ? c.bad : tone === "positive" ? c.good : c.ink;
         const n = cell.lines.length + (cell.more ? 1 : 0);
         const first = ry + (row.h - n * d.cellLH) / 2;
-        cell.lines.forEach((line, li) => g.fillText(line, right ? x + col.w - pad : x + pad, first + li * d.cellLH + d.cellLH / 2));
+        cell.lines.forEach((line, li) => {
+          const lx = right ? x + col.w - pad : x + pad, ly = first + li * d.cellLH + d.cellLH / 2;
+          g.fillText(line, lx, ly);
+          if (row.out && line) {
+            const w = g.measureText(line).width;
+            g.fillRect(right ? lx - w : lx, Math.round(ly), w, 1);
+          }
+        });
         if (cell.more) paintMore(cell.more, row.index, ci, x, first + cell.lines.length * d.cellLH, col.w);
+        if (row.out) g.globalAlpha = base * shown;
       });
     });
     if (selected > 0 || row.selected) {
@@ -1363,7 +1388,7 @@ table items=gear key=id bind=picked sort=by direction=dir
       parts.push({ detail: "total", role: "row", rect: { x: box.x + d.frame.x, y: box.y + d.totals.y, w: d.frame.w, h: d.totals.h } });
       d.totals.cells.forEach((cell, ci) => parts.push({ detail: `total:${ci}`, within: "total", role: ci === 0 ? "rowheader" : "cell", name: cell.full }));
     }
-    if (d.fold) parts.push({ detail: ALL_ROWS, role: "button", name: `${d.fold.label} rows`, rect: { x: box.x + d.fold.rect.x, y: box.y + d.fold.rect.y, w: d.fold.rect.w, h: d.fold.rect.h } });
+    if (d.fold) parts.push({ detail: ALL_ROWS, role: "button", name: `${d.fold.label} rows`, expanded: !!d.fold.open, rect: { x: box.x + d.fold.rect.x, y: box.y + d.fold.rect.y, w: d.fold.rect.w, h: d.fold.rect.h } });
     return { role: "table", name, detail: "table", parts };
   },
   layout(box, ctx) {
@@ -1459,7 +1484,9 @@ function pressTable(ctx: PressContext): void {
   const detail = ctx.target.detail;
   if (typeof detail !== "string" || detail.startsWith("scroll:")) return;
   if (detail === ALL_ROWS) {
-    ctx.view(ctx.target.node)[VIEW_ALL_ROWS] = 1;
+    const v = ctx.view(ctx.target.node);
+    if (v[VIEW_ALL_ROWS]) delete v[VIEW_ALL_ROWS];
+    else v[VIEW_ALL_ROWS] = 1;
     ctx.relayout?.();
     return;
   }

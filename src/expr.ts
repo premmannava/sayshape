@@ -978,8 +978,29 @@ export function evaluate(src: string, scope: Scope, fns?: ExpressionFunctions): 
   }
 }
 
-/** Where a list of groups comes from: the rows group() was given, the field it grouped by and the one it summed (null: it counted). */
-export interface GroupSource { rows: Value; by: string; field: string | null }
+/**
+ * Where a list of groups comes from: the rows group() was given, the field it grouped by and the one it
+ * summed (null: it counted), and the state name holding those rows when they're its own records (list).
+ */
+export interface GroupSource { rows: Value; by: string; field: string | null; list: string | null }
+
+/** Functions whose result holds the very records of the list they're given. */
+const KEEPS_RECORDS = new Set(["filter", "sort", "take", "search", "slice"]);
+
+/** The name whose records a list expression holds: through derive lines and KEEPS_RECORDS calls, or null. */
+function listName(n: Node, derived: (name: string) => string | undefined): string | null {
+  for (let depth = 0; depth < 64; depth++) {
+    if (n.k === "id") {
+      const d = derived(n.name);
+      if (d === undefined) return n.name;
+      n = compile(d);
+      continue;
+    }
+    if (n.k !== "call" || !KEEPS_RECORDS.has(n.fn) || !n.args[0]) return null;
+    n = n.args[0];
+  }
+  return null;
+}
 
 /**
  * Trace a list expression back to the group() call that made its items:
@@ -1014,7 +1035,7 @@ export function traceGroup(src: string, scope: Scope, derived: (name: string) =>
       if (!list || by === undefined || field === undefined || n.args.length > 4) return null;
       if (howArg !== undefined && text(howArg) !== "sum") return null;
       made = 0;
-      return { rows: run(list, scope), by, field };
+      return { rows: run(list, scope), by, field, list: listName(list, derived) };
     }
     return null;
   } catch {

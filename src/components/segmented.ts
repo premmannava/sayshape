@@ -67,17 +67,27 @@ function switchesView(root: SayShapeNode | undefined, bind: string): boolean {
   return gated.some((n) => !FORM_FIELDS.has(n.type) && n.type !== "text");
 }
 
+/** Containers whose form fields count as the control's neighbours: a card's fields set out in a row are still its fields. */
+const GROUPS: ReadonlySet<string> = new Set(["row", "column", "grid"]);
+
+/** Whether a sibling is a form field, or a row, column or grid holding one. */
+function holdsField(n: SayShapeNode, ctx: LayoutContext): boolean {
+  if (FORM_FIELDS.has(n.type)) return true;
+  return GROUPS.has(n.type) && ctx.visibleChildren(n).some((c) => holdsField(c, ctx));
+}
+
 /**
  * The label to show above the track, or "" to leave it to screen readers. It
- * shows when the control sits among other form fields, so it reads like their
- * labels: not for a view switcher, nor when the text just above says it already.
+ * shows when the control sits among other form fields (beside it, or set out
+ * in rows, columns and grids beside it), so it reads like their labels: not for
+ * a view switcher, nor when the text just above says it already.
  */
 function shownLabel(node: SayShapeNode, ctx: LayoutContext): string {
   const p = ctx.props(node);
   const label = p.str("label").trim();
   if (!label) return "";
   const siblings = siblingsOf(node, ctx);
-  if (!siblings.some((s) => s !== node && FORM_FIELDS.has(s.type))) return "";
+  if (!siblings.some((s) => s !== node && holdsField(s, ctx))) return "";
   const before = siblings[siblings.indexOf(node) - 1];
   if (before?.type === "text" && saysLabel(ctx.props(before).text(), label)) return "";
   const lineage = ctx.ancestors?.(node) ?? [];
@@ -145,12 +155,14 @@ text "Showing the {lower(view)}" tone=muted`,
       x += w;
       return cell;
     });
-    // Among form fields its label sits above it, set like theirs (fieldBox), so a row of them lines up.
+    // Among form fields its label sits above it, set like theirs (fieldBox), and the track is centred in a
+    // field's height under it: a row centres its items, so with the same height the labels share a line.
     const label = shownLabel(box.node, ctx);
     const s = sizesOf(ctx.theme);
-    const top = label ? s.label + 4 + s.labelGap : 0;
+    const field = label ? Math.max(ctx.theme.control.height, s.segmented) : s.segmented;
+    const top = label ? s.label + 4 + s.labelGap + (field - s.segmented) / 2 : 0;
     box.data = { cells, font, width, label, top };
-    box.h = top + s.segmented;
+    box.h = top + s.segmented + (label ? (field - s.segmented) / 2 : 0);
   },
   paint(box, ctx) {
     const { g, theme } = ctx;
