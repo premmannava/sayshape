@@ -311,13 +311,13 @@ npx -y sayshape-mcp --http 3001    # http://127.0.0.1:3001/mcp
 
 ### Slack
 
-Slackbot can connect to MCP servers, and can draw their interfaces. SayShape is **untested in Slack so far**.
+Slackbot can connect to MCP servers and draw their interfaces: in the chat on a computer, and behind a **View** button in Slack's phone app. Only the person who asked sees the interface; a shared copy of Slackbot's reply leaves it out.
 
 1. At [api.slack.com/apps](https://api.slack.com/apps), create an app **from a manifest**, pasting [`examples/slack-manifest.json`](examples/slack-manifest.json).
 2. Install the app to your workspace.
 3. In your direct message with Slackbot, add it from **Apps**.
 
-Slack needs an HTTPS address. The manifest has SayShape's public server; to use your own, start it with `--http 3001`, put a tunnel such as [ngrok](https://ngrok.com) in front of it, and change the manifest's `url` to the tunnel's address followed by `/mcp`. Slack reads the view from each result, which takes a `sayshape-mcp` newer than 1.2.0 (from source until it's released). Slackbot needs a Business+ or Enterprise+ plan for ongoing use.
+Slack needs an HTTPS address. The manifest has SayShape's public server; to use your own, start it with `--http 3001`, put a tunnel such as [ngrok](https://ngrok.com) in front of it, and change the manifest's `url` to the tunnel's address followed by `/mcp`. Slackbot needs a Business+ or Enterprise+ plan for ongoing use.
 
 **From source**, to try changes before they're published:
 
