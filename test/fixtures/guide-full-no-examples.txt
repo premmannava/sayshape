@@ -463,7 +463,7 @@ ELEMENTS
 
   segmented  — Two to six short options in one track, one chosen, like Week, Month and Year, or Chart and Table. Show different content for each with if=.
     bind=<state, required>  The state name holding the chosen option's text, or its number when it holds a number (years=30 with options="15,20,30").
-    label=<string>  What the choice is about, read by screen readers, e.g. label="Period". Default: the text just above it.
+    label=<string>  What the choice is about, e.g. label="Period". Shown above it among other form fields, like their labels; otherwise read by screen readers. Default: the text just above it.
     options=<string, required>  The options, comma-separated, e.g. options="Week,Month,Year". At most 6, one or two words each.
     on=<action>  Actions to run after the choice changes, e.g. emit:changed. Separate several with ;
 

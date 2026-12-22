@@ -5,9 +5,10 @@
  */
 import { isDarkTheme, sizesOf } from "../theme";
 import { MOTION } from "../design";
-import type { ComponentDef, PressContext } from "../component";
+import type { ComponentDef, LayoutContext, PressContext } from "../component";
+import type { SayShapeNode } from "../types";
 import { fitText, ICON_TAP } from "./input";
-import { fillTint, onProp, partBox, runOn, themeFont } from "./util";
+import { FORM_FIELDS, fillTint, onProp, partBox, readsName, runOn, siblingsOf, themeFont } from "./util";
 
 /** The track's inset around the chosen tile. Its height and each option's padding are the theme's (sizesOf: segmented, segmentedPadX). */
 const INSET = 3;
@@ -35,6 +36,55 @@ function chosenOf(options: readonly string[], bound: unknown): string | undefine
   return options.find((o) => isOption(o, bound));
 }
 
+/** A label's words, for comparing it with the text above. */
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/** Whether text already names the choice: every word of the label is in it ("Delivery" under "Choose a delivery speed"). */
+function saysLabel(text: string, label: string): boolean {
+  const have = new Set(wordsOf(text));
+  const want = wordsOf(label);
+  return want.length > 0 && want.every((w) => have.has(w));
+}
+
+/**
+ * Whether the chosen option switches what the screen shows (Chart | Table): an
+ * if= somewhere reads the bound state on something other than form fields and
+ * their notes. A choice that only brings in another field stays a form choice.
+ */
+function switchesView(root: SayShapeNode | undefined, bind: string): boolean {
+  if (!root || !bind) return false;
+  const gated: SayShapeNode[] = [];
+  const walk = (n: SayShapeNode) => {
+    for (const c of n.children) {
+      const cond = c.props.if;
+      if (cond !== undefined && readsName(cond, bind)) gated.push(...(c.type === "if" ? c.children : [c]));
+      walk(c);
+    }
+  };
+  walk(root);
+  return gated.some((n) => !FORM_FIELDS.has(n.type) && n.type !== "text");
+}
+
+/**
+ * The label to show above the track, or "" to leave it to screen readers. It
+ * shows when the control sits among other form fields, so it reads like their
+ * labels: not for a view switcher, nor when the text just above says it already.
+ */
+function shownLabel(node: SayShapeNode, ctx: LayoutContext): string {
+  const p = ctx.props(node);
+  const label = p.str("label").trim();
+  if (!label) return "";
+  const siblings = siblingsOf(node, ctx);
+  if (!siblings.some((s) => s !== node && FORM_FIELDS.has(s.type))) return "";
+  const before = siblings[siblings.indexOf(node) - 1];
+  if (before?.type === "text" && saysLabel(ctx.props(before).text(), label)) return "";
+  const lineage = ctx.ancestors?.(node) ?? [];
+  if (switchesView(lineage[lineage.length - 1], p.raw("bind") ?? "")) return "";
+  return label;
+}
+
 function choose(ctx: PressContext, value: string): void {
   const key = ctx.props(ctx.target.node).raw("bind");
   if (!key) return;
@@ -51,7 +101,7 @@ export const segmented: ComponentDef = {
   description: "Two to six short options in one track, one chosen, like Week, Month and Year, or Chart and Table. Show different content for each with if=.",
   props: {
     bind: { type: "state", required: true, description: "The state name holding the chosen option's text, or its number when it holds a number (years=30 with options=\"15,20,30\")." },
-    label: { type: "string", description: "What the choice is about, read by screen readers, e.g. label=\"Period\". Default: the text just above it." },
+    label: { type: "string", description: "What the choice is about, e.g. label=\"Period\". Shown above it among other form fields, like their labels; otherwise read by screen readers. Default: the text just above it." },
     options: { type: "string", required: true, description: "The options, comma-separated, e.g. options=\"Week,Month,Year\". At most 6, one or two words each." },
     on: onProp("after the choice changes"),
   },
@@ -95,18 +145,30 @@ text "Showing the {lower(view)}" tone=muted`,
       x += w;
       return cell;
     });
-    box.data = { cells, font, width };
-    box.h = sizesOf(ctx.theme).segmented;
+    // Among form fields its label sits above it, set like theirs (fieldBox), so a row of them lines up.
+    const label = shownLabel(box.node, ctx);
+    const s = sizesOf(ctx.theme);
+    const top = label ? s.label + 4 + s.labelGap : 0;
+    box.data = { cells, font, width, label, top };
+    box.h = top + s.segmented;
   },
   paint(box, ctx) {
     const { g, theme } = ctx;
     const c = theme.colors, H = sizesOf(theme).segmented;
     const p = ctx.props(box.node);
-    const { cells, font, width } = box.data as { cells: Array<{ option: string; x: number; w: number }>; font: string; width: number };
+    const { cells, font, width, label, top } = box.data as { cells: Array<{ option: string; x: number; w: number }>; font: string; width: number; label: string; top: number };
+    if (label) {
+      g.font = ctx.font(600, sizesOf(theme).label);
+      g.textAlign = "left";
+      g.textBaseline = "top";
+      g.fillStyle = c.ink;
+      g.fillText(fitText(g, label, box.w), box.x, box.y);
+    }
+    const y = box.y + top;
     const current = chosenOf(cells.map((cell) => cell.option), p.bound());
     const native = theme.shapes?.controls === "native";
     const dark = isDarkTheme(theme);
-    ctx.roundRect(box.x, box.y, width, H, theme.radius.md);
+    ctx.roundRect(box.x, y, width, H, theme.radius.md);
     // Native style: a grey track, a touch stronger on dark.
     if (native) fillTint(g, c.muted, dark ? 0.24 : 0.12);
     else fillTint(g, c.ink, 0.06);
@@ -115,7 +177,7 @@ text "Showing the {lower(view)}" tone=muted`,
     g.textBaseline = "middle";
     for (const cell of cells) {
       const on = cell.option === current;
-      const part = partBox(box, box.x + cell.x, box.y + INSET, cell.w, H - INSET * 2);
+      const part = partBox(box, box.x + cell.x, y + INSET, cell.w, H - INSET * 2);
       if (on && native) {
         // Native style: a raised thumb, white (on dark a grey lifted toward the ink) with a soft two-layer shadow.
         const tileX = ctx.tween(box.node, "segmented:x", part.x, MOTION.navigation);

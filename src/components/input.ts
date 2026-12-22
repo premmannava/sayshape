@@ -4,7 +4,7 @@ import type { Box, SayShapeNode } from "../types";
 import { INPUT_KINDS, valueStamp } from "../editor";
 import { accentFillOf, isDark, isDarkTheme, mixColors, sizesOf, smallControlOf, type Theme } from "../theme";
 import { MOTION } from "../design";
-import { detailProp, fillTint, iconBefore, iconProblems, labelLines, onProp, partBox, runOn, textWidth, themeFont } from "./util";
+import { detailProp, fillTint, iconBefore, iconProblems, labelLines, onProp, partBox, readsName, runOn, siblingsOf, textWidth, themeFont } from "./util";
 import { drawIcon, isIconName, type IconName } from "../icons";
 import { isOpenableUrl } from "../actions";
 import { fitLines, wrapText } from "../text";
@@ -608,8 +608,16 @@ function stepperState(p: PropReader) {
 
 /** Whether label text reads the state a control is bound to, as {name} or inside an expression. */
 export function labelShows(template: string, bound: string): boolean {
-  const name = bound.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return [...template.matchAll(/\{([^}]*)\}/g)].some((m) => new RegExp(`(^|[^\\w.'"])${name}(?![\\w])`).test(m[1]!));
+  return [...template.matchAll(/\{([^}]*)\}/g)].some((m) => readsName(m[1]!, bound));
+}
+
+/** Fields that draw their label above them (fieldBox). */
+const LABELLED_ABOVE: ReadonlySet<string> = new Set(["date-picker", "select", "input"]);
+
+/** Whether a stepper sits in a row beside a field with its label above it, like a date picker, and should line up with it. */
+function besideLabelledField(node: SayShapeNode, ctx: LayoutContext): boolean {
+  if (ctx.ancestors?.(node)[0]?.type !== "row") return false;
+  return siblingsOf(node, ctx).some((s) => s !== node && LABELLED_ABOVE.has(s.type) && !!ctx.props(s).text());
 }
 
 export const stepper: ComponentDef = {
@@ -649,6 +657,15 @@ stepper "Quantity" bind=qty min=1 max=10`,
     if (bound && labelShows(ctx.props(box.node).template(), bound)) {
       ctx.warn?.(`stepper on line ${box.node.line}: its label shows {${bound}}, which the stepper already shows between its buttons, so the number reads twice. Name what it counts instead, like stepper "Guests" bind=${bound}`);
     }
+    if (besideLabelledField(box.node, ctx)) {
+      // Beside a date picker in a row: the label above, set like the picker's, and the buttons
+      // where its field starts, so both labels and both controls share a line.
+      const s = sizesOf(ctx.theme);
+      const controlY = s.label + 4 + s.labelGap;
+      box.data = { lines: label ? [label] : [], lh: s.label + 4, stacked: true, controlY, field: true };
+      box.h = controlY + control;
+      return;
+    }
     const beside = box.w - STEPPER_W - 12;
     // Too narrow for the label beside the buttons: put it above them instead of squeezing it.
     // A short label that fits on one line beside them (Qty) stays there; half a pixel spare, so
@@ -677,11 +694,17 @@ stepper "Quantity" bind=qty min=1 max=10`,
     const c = theme.colors;
     const { min, max, value } = stepperState(p);
     const total = STEPPER_W;
-    const d = box.data as { lines: string[]; lh: number; stacked: boolean; controlY: number };
+    const d = box.data as { lines: string[]; lh: number; stacked: boolean; controlY: number; field?: boolean };
     const h = theme.control.height;
     const top = box.y + d.controlY;
     const x0 = d.lines.length && !d.stacked ? box.x + Math.max(0, box.w - total) : box.x;
-    if (d.lines.length) {
+    if (d.field) {
+      g.font = ctx.font(600, sizesOf(theme).label);
+      g.fillStyle = c.ink;
+      g.textAlign = "left";
+      g.textBaseline = "top";
+      for (const line of d.lines) g.fillText(fitText(g, line, box.w), box.x, box.y);
+    } else if (d.lines.length) {
       g.font = ctx.font(400, theme.text.body);
       g.fillStyle = c.ink;
       g.textAlign = "left";

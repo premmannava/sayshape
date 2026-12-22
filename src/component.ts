@@ -130,6 +130,13 @@ export interface LayoutContext {
    * for it bare (the engine's bareRootCard option): no frame and no padding.
    */
   bare?(node: SayShapeNode): boolean;
+  /**
+   * The elements laying out this one, innermost first: its parent, then the
+   * parent's parent, up to the screen. Only for the element being laid out
+   * now (empty for any other). For choices that depend on where an element
+   * sits, like a segmented control showing its label among form fields.
+   */
+  ancestors?(node: SayShapeNode): readonly SayShapeNode[];
 }
 
 /**
