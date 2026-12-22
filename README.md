@@ -1,6 +1,6 @@
 <h1 align="center">SayShape</h1>
 
-<p align="center"><b>Open-source generative UI: your AI draws working interfaces right inside your own app.</b><br>
+<p align="center"><b>Free, open-source generative UI: your AI draws working interfaces right inside your own chatbox.</b><br>
 Also inside Claude, ChatGPT and VS Code. The interface appears while the model is still writing, and nothing the model writes is ever run as code.</p>
 
 <p align="center">
@@ -22,6 +22,7 @@ Also inside Claude, ChatGPT and VS Code. The interface appears while the model i
 </p>
 
 <p align="center">
+  <b><a href="https://youtu.be/AHwT0vcnILk">Watch the 1-minute video</a></b> ·
   <b><a href="https://sayshape.dev/examples/">Examples</a></b> ·
   <b><a href="https://sayshape.dev/docs/">Docs</a></b> ·
   <b><a href="https://sayshape.dev/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
@@ -70,7 +71,7 @@ card
 ui.on("action", ({ name, value }) => console.log(name, value));
 ```
 
-To have a model write the spec, `sayshape/model` streams it from any OpenAI-compatible endpoint, checks it and asks once for a fix ([Connecting a model](docs/model.md)). There are versions for [React](docs/integration/react.md), [Vue](docs/integration/vue.md), [Svelte](docs/integration/svelte.md) and [plain HTML](docs/integration/web-component.md).
+To have a model write the spec, `sayshape/model` streams it from any OpenAI-compatible endpoint, checks it and asks once for a fix ([Connecting a model](docs/model.md)). There are versions for [React](docs/integration/react.md), [Vue](docs/integration/vue.md) and [Svelte](docs/integration/svelte.md), and a [web component](docs/integration/web-component.md) for Angular and plain HTML.
 
 ## What the AI writes
 
