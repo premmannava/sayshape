@@ -1094,7 +1094,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     const p = ctx.props(box.node);
     const written = p.oneOf("kind", KINDS, "bar");
     const view = ctx.view?.(box.node);
-    let kind = chartShape(p, view);
+    let kind = chartShape(box.node, p, view);
     const format = p.oneOf("format", FORMATS, "number");
     const x = p.str("x");
     const fields = fieldsOf(p.str("y"));

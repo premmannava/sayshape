@@ -21,6 +21,8 @@
  *                       engine's chat density (context "chat")
  *   --select-touch      let a long press on a touch screen select a word, with the phone's own handles and Copy menu
  *                       (off by default until checked on real phones); --no-select-touch says off explicitly
+ *   --change-chart-shape  a small button on charts to switch their shape (bars to a line, say), with no
+ *                       model call (off by default)
  *   --scene             turn on experimental scenes: pictures and animations the model paints (off by default)
  *   --logo <https url>  a logo in the corner of every slide of a deck; its host is added to --image-hosts
  *   --behavior          turn on experimental behavior: rules that tick, and dragging in scenes (off by default)
@@ -71,6 +73,8 @@ export interface ViewOptions {
   chatLook?: boolean;
   /** --select-touch / --no-select-touch: whether a long press on a touch screen selects a word (left out, the engine's default: off for now). Mouse and pen selection are unaffected. */
   selectTouch?: boolean;
+  /** --change-chart-shape: a button on charts that switches their shape in the view (the engine's changeChartShape). Absent means off. */
+  changeChartShape?: boolean;
   /** Experimental scenes are registered (the server must agree: setScenes). Absent means off. */
   scene?: boolean;
   /** Experimental behavior: rules and scene dragging (the server must agree: setBehavior). Absent means off. */
@@ -125,6 +129,7 @@ export function parseViewArgs(args: readonly string[]): ViewOptions {
   if (args.includes("--no-chat-look")) out.chatLook = false;
   if (args.includes("--select-touch")) out.selectTouch = true;
   if (args.includes("--no-select-touch")) out.selectTouch = false;
+  if (args.includes("--change-chart-shape")) out.changeChartShape = true;
   if (args.includes("--no-model-colors")) out.modelColors = false;
   if (args.includes("--scene")) out.scene = true;
   if (args.includes("--behavior")) out.behavior = true;
@@ -261,7 +266,7 @@ export function encodeViewOptions(o: ViewOptions): string {
   // so a tag written before lists existed reads the same way; several are colors=rrggbb,rrggbb.
   const list = colorList(o.colors).map((c) => c.slice(1));
   const accent = list.length === 1 ? `&accent=${list[0]}` : list.length ? `&colors=${list.join(",")}` : "";
-  return `picker=${o.themePicker ? 1 : 0}&theme=${o.theme}${accent}&save=${o.saveImage ? 1 : 0}&copy=${o.copyText ? 1 : 0}${o.modelColors === false ? "&model=0" : ""}${o.continueInterface ? "&cont=1" : ""}${o.selectText === false ? "&select=0" : ""}${o.chatLook === false ? "&chat=0" : ""}${o.selectTouch === undefined ? "" : `&touch=${o.selectTouch ? 1 : 0}`}${o.scene ? "&scene=1" : ""}${o.behavior ? "&behavior=1" : ""}${o.presets ? "&presets=1" : ""}${o.logo ? `&logo=${encodeURIComponent(o.logo)}` : ""}${images}`;
+  return `picker=${o.themePicker ? 1 : 0}&theme=${o.theme}${accent}&save=${o.saveImage ? 1 : 0}&copy=${o.copyText ? 1 : 0}${o.modelColors === false ? "&model=0" : ""}${o.continueInterface ? "&cont=1" : ""}${o.selectText === false ? "&select=0" : ""}${o.chatLook === false ? "&chat=0" : ""}${o.selectTouch === undefined ? "" : `&touch=${o.selectTouch ? 1 : 0}`}${o.changeChartShape ? "&shapes=1" : ""}${o.scene ? "&scene=1" : ""}${o.behavior ? "&behavior=1" : ""}${o.presets ? "&presets=1" : ""}${o.logo ? `&logo=${encodeURIComponent(o.logo)}` : ""}${images}`;
 }
 
 /** The settings from encodeViewOptions; anything missing or unknown keeps its default. */
@@ -276,6 +281,7 @@ export function decodeViewOptions(raw: string | null | undefined): ViewOptions {
   if (p.get("chat") === "0") out.chatLook = false;
   if (p.get("touch") === "0") out.selectTouch = false;
   if (p.get("touch") === "1") out.selectTouch = true;
+  if (p.get("shapes") === "1") out.changeChartShape = true;
   if (p.get("model") === "0") out.modelColors = false;
   if (p.get("cont") === "1") out.continueInterface = true;
   if (p.get("scene") === "1") out.scene = true;

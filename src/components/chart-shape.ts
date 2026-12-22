@@ -13,7 +13,7 @@
 import type { ElementView, PaintContext, PopupContext, PopupDef, PressContext, PropReader } from "../component";
 import type { PartSemantics, SemanticsContext } from "../a11y/semantics";
 import type { PopupState } from "../popup";
-import type { Box } from "../types";
+import type { Box, SayShapeNode } from "../types";
 import { MOTION } from "../design";
 import { drawIcon, type IconName } from "../icons";
 import { KINDS, type ChartGeometry, type Kind } from "./chart-kit";
@@ -40,18 +40,33 @@ const SHAPE_ICONS: Record<Shape, IconName> = {
 };
 
 /**
+ * A number standing for the chart's line as written. The engine keeps an
+ * element's view state when its own line is edited in place, but a choice
+ * holds only for the line it was made on: once the line changes, the new
+ * spec wins.
+ */
+export function lineKey(node: SayShapeNode): number {
+  const text = JSON.stringify([node.text ?? null, Object.entries(node.props).sort(([a], [b]) => (a < b ? -1 : 1))]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/**
  * The shape a chart is drawn in: the one a person chose (its view state), or
  * else its kind= as written. Every place the chart reads its kind uses this.
  */
-export function chartShape(p: PropReader, view: Readonly<ElementView> | undefined): Kind {
+export function chartShape(node: SayShapeNode, p: PropReader, view: Readonly<ElementView> | undefined): Kind {
   const chosen = view?.shape;
-  const k = chosen === undefined ? undefined : KINDS[chosen];
+  const k = chosen === undefined || view?.shapeFor !== lineKey(node) ? undefined : KINDS[chosen];
   return k ?? p.oneOf("kind", KINDS, "bar");
 }
 
 /** Forget a chosen shape: the chart goes back to the kind its spec wrote. */
 export function clearShape(view: ElementView | undefined): void {
-  if (view && view.shape !== undefined) delete view.shape;
+  if (!view) return;
+  delete view.shape;
+  delete view.shapeFor;
 }
 
 /** The button's side: a title line's height, a little more. */
@@ -86,7 +101,7 @@ export function paintShapeButton(box: Box, ctx: PaintContext, d: ChartGeometry):
     fillTint(g, c.ink, 0.07 * hover);
   }
   const icon = Math.round(b.w * 0.6);
-  const now = chartShape(ctx.props(box.node), ctx.view(box.node));
+  const now = chartShape(box.node, ctx.props(box.node), ctx.view(box.node));
   shapeIcon(ctx, now, b.x + (b.w - icon) / 2, b.y + (b.h - icon) / 2, icon, hover > 0.5 ? c.ink : c.muted);
   if (ctx.isFocused(box.node, SHAPE_DETAIL)) {
     ctx.roundRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, theme.radius.sm + 2);
@@ -113,7 +128,7 @@ const highlighted = (choices: Kind[], state: Readonly<PopupState> | null): numbe
 export function openShapes(ctx: PressContext, key?: string): boolean {
   const choices = choicesOf(ctx.target.box);
   if (choices.length < 2 || ctx.popupOpen) return false;
-  const now = chartShape(ctx.props(ctx.target.node), ctx.view(ctx.target.node));
+  const now = chartShape(ctx.target.node, ctx.props(ctx.target.node), ctx.view(ctx.target.node));
   ctx.openPopup({ highlight: key === undefined ? null : key === "ArrowUp" ? choices[choices.length - 1]! : now });
   return true;
 }
@@ -124,9 +139,12 @@ function choose(ctx: PopupContext, k: Kind): void {
   const view = ctx.view(node);
   const p = ctx.props(node);
   ctx.close(true);
-  if (chartShape(p, view) === k) return;
+  if (chartShape(node, p, view) === k) return;
   if (k === p.oneOf("kind", KINDS, "bar")) clearShape(view);
-  else view.shape = KINDS.indexOf(k);
+  else {
+    view.shape = KINDS.indexOf(k);
+    view.shapeFor = lineKey(node);
+  }
   view.shapeTurn = (view.shapeTurn ?? 0) + 1;
   ctx.relayout?.();
 }
@@ -147,7 +165,7 @@ export const shapePopup: PopupDef = {
     const { g, theme } = ctx;
     const c = theme.colors;
     const { h: rowH, pad, rowPad, icon } = MENU_ROWS;
-    const now = chartShape(ctx.props(owner.node), ctx.view(owner.node));
+    const now = chartShape(owner.node, ctx.props(owner.node), ctx.view(owner.node));
     const hi = highlighted(choices, state);
     g.textAlign = "left";
     g.textBaseline = "middle";

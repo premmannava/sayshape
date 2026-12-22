@@ -880,6 +880,7 @@ export function createServer(opts: ServerOptions): McpServer {
             ...(adaptiveOn ? { presets: true } : {}),
             ...(opts.view?.selectText === false ? { selectText: false } : {}),
             ...(opts.view?.selectTouch !== undefined ? { selectTouch: opts.view.selectTouch } : {}),
+            ...(opts.view?.changeChartShape ? { changeChartShape: true } : {}),
             imageHosts,
             ...(opts.widgetInline ? { inline: true } : {}),
             ...(hostSource !== undefined ? { host: hostSource } : {}),

@@ -25,6 +25,7 @@
  *   sayshape-mcp --no-select-text  no invisible text layer: words can't be selected or found with Ctrl+F
  *   sayshape-mcp --no-chat-look    the theme's background behind interfaces, as before
  *   sayshape-mcp --select-touch    let a long press on a touch screen select a word (off by default for now)
+ *   sayshape-mcp --change-chart-shape  a button on charts to switch their shape, bars to a line say (off by default)
  *   sayshape-mcp --scene         experimental: let models paint pictures and animations (off by default)
  *   sayshape-mcp --logo https://cdn.example.com/logo.png   a logo in the corner of every slide of a deck
  *                                (slide decks need no flag)
@@ -143,7 +144,7 @@ async function main(): Promise<void> {
       "Usage: sayshape-mcp [--data database.db] [--mcp-result result.json ...]",
       "                    [--http [port] [--host address] [--rate-limit n] [--trust-proxy [hops]] [--allow-public-data]]",
       "                    [--theme-picker] [--theme teal|purple|blue|neutral|studio|system] [--accent color | --colors list]",
-      "                    [--no-model-colors] [--no-continue-interface] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--scene] [--behavior] [--layout-first] [--logo <https url>]",
+      "                    [--no-model-colors] [--no-continue-interface] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--change-chart-shape] [--scene] [--behavior] [--layout-first] [--logo <https url>]",
       "                    [--image-hosts host1,host2,... | --no-image-hosts] [--widget-dir folder [--widget-inline] [--widget-host name]]",
       "",
       "  --widget-dir <folder>  for chat apps that can't draw interfaces but can show a widget made from a file:",
@@ -181,6 +182,7 @@ async function main(): Promise<void> {
       "  --no-chat-look    paint the theme's background behind each interface and keep the earlier sizes, as before,",
       "                    instead of the chat app's own background showing through and the tighter chat density",
       "  --select-touch    let a long press on a touch screen select a word, with the phone's own handles (off by default until checked on real phones)",
+      "  --change-chart-shape  a small button on charts that switches their shape (bars to a line, say) at once, with no model call (off by default)",
       "  --scene          experimental: scenes, pictures and animations the model paints (off by default)",
       "  --logo <url>     an https image drawn small in the corner of every slide of a deck (its host is allowed like --image-hosts)",
       "  --behavior       experimental: rules that tick (timers, simulations) and, with --scene, dragging (off by default)",

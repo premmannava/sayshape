@@ -64,6 +64,8 @@ export interface WidgetOptions {
   /** False with --no-select-text: the engine adds no text layer. Absent means on. */
   selectText?: boolean;
   selectTouch?: boolean;
+  /** --change-chart-shape: a button on charts to switch their shape. */
+  changeChartShape?: boolean;
   /**
    * The JavaScript source of a function expression for a host (a chat app) to hook in. The loader calls it
    * once, after the first setSpec, as `(SOURCE)(ui, S, root)`: ui is the SayShape instance, S is the engine's
@@ -180,7 +182,7 @@ ${o.inline ? "" : UNPACK}  function start() {
       var chosen = root.getAttribute("data-theme");
       return chosen === "dark" || (chosen !== "light" && media && media.matches) ? themes.dark : themes.light;
     }
-    var ui = new S.SayShape(canvas, { components: components, theme: theme(), imageHosts: ${scriptJson(o.imageHosts ?? [])}${o.behavior ? ", behavior: true" : ""}${o.presets ? ", presets: true" : ""}${o.selectText === false ? ", selectText: false" : ""}${o.selectTouch === undefined ? "" : `, selectTouch: ${o.selectTouch}`} });
+    var ui = new S.SayShape(canvas, { components: components, theme: theme(), imageHosts: ${scriptJson(o.imageHosts ?? [])}${o.behavior ? ", behavior: true" : ""}${o.presets ? ", presets: true" : ""}${o.selectText === false ? ", selectText: false" : ""}${o.selectTouch === undefined ? "" : `, selectTouch: ${o.selectTouch}`}${o.changeChartShape ? ", changeChartShape: true" : ""} });
     function apply() {
       var t = theme();
       box.style.background = t.colors.surface;

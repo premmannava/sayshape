@@ -42,6 +42,15 @@ describe("view options", () => {
     expect(decodeViewOptions("picker=0&theme=system&save=1&copy=1")).not.toHaveProperty("selectTouch");
   });
 
+  it("turns the chart shape button on with --change-chart-shape, and leaves it out of the tag when off", () => {
+    expect(parseViewArgs([])).not.toHaveProperty("changeChartShape");
+    const o = { ...DEFAULT_VIEW_OPTIONS, changeChartShape: true };
+    expect(parseViewArgs(["--change-chart-shape"])).toEqual({ ...o, ...COMMON });
+    expect(encodeViewOptions(o)).toBe("picker=0&theme=system&save=1&copy=1&shapes=1");
+    expect(decodeViewOptions(encodeViewOptions(o))).toEqual(o);
+    expect(encodeViewOptions(DEFAULT_VIEW_OPTIONS)).not.toContain("shapes");
+  });
+
   it("says which themes exist when --theme names one it doesn't know", () => {
     expect(() => parseViewArgs(["--theme", "red"])).toThrow(/--theme needs one of teal, purple, blue, neutral, studio, system; got "red"/);
     expect(() => parseViewArgs(["--theme"])).toThrow(/--theme needs one of/);

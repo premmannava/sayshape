@@ -59,7 +59,7 @@ export function relation(dots: ReadonlyArray<{ x: number; y: number }>, xName: s
 export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantics {
   const p = ctx.props(box.node);
   // The shape drawn now, which a person may have chosen: the description and table match what's drawn.
-  const kind = chartShape(p, ctx.view?.(box.node));
+  const kind = chartShape(box.node, p, ctx.view?.(box.node));
   const format: Format = p.oneOf("format", FORMATS, "number");
   const name = p.text() || ctx.textBefore() || KIND_NAMES[kind];
   // The change-shape button and its list come first, where it's drawn.

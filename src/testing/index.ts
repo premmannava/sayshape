@@ -53,6 +53,8 @@ export interface RenderOptions {
   streamPlaceholders?: boolean;
   /** The engine's presets option: `report` blocks expand into ordinary elements. Default false. */
   presets?: boolean;
+  /** The engine's changeChartShape option: a button on charts to switch their shape. Default false. */
+  changeChartShape?: boolean;
   /**
    * Use a clock the test advances (ui.clock.advance(ms)) instead of real time.
    * Default: on with behavior, off otherwise.
@@ -257,6 +259,7 @@ export function render(spec: string, opts: RenderOptions = {}): Rendered {
     ...(opts.behavior ? { behavior: true } : {}),
     ...(opts.streamPlaceholders ? { streamPlaceholders: true } : {}),
     ...(opts.presets ? { presets: true } : {}),
+    ...(opts.changeChartShape ? { changeChartShape: true } : {}),
     ...(manual ? { clock: manual } : {}),
     reducedMotion: !!opts.reducedMotion,
     ...(opts.reducedTransparency ? { reducedTransparency: true } : {}),

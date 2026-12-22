@@ -1430,7 +1430,7 @@ export class SayShape {
         changeChartShape: false,
       });
       copy.setSpec(this.source);
-      for (const [id, v] of this.views) if (v.shape !== undefined) copy.views.set(id, Object.assign(Object.create(null) as ElementView, { shape: v.shape }));
+      for (const [id, v] of this.views) if (v.shape !== undefined) copy.views.set(id, Object.assign(Object.create(null) as ElementView, { shape: v.shape, ...(v.shapeFor !== undefined ? { shapeFor: v.shapeFor } : {}) }));
       // Every value, including which screen is showing, before the copy's first frame.
       for (const [key, value] of Object.entries(this.state.snapshot())) copy.state.set(key, value);
       for (const [key, value] of Object.entries(opts.state ?? {})) copy.state.set(key, value);
