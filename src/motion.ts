@@ -122,7 +122,10 @@ const MAX_DIFF_CELLS = 1_000_000;
  * deleted, anywhere, several at once) leave the other lines as they were, shifted. The lines the
  * two share at the start and end are matched first; the unchanged lines between changed ones are
  * then matched in order (a longest common subsequence), so a line between two edits keeps its
- * element. Changed lines map to null. Lines count from 1.
+ * element. In each run of changed lines, old and new lines in the same place (counted from either
+ * end of the run) that are the same element at the same depth (input "Search" to input "Find") are
+ * that element, edited: it keeps focus, the field being typed in and view state. Other changed
+ * lines map to null. Lines count from 1.
  */
 export function lineShift(before: string, after: string): (old: number) => number | null {
   if (before === after) return (n) => n;
@@ -141,8 +144,34 @@ export function lineShift(before: string, after: string): (old: number) => numbe
   };
 }
 
-/** For each line of a, its index in b when it is unchanged (a longest common subsequence), else -1. */
+/**
+ * For each line of a, its index in b when it is unchanged (a longest common subsequence) or is
+ * the same element edited in the same place within a run of changed lines (sameElement), else -1.
+ */
 function matchLines(a: readonly string[], b: readonly string[]): number[] {
+  const out = unchangedLines(a, b);
+  // Each run of changed lines: old a[i..k) against new b[j..nextJ), between unchanged lines or the ends.
+  let i = 0, j = 0;
+  for (let k = 0; k <= a.length; k++) {
+    if (k < a.length && out[k]! < 0) continue;
+    const nextJ = k < a.length ? out[k]! : b.length;
+    let lo = 0;
+    while (i + lo < k && j + lo < nextJ && sameElement(a[i + lo]!, b[j + lo]!)) out[i + lo] = j + lo++;
+    for (let hi = 1; k - hi >= i + lo && nextJ - hi >= j + lo && sameElement(a[k - hi]!, b[nextJ - hi]!); hi++) out[k - hi] = nextJ - hi;
+    i = k + 1;
+    j = nextJ + 1;
+  }
+  return out;
+}
+
+/** The same element at the same depth: the same indentation and the same first word (input, table, card). */
+function sameElement(x: string, y: string): boolean {
+  const a = /^(\s*)(\S+)/.exec(x), b = /^(\s*)(\S+)/.exec(y);
+  return a !== null && b !== null && a[1] === b[1] && a[2] === b[2];
+}
+
+/** For each line of a, its index in b when it is unchanged (a longest common subsequence), else -1. */
+function unchangedLines(a: readonly string[], b: readonly string[]): number[] {
   const out = new Array<number>(a.length).fill(-1);
   const n = a.length, m = b.length;
   if (n === 0 || m === 0 || n * m > MAX_DIFF_CELLS) return out;

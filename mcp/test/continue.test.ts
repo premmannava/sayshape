@@ -123,6 +123,22 @@ describe("continue_interface", () => {
     expect(textOf(r).split("\n")[1]).toBe("No values were sent, so it starts from its starting values.");
   });
 
+  it("after a continuation, showing the first interface again draws it: it isn't a repeat of what's showing", async () => {
+    const { call } = await connect();
+    const id = await shown(call);
+    // The first view may have folded to "Continued below": hiding A again would leave nothing showing.
+    expect((await call("continue_interface", { id, edits: [chart] })).isError).toBeFalsy();
+    const again = await call("show_interface", { spec: SPEC, title: "Deals" });
+    expect(again.structuredContent).toMatchObject({ repeat: false, toFix: 0 });
+  });
+
+  it("a refused continuation leaves the repeat check as it was", async () => {
+    const { call } = await connect();
+    await shown(call);
+    expect((await call("continue_interface", { id: "nope2345", edits: [chart] })).isError).toBe(true);
+    expect((await call("show_interface", { spec: SPEC, title: "Deals" })).structuredContent).toMatchObject({ repeat: true });
+  });
+
   it("an unknown id is refused, asking for the whole spec through show_interface", async () => {
     const { call } = await connect();
     const r = await call("continue_interface", { id: "nope2345", edits: [chart] });

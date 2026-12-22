@@ -641,7 +641,8 @@ export const CONTINUE_DESCRIPTION =
 /** A refusal the view folds away (continued: false), so no empty interface is left in the chat. */
 const continueRefusal = (message: string) => ({ content: [{ type: "text" as const, text: message }], isError: true, structuredContent: { continued: false, toFix: 1 } });
 
-function registerContinue(server: McpServer, interfaces: InterfaceStore) {
+/** onContinued: a new view is drawn below, so the next show_interface isn't a repeat of what's showing. */
+function registerContinue(server: McpServer, interfaces: InterfaceStore, onContinued: () => void) {
   return registerAppTool(
     server,
     "continue_interface",
@@ -677,6 +678,8 @@ function registerContinue(server: McpServer, interfaces: InterfaceStore) {
       const next = plan.steps.at(-1) ?? shown.spec;
       const carried = carryValues(read(shown.spec), read(next), state ?? {});
       const newId = interfaces.add({ ...shown, spec: next });
+      // The interface shown last may now read "Continued below": the same spec again must draw it.
+      onContinued();
       const n = plan.steps.length;
       const lines = [
         `Shown below as interface ${newId}, continued from ${id} with ${n} edit${n === 1 ? "" : "s"}.`,
@@ -912,7 +915,7 @@ export function createServer(opts: ServerOptions): McpServer {
     },
   );
 
-  const continueTool = opts.interfaces ? registerContinue(server, opts.interfaces) : undefined;
+  const continueTool = opts.interfaces ? registerContinue(server, opts.interfaces, () => { lastGood = null; }) : undefined;
 
   // Clients ask for the tool list after they connect, so one that can't draw views gets the text-only description.
   const connected = server.server.oninitialized;
