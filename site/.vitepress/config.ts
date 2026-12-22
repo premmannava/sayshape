@@ -15,7 +15,7 @@ const REPO = "https://github.com/premmannava/sayshape";
 const BASE = process.env.SITE_BASE ?? "/";
 const SITE_URL = `${process.env.SITE_ORIGIN ?? "https://sayshape.dev"}${BASE}`;
 const TITLE = "SayShape";
-const DESCRIPTION = "SayShape is an open-source generative UI library: your AI answers with interactive screens people can use, instead of text. Free and MIT licensed.";
+const DESCRIPTION = "SayShape is a free, open-source generative UI library: your AI answers with charts, dashboards, forms and tables people can use, instead of text.";
 
 
 /** A page's own address, written the way the sitemap writes it: an index page as its folder, any other as .html. */
@@ -27,7 +27,7 @@ const STRUCTURED_DATA = {
   "@type": "SoftwareSourceCode",
   name: TITLE,
   alternateName: "SayShape generative UI library",
-  keywords: "generative UI, open source, AI UI, LLM UI, streaming UI, MCP Apps",
+  keywords: "generative UI, open source, charts in a chatbot, AI dashboards, AI UI, LLM UI, streaming UI, MCP server, MCP Apps, React, Vue, Svelte, Angular",
   description: DESCRIPTION,
   url: SITE_URL,
   codeRepository: REPO,
@@ -75,6 +75,11 @@ const docsSidebar: DefaultTheme.SidebarItem[] = [
     text: "Integration",
     items: [
       { text: "Embedding SayShape", link: "/docs/integration/embedding" },
+      { text: "Charts in a chatbot", link: "/docs/integration/charts-in-a-chatbot" },
+      { text: "React", link: "/docs/integration/react" },
+      { text: "Vue", link: "/docs/integration/vue" },
+      { text: "Svelte", link: "/docs/integration/svelte" },
+      { text: "Angular", link: "/docs/integration/angular" },
       { text: "Host data and events", link: "/docs/integration/host-data" },
       { text: "Loading, success and failure", link: "/docs/integration/states" },
       { text: "Themes", link: "/docs/integration/themes" },
