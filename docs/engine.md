@@ -43,6 +43,7 @@ The canvas fills its parent's width and grows to fit its content.
 | `presets` | `false` | Expand `report` blocks into ordinary elements when the spec is read; `expandedSpec` shows the result ([the report preset](model.md#data-answers-with-the-report-preset-opt-in)) |
 | `look` | `true` | Read a spec's look line (`look mood=bold type=editorial`), which lays look tokens over this theme, never colors of its own; `false` keeps the theme as it is and reports the line with a warning ([Look](language.md#look)). `sayshape.look` holds the choices in use |
 | `behavior` | `false` | Experimental: `every` rules and dragging in scenes ([Behavior](#behavior-experimental-off-by-default)) |
+| `changeChartShape` | `false` | A small button on charts that switches their shape (bars to a line, say) at once, with no model call and no new spec ([Changing a chart's shape](#changing-a-charts-shape-off-by-default)) |
 | `clock` | the real clock | Where time comes from (`now`, `setTimeout`, `clearTimeout`): scene motion, fade-ins and rules. `sayshape/testing` passes one a test advances |
 | `context` | none | `"chat"`: the view is inside a chat app's message, which frames it and gives the background (the engine never paints one; leave the page showing through). The compact scale and Hairline surfaces are then the default look: figures 24 px (22 on a phone, a canvas under 600 px) with the type scale to match, space 4/6/10/12/18, 32 px controls (34 on a phone), field text 14 px (16 on a phone, so phones don't zoom), tighter gaps in `column`, `row` and `grid`, list rows on one line where they fit; cards, lists and tables drawn with a 1 px line and no fill or shadow (popups and dialogs keep theirs); on a phone, controls keep their drawn size but get a hit area of 44 px where neighbours allow; and `padding` 12 (`CHAT_PADDING`). Host tokens (`themeFromTokens`) get the same scale and surfaces. A spec's `look density=` still wins. Leave it out for the look as before |
 | `reducedMotion` | the system setting | Whether the person prefers reduced motion; with it nothing animates (as with `animate: false`), and rules wait for a first press or key |
@@ -147,6 +148,18 @@ With `behavior: true`, a spec can have things that change by themselves, and (wi
 
 The playground's behavior samples (`?behavior=1`, and `&scene=1` for the last two): a countdown, stock running down with Play and Pause, a falling ball, and a point on a curve.
 
+## Changing a chart's shape (off by default)
+
+With `changeChartShape: true`, a person can redraw a chart the model drew in another shape by touching it: bars as a line, say. It happens in the engine at once, with the same data: no model call, no new spec, and the app's state doesn't change.
+
+- **The button.** A small, quiet icon button sits in the chart's top right corner, showing the shape drawn now. The title wraps short of it and the plot starts below it, so it never covers the title, legend, values or plot; on a phone its hit area grows to 44 px. Pressing it opens a short list of the shapes that suit the data, with the one drawn now checked. Choosing one redraws the chart with the usual draw-in (none with reduced motion or `animate: false`). The model's own shape is always in the list. Pressing bars, lines and slices does nothing new, and hover tips work as before.
+- **Which shapes.** Only charts written as `bar`, `hbar`, `line`, `area`, `stacked`, `pie` or `donut` get it, and only when more than one shape suits the data (`shapeChoices` in `src/components/chart.ts`): bars always; bars across only where `kind=bar` would draw upright and the rows fit (two choices never look the same); line and area only for items in time order; pie and donut only for one field with no negatives, no `format=percent`, not in time order and at most 6 items; stacked only when the spec wrote it; and only bars and line for a chart with `chart-line`, `chart-rule`, `chart-note` or `chart-band`, so nothing disappears. No button while the data is loading or a spec is streaming, on a chart showing a message, or inside a slide.
+- **How long it lasts.** The choice is view state (by element id, like a table's scroll), never app state, and the spec is never edited. It survives state changes, resizing, streaming and edits to other lines; when the chart's own line changes, the new spec wins. When the data changes so the chosen shape no longer suits it, the chart goes back to the model's shape. A chosen shape never adds a warning about the spec. Charts a `report` makes get it too.
+- **Keyboard and screen readers.** Tab reaches the button ("Change chart shape", with the shape drawn now as its description); Enter, Space or the arrows open the list, the arrows move, Enter chooses, Escape closes, and focus returns to the button. The list is a menu of `menuitemradio` items, the one drawn now checked. The chart's description and data table always describe the shape drawn.
+- **Saved pictures.** `picture()` draws the chosen shape and never the button.
+
+The playground turns it on with `?shapes=1`, the MCP server with `--change-chart-shape`.
+
 ## Slides
 
 `deck` and `slide` are ordinary elements, in `coreComponents` like `carousel` or `dialog`, with no flag to turn on and no separate entry point ([the language](language.md#slide-decks)). Import them from `sayshape` with the rest of `coreComponents`.
@@ -193,6 +206,7 @@ A `select` shows its options, and a `date-picker` its calendar, in a popup: a pa
 - **Long lists** show 8 options at a time. They scroll with the wheel, the keyboard (the highlight stays in view), or the arrows at the top and bottom of the list, so every option can be reached by pointer as well as keyboard.
 - **Closing.** It also closes when an option is chosen, when the select is hidden, disabled or left with no options, when the canvas loses focus, and when the spec is replaced.
 - What's highlighted, how far a list is scrolled and which month a calendar shows belong to the popup, not to state: they're forgotten when it closes. Only choosing changes `bind=`.
+- **Opened by a part.** A popup can belong to one part of an element (a chart's change-shape button): that part keeps focus while it's open and gets it back after, and the popup is placed by the part (`PopupSize.anchor`), not the whole element.
 
 ## Typing
 
