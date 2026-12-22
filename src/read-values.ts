@@ -44,6 +44,26 @@ export function readNumber(text: string, decimalComma = false): number | null {
   return negative || signs[0] === "-" ? -n : n;
 }
 
+/** Hours and minutes after a colon: 2:55. Three parts (1:05:00), or minutes above 59, aren't read. */
+const CLOCK = /^(\d+):([0-5]\d)$/;
+/** Hours and minutes in words: 1h 30m, 2h, 145 min, 170m, 1.5 hours. */
+const SPELLED = /^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:ute)?s?)?)?$/i;
+const PLAIN = /^\d+(?:\.\d+)?$/;
+
+/** A length of time written as text, in minutes (num(v, 'time')): 2:55 is 175, 1h 30m is 90, 50 is 50. Anything else is null. */
+export function readTime(text: string): number | null {
+  const s = text.trim();
+  if (PLAIN.test(s)) return Number(s);
+  const clock = CLOCK.exec(s);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  const spelled = SPELLED.exec(s);
+  if (!spelled || (spelled[1] === undefined && spelled[2] === undefined)) return null;
+  return Number(spelled[1] ?? 0) * 60 + Number(spelled[2] ?? 0);
+}
+
+/** Whether a text plain num() can't read looks like a time num(v, 'time') reads: 2:55, 1h 30m. */
+export const looksLikeTime = (text: string): boolean => readTime(text) !== null && !PLAIN.test(text.trim());
+
 export type DateOrder = "mdy" | "dmy";
 
 export interface ReadDate {

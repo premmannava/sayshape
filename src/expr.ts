@@ -11,7 +11,7 @@
  * objects or globals, so model-written expressions cannot run code.
  */
 import { displayData, fieldOf, isData, isList, isRecord, isScalar, makeList, makeRecord, MAX_DATA_DEPTH, MAX_DATA_VALUES, readField, toNumber } from "./data";
-import { readDate, readNumber, tidyText, type DateOrder } from "./read-values";
+import { looksLikeTime, readDate, readNumber, readTime, tidyText, type DateOrder } from "./read-values";
 import { isPostcode, POSTCODES, TEXT_HAS, TEXT_IS } from "./text-checks";
 import type { DataList, DataRecord, Value } from "./types";
 
@@ -530,12 +530,17 @@ const BUILTINS: Record<string, Fn> = {
   /**
    * num('$36,626') is 36626: the number in text from an app, with a currency mark or code,
    * thousands commas, a percent sign (45% is 45) or a unit after it (53.2 km), and (1,200) as -1200.
-   * num(v, 'comma') reads a decimal comma (12,5). Blank, or anything else, is blank (null).
+   * num(v, 'comma') reads a decimal comma (12,5); num(v, 'time') reads a length of time in minutes
+   * (2:55 is 175, 1h 30m is 90). Blank, or anything else, is blank (null).
    */
   num: (v, mode) => {
-    if (mode !== undefined && mode !== "comma") throw new ExprError(`num() reads a decimal point; num(v, 'comma') reads a decimal comma (12,5). Nothing else goes there, not ${describeArg(mode)}`);
+    if (mode !== undefined && mode !== "comma" && mode !== "time") throw new ExprError(`num() reads a decimal point; num(v, 'comma') reads a decimal comma (12,5) and num(v, 'time') a time in minutes (2:55, 1h 30m). Nothing else goes there, not ${describeArg(mode)}`);
     if (typeof v === "number") return isFinite(v) ? v : null;
-    return typeof v === "string" ? readNumber(v, mode === "comma") : null;
+    if (typeof v !== "string") return null;
+    if (mode === "time") return readTime(v);
+    const n = readNumber(v, mode === "comma");
+    if (n === null && looksLikeTime(v)) noteData(`"${v.trim()}" is a time, so it shows as blank: read it in minutes with num(v, 'time')`);
+    return n;
   },
   /**
    * date('9 Jan 2026') is '2026-01-09': a date in text from an app, as YYYY-MM-DD. A day/month date

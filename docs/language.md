@@ -244,6 +244,7 @@ Reading values, for data from an app that holds numbers and dates as text. Nothi
 |---|---|
 | `num('$36,626')`, `num('USD 8309')`, `num('45%')`, `num('53.2 km')`, `num('(1,200)')` | `36626`, `8309`, `45`, `53.2`, `-1200`: a currency mark or code, thousands commas, a percent sign or a unit after the number, and brackets for minus. Blank, or anything else, is blank |
 | `num('12,5', 'comma')` | `12.5`: a decimal comma, with points or spaces between thousands, only when asked. Without `'comma'`, `"12,5"` is blank |
+| `num('2:55', 'time')`, `num('1h 30m', 'time')`, `num('145 min', 'time')` | `175`, `90`, `145`: a length of time in minutes, as hours:minutes, hours and minutes in words (`2h`, `170m`) or a plain number of minutes. Three parts (`1:05:00`) or minutes above 59 after the colon are blank. Without `'time'`, `"2:55"` and `"1h 30m"` are blank and a warning on the line says to use `num(v, 'time')`; totals and charts never read times by themselves |
 | `date('9 Jan 2026')`, `date('Jan 9, 2026')`, `date('2026/8/11')` | `2026-01-09`, `2026-01-09`, `2026-08-11`: dates as `YYYY-MM-DD`, the form every date in SayShape takes |
 | `date('01/14/2026')`, `date(v, 'mdy')`, `date(v, 'dmy')` | A day/month date is read only when one reading is impossible (a part above 12, or both parts the same), or with its order. `date('03/04/2026')` is blank, with a warning naming the argument to add |
 | `month(d)`, `quarter(d)`, `year(d)` | `'2026-01'`, `'2026 Q1'`, `2026` for anything `date()` reads: months and quarters as text that sorts and groups in order |
