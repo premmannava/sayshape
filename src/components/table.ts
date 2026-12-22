@@ -52,6 +52,9 @@ import type { Theme } from "../theme";
 import type { Box, SayShapeNode, Value } from "../types";
 import { chevron, fillTint, onProp, partBox, runOn, themeFont, toneColor, type Tone } from "./util";
 import { EMPTY_CELL, FORMAT_NAMES, formatValue, isNumericFormat, needsCents, type FormatName } from "./formats";
+import { dressColumns, FOLD_OVER, FOLD_SHOWN, statusTone, type Written } from "./table-dress";
+import { readNumber } from "../read-values";
+import { isDarkTheme } from "../theme";
 import { paintGhost, staggered } from "../ghost";
 import { MOTION } from "../design";
 
@@ -126,6 +129,10 @@ export interface TableColumn {
   tone?: string;
   /** bar=true: an in-cell bar; the largest positive and negative values it is scaled to. */
   bar?: { pos: number; neg: number; /** The track's left edge and width inside the column, clear of the numbers. */ x: number; w: number };
+  /** Its format came from dressing (table-dress.ts), so values aren't colored by their sign. */
+  dressed?: boolean;
+  /** Text amounts ("$1,200"), shown as written and sorted by their number. */
+  amounts?: boolean;
 }
 
 export interface TableCell {
@@ -195,6 +202,12 @@ export type TableGeometry = {
   loading?: { rows: number; h: number };
   /** Set when the columns are wider than the table, which then scrolls sideways. */
   scroll?: TableScroll;
+  /**
+   * More than FOLD_OVER rows, dressed: the first FOLD_SHOWN are drawn and the rest
+   * wait behind Show all (rect: its line under the frame). The rest are still
+   * laid out in hidden, for screen readers and copied text.
+   */
+  fold?: { total: number; label: string; rect: Rect; hidden: TableRow[] };
 };
 
 /**
@@ -243,12 +256,14 @@ function compareValues(a: Value | undefined, b: Value | undefined): number {
  * missing values last either way and ties in list order. The list itself is
  * never changed.
  */
-export function sortedOrder(items: readonly Value[], field: string | null, direction: "asc" | "desc", blankText = false): number[] {
+export function sortedOrder(items: readonly Value[], field: string | null, direction: "asc" | "desc", blankText = false, amounts = false): number[] {
   const order = items.map((_, i) => i);
   if (!field) return order;
   // blankText: empty text counts as missing too, so blank cells go last (a table's own sorting).
+  // amounts: text like "$1,200" is compared by its number.
   const values = items.map((item) => {
     const v = isRecord(item) ? fieldOf(item, field) : undefined;
+    if (amounts && typeof v === "string") return readNumber(v) ?? undefined;
     return blankText && typeof v === "string" && v.trim() === "" ? undefined : v;
   });
   const sign = direction === "desc" ? -1 : 1;
@@ -300,6 +315,10 @@ function sortDirection(p: PropReader): "asc" | "desc" {
 // back to the list's order. The choice is the person's, so it's view state, never app state.
 const VIEW_SORT_COLUMN = "sort:c";
 const VIEW_SORT_DIRECTION = "sort:d";
+/** Show all pressed on a long table: every row is shown (view state). */
+const VIEW_ALL_ROWS = "rows:all";
+/** The Show all line's part. */
+const ALL_ROWS = "rows:all";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 /** Whether sort= or direction= is written: then the table sorts through that state, exactly as written. */
@@ -417,7 +436,7 @@ function longestWord(texts: readonly string[][], textW: readonly number[][], ci:
   return best;
 }
 
-interface ColumnSpec { field: string; label: string; format: Format; align: Align; node: SayShapeNode; tip?: string; tone?: string; bar: boolean }
+interface ColumnSpec { field: string; label: string; format: Format; align: Align; node: SayShapeNode; tip?: string; tone?: string; bar: boolean; written: Written; dressed?: boolean; amounts?: boolean; status?: boolean; asWritten?: boolean; barDressed?: boolean }
 
 function readColumns(node: SayShapeNode, ctx: Pick<LayoutContext, "visibleChildren" | "props">): ColumnSpec[] {
   return ctx.visibleChildren(node).filter((c) => c.type === "table-column").map((c) => {
@@ -427,11 +446,12 @@ function readColumns(node: SayShapeNode, ctx: Pick<LayoutContext, "visibleChildr
     const tip = p.str("tip", "").trim();
     const tone = p.str("tone", "").trim();
     const leftAligned = format === "text" || format === "date";
-    return { field, label: p.text(field), format, align: p.oneOf("align", ALIGNS, leftAligned ? "left" : "right"), node: c, bar: p.bool("bar") && isNumericFormat(format), ...(tone ? { tone } : {}), ...(tip ? { tip } : {}) };
+    const written: Written = { format: p.has("format"), tone: p.has("tone"), align: p.has("align"), bar: p.has("bar") };
+    return { field, label: p.text(field), format, align: p.oneOf("align", ALIGNS, leftAligned ? "left" : "right"), node: c, bar: p.bool("bar") && isNumericFormat(format), written, ...(tone ? { tone } : {}), ...(tip ? { tip } : {}) };
   });
 }
 
-function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx: Pick<LayoutContext, "theme" | "measure" | "warn" | "visibleChildren" | "props" | "view" | "ancestors" | "derivation">, loading = false): TableGeometry {
+function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx: Pick<LayoutContext, "theme" | "measure" | "warn" | "visibleChildren" | "props" | "view" | "ancestors" | "derivation" | "picture">, loading = false): TableGeometry {
   const t: Theme = ctx.theme, m = ctx.measure;
   const line = box.node.line;
   const warn = (msg: string) => ctx.warn?.(`table on line ${line}: ${msg}`);
@@ -447,7 +467,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   const base: TableGeometry = { title, titleFont, titleLH, headerFont, cellFont, badgeFont: themeFont(t, 600, t.text.caption), cellLH, frame: { x: 0, y: top, w: box.w, h: 0 }, headerH, headerLH, pad, columns: [], rows: [], sortable: false };
   const say = (message: string): TableGeometry => ({ ...base, message, frame: { x: 0, y: top, w: box.w, h: Math.max(rowH * 2, 64) } });
 
-  const specs = readColumns(box.node, ctx);
+  let specs = readColumns(box.node, ctx);
   // No columns yet is normal while a spec streams in, so it isn't a warning.
   if (!specs.length) return say("No columns yet");
   if (specs.length > MAX_TABLE_COLUMNS) {
@@ -463,6 +483,10 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     return say(`Too many rows to show: ${items.length}, at most ${MAX_TABLE_ROWS}`);
   }
 
+  // Dressing: what the columns don't say, from what they hold (table-dress.ts).
+  if (!loading && p.bool("dress", true)) specs = dressColumns(specs, items, p.text());
+  const readAmount = (field: string) => specs.some((c) => c.field === field && c.amounts);
+
   // Sorting: only by a field one of the columns shows. Through sort= state as written, or by itself (view state).
   const auto = !loading && sortsItself(box.node, p, items, ctx);
   const sortable = p.has("sort") || auto;
@@ -472,7 +496,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     ? (viewField !== undefined && specs.some((c) => c.field === viewField) ? viewField : null)
     : sortedBy(p, (name) => specs.some((c) => c.field === name));
   const direction = auto ? (sortView?.[VIEW_SORT_DIRECTION] === -1 ? "desc" : "asc") : sortDirection(p);
-  const order = sortedOrder(items, sortField, direction, auto);
+  const order = sortedOrder(items, sortField, direction, auto, sortField !== null && readAmount(sortField));
   // Room for a header's arrow. A table sorting by itself shows one only on its sorted column, so only that one
   // makes room: unsorted, it's laid out as a table without sorting is.
   const arrowRoom = specs.map((c) => (sortable && (!auto || c.field === sortField) ? ARROW : 0));
@@ -509,11 +533,12 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     badges.push(tones);
     return specs.map((c, ci) => {
       const v = valueAt(item, c.field);
-      const r = cellText(v, c.format, cents[ci], c.field);
+      const r = c.asWritten && typeof v === "number" && Number.isInteger(v) ? { text: String(v), incompatible: false } : cellText(v, c.format, cents[ci], c.field);
       if (r.incompatible && isRecord(item)) incompatible++;
       nums.push(isNumericFormat(c.format) && typeof v === "number" ? v : undefined);
       const t = isRecord(item) && c.tone && c.tone !== "sign" ? fieldOf(item, c.tone) : undefined;
-      tones.push(typeof t === "string" && (BADGE_TONES as readonly string[]).includes(t) && r.text !== EMPTY_CELL ? (t as Tone) : undefined);
+      if (c.status) tones.push(typeof v === "string" && r.text !== EMPTY_CELL ? statusTone(v) : undefined);
+      else tones.push(typeof t === "string" && (BADGE_TONES as readonly string[]).includes(t) && r.text !== EMPTY_CELL ? (t as Tone) : undefined);
       return r.text;
     });
   });
@@ -561,7 +586,8 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     // Short of room, number columns go first to their snug width (their values, with the header
     // wrapped), so text keeps as much as it can; any room left goes back to them, up to one-line headers.
     let widths: number[] | null;
-    if (natural.reduce((a, b) => a + b, 0) <= box.w) widths = fitColumns(natural, minimum, box.w, isText);
+    // Spare room goes to text, and to a dressed bar's column, so its bars are long enough to compare.
+    if (natural.reduce((a, b) => a + b, 0) <= box.w) widths = fitColumns(natural, minimum, box.w, specs.map((c, ci) => isText[ci]! || !!(c.barDressed && c.bar)));
     else {
       const snug = natural.map((n, i) => (isText[i] ? n : minimum[i]!));
       const room = box.w - snug.reduce((a, b) => a + b, 0);
@@ -575,6 +601,11 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   // The theme's medium padding; on a table that wouldn't fit with it (a phone), its small one, if
   // that fits. One that doesn't fit either way scrolls with the medium padding, as wide as it needs.
   let fitted = sized(pad);
+  // A dressed bar only where there's room for it: if it would squeeze text or make the table scroll, it goes.
+  if (specs.some((c) => c.barDressed) && fitted.natural.reduce((a, b) => a + b, 0) > box.w) {
+    specs = specs.map((c) => (c.barDressed ? { ...c, bar: false, barDressed: false } : c));
+    fitted = sized(pad);
+  }
   if (!fitted.widths && t.space.sm < pad) {
     const tight = sized(t.space.sm);
     if (tight.widths) { fitted = tight; pad = t.space.sm; }
@@ -600,7 +631,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
 
   // A bar has its own track beside the widest value, so it never runs under a number.
   const barTrack = (b: { pos: number; neg: number } | undefined, w: number, ci: number): NonNullable<TableColumn["bar"]> | undefined => {
-    if (!b) return undefined;
+    if (!b || !specs[ci]!.bar) return undefined;
     const widest = Math.max(totalW[ci] ?? 0, ...textW.map((row) => row[ci]!));
     const right = specs[ci]!.align === "right";
     const x = right ? pad : pad + widest + BAR_GAP;
@@ -630,6 +661,11 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   // Each row is as tall as its tallest cell, and never shorter than one line.
   let rowY = top + headerH;
   const view = ctx.view?.(box.node);
+  // Long dressed tables show their first rows, unless Show all was pressed, it's a saved picture,
+  // or the selected row would be out of sight.
+  const selectedAt = selectedValue === undefined ? -1 : order.findIndex((i) => usable[i] && keys[i] === selectedValue);
+  const folds = !loading && p.bool("dress", true) && items.length > FOLD_OVER && !view?.[VIEW_ALL_ROWS] && !ctx.picture && selectedAt < FOLD_SHOWN;
+  const shownRows = folds ? FOLD_SHOWN : Infinity;
   const rows: TableRow[] = order.map((i, r) => {
     const key = usable[i] ? keys[i]! : null;
     const selectable = bindable && key !== null;
@@ -664,7 +700,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     // A folded cell has its toggle as one more line under its text.
     const h = Math.max(rowH, Math.max(1, ...cells.map((c) => c.lines.length + (c.more ? 1 : 0))) * cellLH + 2 * t.space.sm);
     const y = rowY;
-    rowY += h;
+    if (r < shownRows) rowY += h;
     return {
       index: i,
       y,
@@ -692,11 +728,15 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   }
   const emptyH = items.length ? 0 : rowH * 1.5;
   const frame = { x: 0, y: top, w: box.w, h: headerH + rowsH + emptyH + strip };
+  const fold = folds
+    ? { total: items.length, label: `Show all ${items.length}`, rect: { x: 0, y: frame.y + frame.h, w: box.w, h: cellLH + 2 * t.space.sm }, hidden: rows.slice(FOLD_SHOWN) }
+    : undefined;
   return {
     ...base,
     frame,
     columns,
-    rows,
+    rows: fold ? rows.slice(0, FOLD_SHOWN) : rows,
+    ...(fold ? { fold } : {}),
     ...(totals ? { totals } : {}),
     empty: items.length ? undefined : isList(raw) ? "Nothing to show" : "No data",
     sortable,
@@ -1007,7 +1047,7 @@ function paintTable(box: Box, ctx: PaintContext): void {
         g.fillStyle = c.raised;
       }
       const cell = row.cells[ci]!;
-      const tone = tableValueTone(cell.full, col.format);
+      const tone = col.dressed ? null : tableValueTone(cell.full, col.format);
       const x = ox + colX(ci);
       clipped(ci, () => {
         const right = col.align === "right";
@@ -1076,6 +1116,29 @@ function paintTable(box: Box, ctx: PaintContext): void {
   }
 
   if (s) paintScroll(box, ctx, d, s, sx);
+  if (d.fold) paintShowAll(box, ctx, d, d.fold);
+}
+
+/** A long table's Show all: a quiet line under the frame, pressable on its own. */
+function paintShowAll(box: Box, ctx: PaintContext, d: TableGeometry, fold: NonNullable<TableGeometry["fold"]>): void {
+  const { g, theme } = ctx;
+  const c = theme.colors;
+  const hovered = ctx.isHovered(box.node, ALL_ROWS);
+  g.font = d.headerFont;
+  g.textAlign = "left";
+  g.fillStyle = hovered ? c.ink : c.muted;
+  const x = box.x + fold.rect.x + d.pad, cy = box.y + fold.rect.y + fold.rect.h / 2;
+  g.fillText(fold.label, x, cy);
+  const lw = g.measureText(fold.label).width;
+  if (hovered) g.fillRect(x, Math.round(cy + d.cellLH * 0.3), lw, 1);
+  const part = tablePart(box, x - d.pad / 2, box.y + fold.rect.y, lw + d.pad, fold.rect.h);
+  ctx.addHit(part, { detail: ALL_ROWS });
+  if (ctx.isFocused(box.node, ALL_ROWS)) {
+    ctx.roundRect(part.x, part.y + 2, part.w, part.h - 4, theme.radius.sm);
+    g.strokeStyle = c.focus;
+    g.lineWidth = 2;
+    g.stroke();
+  }
 }
 
 /** A soft shadow cast from an edge (the pinned column's, a stuck header's), in the theme's shadow color. */
@@ -1123,7 +1186,8 @@ function paintBar(ctx: PaintContext, col: TableColumn, frac: number, x: number, 
   if (len < 0.5) return;
   const bx = frac < 0 ? zero - len : zero;
   ctx.roundRect(bx, ry + (rowH - h) / 2, len, h, Math.min(theme.radius.sm, h / 2));
-  fillTint(g, frac < 0 ? theme.colors.bad : theme.colors.accent, 0.2);
+  // Stronger on a dark surface, where a faint tint all but disappears.
+  fillTint(g, frac < 0 ? theme.colors.bad : theme.colors.accent, isDarkTheme(theme) ? 0.5 : 0.2);
 }
 
 /** The totals row: a firmer rule above it, a faint band and bold sums, pinned under the rows. */
@@ -1237,6 +1301,7 @@ export const table: ComponentDef = {
     sort: { type: "state", description: "State that holds the field to sort by. Pressing a header sets it; missing values sort last. Without it, pressing a header still sorts the rows on screen." },
     direction: { type: "state", description: "State that holds asc or desc. Pressing the sorted header again flips it." },
     sortable: { type: "boolean", default: true, description: "false keeps the rows in the order given, for a list whose order matters (steps, a ranking)." },
+    dress: { type: "boolean", default: true, description: "Columns without format=, tone=, align= or bar= are styled from their values (numbers, dates, status badges, one column of bars), and over 10 rows show 8 with Show all. false turns this off." },
     on: onProp("after a row is selected, with bind= already set"),
     total: { type: "string", description: "Add a totals row summing number, money and compact columns: true, or text for its first cell." },
   },
@@ -1276,7 +1341,8 @@ table items=gear key=id bind=picked sort=by direction=dir
     if (!d.rows.length && d.empty) {
       parts.push({ detail: "empty", role: "row" }, { detail: "empty:cell", within: "empty", role: "cell", name: d.empty });
     }
-    d.rows.forEach((row) => {
+    const hidden = new Set(d.fold?.hidden ?? []);
+    [...d.rows, ...hidden].forEach((row) => {
       const rowDetail = row.detail ?? `row:${row.index}`;
       parts.push({
         detail: rowDetail,
@@ -1284,7 +1350,8 @@ table items=gear key=id bind=picked sort=by direction=dir
         // A row that can be focused and chosen is named by its cells, read when focus lands on it.
         name: row.selectable ? row.cells.map((c) => c.full).join(", ") : undefined,
         selected: row.selectable ? row.selected : undefined,
-        rect: { x: box.x + d.frame.x, y: box.y + row.y, w: d.frame.w, h: row.h },
+        // Rows behind Show all are read and copied, but have no place on screen.
+        ...(hidden.has(row) ? {} : { rect: { x: box.x + d.frame.x, y: box.y + row.y, w: d.frame.w, h: row.h } }),
       });
       row.cells.forEach((cell, ci) => {
         parts.push({ detail: `cell:${row.index}:${ci}`, within: rowDetail, role: ci === 0 ? "rowheader" : "cell", name: cell.full });
@@ -1296,13 +1363,14 @@ table items=gear key=id bind=picked sort=by direction=dir
       parts.push({ detail: "total", role: "row", rect: { x: box.x + d.frame.x, y: box.y + d.totals.y, w: d.frame.w, h: d.totals.h } });
       d.totals.cells.forEach((cell, ci) => parts.push({ detail: `total:${ci}`, within: "total", role: ci === 0 ? "rowheader" : "cell", name: cell.full }));
     }
+    if (d.fold) parts.push({ detail: ALL_ROWS, role: "button", name: `${d.fold.label} rows`, rect: { x: box.x + d.fold.rect.x, y: box.y + d.fold.rect.y, w: d.fold.rect.w, h: d.fold.rect.h } });
     return { role: "table", name, detail: "table", parts };
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
     const geo = tableLayout(box, p, ctx, !!ctx.isLoading?.(box.node));
     box.data = geo;
-    box.h = geo.frame.y + geo.frame.h;
+    box.h = geo.frame.y + geo.frame.h + (geo.fold?.rect.h ?? 0);
   },
   paint: paintTable,
   // The header is real while rows load; paintTable draws placeholder rows under it.
@@ -1370,8 +1438,10 @@ function sortByItself(ctx: PressContext, p: PropReader, field: string): void {
   const at = columns.findIndex((c) => c.props.field === field) + 1;
   if (!at) return;
   const items = p.expr("items");
-  const format = ctx.props(columns[at - 1]!).str("format", "text");
-  const first = startsHigh(isList(items) ? items : [], field, format) ? -1 : 1;
+  // The column as laid out, dressed: a dressed number, date or amount column starts high too.
+  const laid = partOf(ctx.target.box)?.table.columns?.find((c) => c.field === field);
+  const format = laid?.format ?? ctx.props(columns[at - 1]!).str("format", "text");
+  const first = laid?.amounts || startsHigh(isList(items) ? items : [], field, format) ? -1 : 1;
   const v = ctx.view(node);
   if (v[VIEW_SORT_COLUMN] !== at) {
     v[VIEW_SORT_COLUMN] = at;
@@ -1388,6 +1458,11 @@ function sortByItself(ctx: PressContext, p: PropReader, field: string): void {
 function pressTable(ctx: PressContext): void {
   const detail = ctx.target.detail;
   if (typeof detail !== "string" || detail.startsWith("scroll:")) return;
+  if (detail === ALL_ROWS) {
+    ctx.view(ctx.target.node)[VIEW_ALL_ROWS] = 1;
+    ctx.relayout?.();
+    return;
+  }
   const fold = /^more:(\d+):(\d+)$/.exec(detail);
   if (fold) {
     const v = ctx.view(ctx.target.node), k = foldKey(Number(fold[1]), Number(fold[2]));

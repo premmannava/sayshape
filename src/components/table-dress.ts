@@ -1,0 +1,142 @@
+/**
+ * Tables that dress themselves: what a column doesn't say is worked out from
+ * what it holds, and only where it's safe to. A column's own format=, tone=,
+ * align= or bar= always wins; dress=false on the table turns all of it off.
+ *
+ * - Numbers: right-aligned with separators. Years, IDs, codes and phone
+ *   numbers stay as written.
+ * - YYYY-MM-DD text: the date format.
+ * - Money: only when the column's header or the table's title shows the
+ *   dollar (the money format's one currency). Never guessed from a field name.
+ * - A status column (named status or stage, or holding only the clear
+ *   words below): badges, colored only for those words, neutral for any other.
+ * - One main amount column at most gets bars: four or more rows, none negative,
+ *   and only when the table has room for them without squeezing its text.
+ *
+ * A rise or fall is never colored as good or bad here.
+ */
+import { fieldOf, isRecord } from "../data";
+import type { Value } from "../types";
+import { holdsNameNumbers } from "./chart-kit";
+import { dateText, type FormatName } from "./formats";
+import type { Tone } from "./util";
+
+/** What a column says itself; dressing leaves each of these alone. */
+export interface Written { format: boolean; tone: boolean; align: boolean; bar: boolean }
+
+export interface DressColumn {
+  field: string;
+  label: string;
+  format: FormatName;
+  align: "left" | "right";
+  bar: boolean;
+  tone?: string;
+  written: Written;
+  /** The format came from dressing, so values aren't colored by their sign. */
+  dressed?: boolean;
+  /** Text amounts ("$1,200", "12 kg"): shown as written, sorted by their number. */
+  amounts?: boolean;
+  /** Each value names its own badge (statusTone). */
+  status?: boolean;
+  /** Its bar came from dressing: the table drops it again when there's no room for it. */
+  barDressed?: boolean;
+  /** Whole numbers that are codes (IDs, years, phone numbers): written exactly as they are, 10421 not 10,421. */
+  asWritten?: boolean;
+}
+
+/** More rows than this fold to the first FOLD_SHOWN, with Show all under them. */
+export const FOLD_OVER = 10;
+export const FOLD_SHOWN = 8;
+/** Bars need at least this many rows to compare. */
+const BAR_ROWS = 4;
+/** A status column holds a few short values. */
+const STATUS_MAX_VALUES = 8;
+const STATUS_MAX_LENGTH = 24;
+
+/** The clear words, and the only ones a status badge is colored for. Anything else is neutral. */
+const STATUS_WORDS: Record<string, Tone> = {
+  paid: "good", done: "good", complete: "good", completed: "good", delivered: "good", approved: "good",
+  passed: "good", resolved: "good", "on track": "good",
+  due: "warn", "due soon": "warn", pending: "warn", "at risk": "warn", "on hold": "warn", partial: "warn", "partially paid": "warn",
+  late: "bad", overdue: "bad", "past due": "bad", failed: "bad", declined: "bad", rejected: "bad", blocked: "bad",
+};
+
+const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** A status value's badge tone: green, orange or red for the clear words, neutral otherwise. */
+export const statusTone = (v: string): Tone => STATUS_WORDS[key(v)] ?? "muted";
+
+/** Fields that hold codes, written as they are: postcodes, phone numbers, SKUs, account numbers. */
+const CODE_END = /(?:code|zip|zipcode|postal|postcode|phone|telephone|mobile|fax|sku|isbn|account|reference|invoice)$/;
+/** Short words that only count as a whole word at the end: order_no, orderNo, tel, pin. */
+const CODE_WORD = /(?:^|[^A-Za-z])(?:no|nr|num|number|tel|pin|ean|upc|acct|ref)$|[a-z](?:No|Nr|Num|Number|Tel|Pin|Ref)$/i;
+function holdsCodes(field: string): boolean {
+  if (holdsNameNumbers(field)) return true;
+  const joined = field.toLowerCase().replace(/[^a-z]/g, "");
+  return CODE_END.test(joined) || CODE_WORD.test(field) || /^(?:no|nr|num|number|tel|pin|ref)$/.test(joined);
+}
+
+/** Whether a text names the dollar, the money format's currency. */
+const showsDollars = (s: string) => /\$|\bUSD\b|\bdollars?\b/i.test(s);
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Text amounts: a number with a currency mark, percent or unit around it. */
+const AMOUNT = /^[-+(]?\s*(?:[$\u20AC\u00A3\u00A5\u20B9]|[A-Z]{3}\s)?\s*[-+]?\d[\d,]*(?:\.\d+)?\s*(?:%|[A-Za-z]{1,4}|\))?$/;
+
+/** A column's values that aren't blank. */
+function valuesOf(items: readonly Value[], field: string): Value[] {
+  const out: Value[] = [];
+  for (const item of items) {
+    const v = isRecord(item) ? fieldOf(item, field) : undefined;
+    if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) continue;
+    out.push(v);
+  }
+  return out;
+}
+
+/** Dresses columns in place (a copy of each), from their values and the table's title. */
+export function dressColumns<C extends DressColumn>(columns: readonly C[], items: readonly Value[], title: string): C[] {
+  const dressed = columns.map((c) => {
+    const vals = valuesOf(items, c.field);
+    if (!vals.length) return c;
+    const d: C = { ...c };
+    if (!c.written.format && c.format === "text") {
+      if (vals.every((v) => typeof v === "number" && isFinite(v))) {
+        if (!holdsCodes(c.field)) {
+          d.format = showsDollars(c.label) || showsDollars(title) ? "money" : "number";
+          d.dressed = true;
+          if (!c.written.align) d.align = "right";
+        } else d.asWritten = true;
+      } else if (vals.every((v) => typeof v === "string" && ISO_DAY.test(v.trim()) && dateText(v.trim()) !== null)) {
+        d.format = "date";
+        d.dressed = true;
+      } else if (!holdsCodes(c.field) && vals.every((v) => typeof v === "string" && AMOUNT.test(v.trim()) && /\d/.test(v))) {
+        // Shown as written (its own currency or unit), lined up like numbers and sorted by them.
+        d.amounts = true;
+        if (!c.written.align) d.align = "right";
+      }
+    }
+    if (!c.written.tone && d.format === "text" && !d.amounts && isStatus(c.field, vals)) d.status = true;
+    return d;
+  });
+  // Bars: one main amount column at most, and none if the spec writes bar= anywhere.
+  if (columns.some((c) => c.written.bar) || items.length < BAR_ROWS) return dressed;
+  const amount = (c: C) => (c.format === "money" || c.format === "number" || c.format === "compact") && !holdsCodes(c.field);
+  const money = dressed.filter((c) => c.format === "money");
+  const candidates = money.length ? money : dressed.filter(amount);
+  if (candidates.length !== 1) return dressed;
+  const main = candidates[0]!;
+  const nums = valuesOf(items, main.field);
+  if (nums.some((v) => typeof v !== "number" || v < 0) || !nums.some((v) => typeof v === "number" && v > 0)) return dressed;
+  return dressed.map((c) => (c === main ? { ...c, bar: true, barDressed: true } : c));
+}
+
+/** A column of a few short words, named like a status or holding only the clear words. */
+function isStatus(field: string, vals: readonly Value[]): boolean {
+  if (!vals.every((v) => typeof v === "string" && v.trim().length <= STATUS_MAX_LENGTH && !/\d/.test(v))) return false;
+  const distinct = new Set(vals.map((v) => key(v as string)));
+  if (distinct.size > STATUS_MAX_VALUES) return false;
+  // Named for it: status, payment_status, orderStage. Not state, which is as often a place.
+  if (/(?:status|stage)$/.test(field.toLowerCase().replace(/[^a-z]/g, ""))) return true;
+  return [...distinct].every((v) => v in STATUS_WORDS);
+}

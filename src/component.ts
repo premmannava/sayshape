@@ -126,6 +126,11 @@ export interface LayoutContext {
    */
   changeChartShape?(): boolean;
   /**
+   * Laying out a saved picture (SayShape.picture()): show everything there is,
+   * with no controls, like a long table's every row rather than Show all.
+   */
+  picture?: boolean;
+  /**
    * Whether this element is the spec's only top-level card and the host asked
    * for it bare (the engine's bareRootCard option): no frame and no padding.
    */

@@ -60,7 +60,8 @@ describe("a table sorts by itself", () => {
   });
 
   it("starts high for a text column whose values are numbers or dates", () => {
-    const ui = render(`state rows=[{d: "2024-01-02"}, {d: "2026-05-01"}, {d: "2025-07-07"}]\ntable items=rows\n  table-column "When" field=d`, { width: 600 });
+    // dress=false: a plain text column (dressed, it would be a date column; see table-dress.test.ts).
+    const ui = render(`state rows=[{d: "2024-01-02"}, {d: "2026-05-01"}, {d: "2025-07-07"}]\ntable items=rows dress=false\n  table-column "When" field=d`, { width: 600 });
     clickDetail(ui, "sort:d");
     expect(column(ui, 0)).toEqual(["2026-05-01", "2025-07-07", "2024-01-02"]);
     ui.destroy();
@@ -109,7 +110,10 @@ describe("a table sorts by itself", () => {
   it("sorts every row, not only those in sight", () => {
     const many = Array.from({ length: 40 }, (_, i) => `{n: "R${i}", v: ${(i * 37) % 41}}`).join(", ");
     const ui = render(`state rows=[${many}]\ntable items=rows\n  table-column "N" field=n\n  table-column "V" field=v format=number`, { width: 600 });
+    // Sorted while folded to its first rows, those are the top of every row; then all of them, in order.
     clickDetail(ui, "sort:v");
+    expect(column(ui, 1).map(Number)).toEqual([40, 39, 38, 37, 36, 35, 34, 33]);
+    clickDetail(ui, "rows:all");
     const vs = column(ui, 1).map(Number);
     expect(vs).toHaveLength(40);
     expect([...vs].sort((a, b) => b - a)).toEqual(vs);

@@ -287,6 +287,8 @@ export class SayShape {
   private transitions = new MotionValues();
   /** Per-element view state (a table's scroll offset), by element id; see ElementView. */
   private views = new Map<string, ElementView>();
+  /** This engine draws a saved picture (picture()'s copy): layout shows everything, with no controls. */
+  private drawingPicture = false;
   private loading: Loading;
   /** Screens visited before the current one, for back. */
   private history: string[] = [];
@@ -748,7 +750,7 @@ export class SayShape {
     const found: Array<{ line: number; message: string }> = [];
     const ctx = createLayoutContext(this.registry, this.theme, this.measurer, scope, (m) => this.layoutWarning(m), this.today, (n) => lv.isLoading(n, scopeOf(n, scope)), this.viewOf,
       (node, message) => { if (!lv.isLoading(node, scopeOf(node, scope))) found.push({ line: node.line, message }); },
-      { changeChartShape: this.opts.changeChartShape !== false && !this.streaming, derived: this.parsed.derived });
+      { changeChartShape: this.opts.changeChartShape !== false && !this.streaming, derived: this.parsed.derived, picture: this.drawingPicture });
     if (this.opts.bareRootCard) {
       const root = this.parsed.root;
       const top = ctx.visibleChildren(root).filter((n) => !this.registry.get(n.type)?.overlay);
@@ -1430,13 +1432,16 @@ export class SayShape {
         // A saved image shows the shapes people chose, never the button that chose them.
         changeChartShape: false,
       });
+      // Laid out as a picture: everything shown, no controls (a long table's every row).
+      copy.drawingPicture = true;
       copy.setSpec(this.source);
-      // A chosen shape, and blocks with any row taken out (never a selection: a picture has no controls).
+      // A chosen shape, blocks with any row taken out, and a table's own sorting (never a selection: a picture has no controls).
       for (const [id, v] of this.views) {
-        if (v.shape === undefined && v.blocks === undefined) continue;
+        const kept = (["blocks", "blocksFor", "blockOut", "sort:c", "sort:d"] as const).filter((k) => v[k] !== undefined);
+        if (v.shape === undefined && !kept.length) continue;
         copy.views.set(id, Object.assign(Object.create(null) as ElementView, v.shape !== undefined ? { shape: v.shape, ...(v.shapeFor !== undefined ? { shapeFor: v.shapeFor } : {}) } : {},
-          // Blocks' keys (chart-blocks.ts): chosen, for which line, and the row taken out.
-          ...(["blocks", "blocksFor", "blockOut"] as const).flatMap((k) => (v[k] !== undefined ? [{ [k]: v[k] }] : []))));
+          // Blocks' keys (chart-blocks.ts): chosen, for which line, and the row taken out; a table's column and direction (table.ts).
+          ...kept.map((k) => ({ [k]: v[k] }))));
       }
       // Every value, including which screen is showing, before the copy's first frame.
       for (const [key, value] of Object.entries(this.state.snapshot())) copy.state.set(key, value);

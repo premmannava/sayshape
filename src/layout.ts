@@ -54,7 +54,7 @@ export function createLayoutContext(
   isLoading?: (node: SayShapeNode) => boolean,
   view?: (node: SayShapeNode) => ElementView,
   dataWarning?: (node: SayShapeNode, message: string) => void,
-  opts: { changeChartShape?: boolean; derived?: readonly { name: string; expr: string }[] } = {},
+  opts: { changeChartShape?: boolean; derived?: readonly { name: string; expr: string }[]; picture?: boolean } = {},
 ): LayoutContext {
   const derivations = new Map((opts.derived ?? []).map((d) => [d.name, d.expr]));
   const readers = new WeakMap<SayShapeNode, PropReader>();
@@ -119,6 +119,7 @@ export function createLayoutContext(
     derivation: (name) => derivations.get(name),
     ancestors: (node) => (laying[laying.length - 1] === node ? laying.slice(0, -1).reverse() : []),
     // Not inside an element that draws its children scaled (a slide, a device): the button would be scaled too.
+    ...(opts.picture ? { picture: true } : {}),
     ...(opts.changeChartShape ? { changeChartShape: () => !laying.some((n) => registry.get(n.type)?.childTransform) } : {}),
   };
   /** The context an element and what's inside it work in: its own theme, when it has one (a slide's). */

@@ -337,6 +337,7 @@ ELEMENTS
     sort=<state>  State that holds the field to sort by. Pressing a header sets it; missing values sort last. Without it, pressing a header still sorts the rows on screen.
     direction=<state>  State that holds asc or desc. Pressing the sorted header again flips it.
     sortable=<boolean>  false keeps the rows in the order given, for a list whose order matters (steps, a ranking).
+    dress=<boolean>  Columns without format=, tone=, align= or bar= are styled from their values (numbers, dates, status badges, one column of bars), and over 10 rows show 8 with Show all. false turns this off.
     on=<action>  Actions to run after a row is selected, with bind= already set, e.g. emit:changed. Separate several with ;
     total=<string>  Add a totals row summing number, money and compact columns: true, or text for its first cell.
     children: table-column
