@@ -1,6 +1,31 @@
-import { toData } from "./data";
-import { collectDataNotes, evaluate } from "./expr";
+import { isList, makeList, toData } from "./data";
+import { collectDataNotes, evaluate, type Scope } from "./expr";
 import type { Value } from "./types";
+
+/**
+ * A row taken out of a list for a "what if" (a chart block's Take out): the
+ * screen is drawn as if it weren't there, but the list keeps it. Rows are
+ * the list's own records, found by identity, so one a form adds is never out.
+ */
+export interface LeftOut { list: string; row: Value; name: string }
+
+/**
+ * Read through a scope, a name prefixed with this gives its actual value,
+ * every row in, while anything is left out (and undefined otherwise, or for
+ * a name nothing left out changes). `#` can't be written in a spec's names.
+ */
+export const ACTUAL = "#actual:";
+
+/**
+ * The scope with every row in: what actions, emit: and lists of rows read,
+ * so writes and what's sent to the app never lose a row that's only left out.
+ */
+export function actualScope(scope: Scope): Scope {
+  return (name) => {
+    const v = scope(ACTUAL + name);
+    return v === undefined ? scope(name) : v;
+  };
+}
 
 /** A derived value as the store needs it: see DerivedDef in parser.ts. */
 export interface Derivation {
@@ -45,12 +70,83 @@ export class Store {
   private readers = new Map<string, Set<string>>();
   /** Derived values being worked out right now, to stop a loop the parser didn't catch. */
   private working = new Set<string>();
+  /** Rows left out for a what if, in the order they were taken out. */
+  private out: LeftOut[] = [];
+  /** Each list as drawn while rows are out of it, kept while the list and what's out stay the same. */
+  private shown = new Map<string, { from: Value; to: Value }>();
   /** Told when a derived value can't be worked out. */
   onDerivedError: ((d: Derivation, error: string) => void) | null = null;
 
-  /** A state value, or a derived value worked out now. */
+  /**
+   * A state value, or a derived value worked out now: the actual ones, with
+   * every row in. What the screen draws, with rows left out, is read through scope.
+   */
   get(key: string): Value | undefined {
-    return this.derived.has(key) ? this.derivedValue(key) : this.values.get(key);
+    if (!this.derived.has(key)) return this.values.get(key);
+    return this.out.length ? this.actualDerived(key) : this.derivedValue(key);
+  }
+
+  /** The rows left out for a what if. */
+  leftOut(): readonly LeftOut[] {
+    return this.out;
+  }
+
+  /**
+   * Leave a row of a list in state out of what the screen draws, never out of
+   * the list. False when the list isn't state or doesn't hold that row.
+   */
+  leaveOut(list: string, row: Value, name: string): boolean {
+    const v = this.values.get(list);
+    if (!isList(v) || !v.includes(row) || this.out.some((o) => o.list === list && o.row === row)) return false;
+    this.out = [...this.out, { list, row, name }];
+    this.whatIfChanged(list);
+    return true;
+  }
+
+  /** Put every row left out back. */
+  putBack(): void {
+    const lists = new Set(this.out.map((o) => o.list));
+    this.out = [];
+    for (const l of lists) this.whatIfChanged(l);
+  }
+
+  private whatIfChanged(list: string): void {
+    this.shown.delete(list);
+    this.stale(list);
+  }
+
+  /** A state value as the screen draws it: a list without the rows left out of it. */
+  private seen(key: string): Value | undefined {
+    const v = this.values.get(key);
+    if (!this.out.length || !isList(v)) return v;
+    const gone = this.out.filter((o) => o.list === key);
+    if (!gone.length) return v;
+    const kept = this.shown.get(key);
+    if (kept && kept.from === v) return kept.to;
+    const to = makeList(v.filter((r) => !gone.some((o) => o.row === r)));
+    this.shown.set(key, { from: v, to });
+    return to;
+  }
+
+  /** A name's actual value for ACTUAL reads: only while rows are out, and only state and derived names. */
+  private actual(name: string): Value | undefined {
+    if (!this.out.length) return undefined;
+    if (this.derived.has(name)) return this.actualDerived(name);
+    return this.values.get(name);
+  }
+
+  /** A derived value worked out with every row in. Not kept: it's only read by actions while something is out. */
+  private actualDerived(name: string): Value | undefined {
+    const d = this.derived.get(name)!;
+    const key = ACTUAL + name;
+    if (this.working.has(key)) return undefined;
+    this.working.add(key);
+    try {
+      const r = evaluate(d.expr, actualScope(this.scope));
+      return r.ok ? r.value : undefined;
+    } finally {
+      this.working.delete(key);
+    }
   }
 
   /** Every state value (not derived ones), for finding where an item lives. */
@@ -96,6 +192,7 @@ export class Store {
     });
   }
 
+  /** As the screen shows them: worked out without any rows left out. */
   derivedSnapshot(): Record<string, Value | undefined> {
     return Object.fromEntries([...this.derived.keys()].map((k) => [k, this.derivedValue(k)]));
   }
@@ -143,6 +240,10 @@ export class Store {
     value = toData(value);
     if (this.values.get(key) === value) return;
     this.values.set(key, value);
+    // A row left out that the list no longer holds is forgotten, so the screen never claims what isn't so.
+    const held = isList(value) ? value : null;
+    if (this.out.some((o) => o.list === key && !held?.includes(o.row))) this.out = this.out.filter((o) => o.list !== key || held?.includes(o.row));
+    this.shown.delete(key);
     this.stale(key);
     for (const l of this.listeners) l(key, value);
   }
@@ -164,6 +265,8 @@ export class Store {
   }
 
   clear(): void {
+    this.out = [];
+    this.shown.clear();
     this.values.clear();
     this.declared.clear();
     this.computed.clear();
@@ -179,6 +282,13 @@ export class Store {
     return () => this.listeners.delete(fn);
   }
 
-  /** A scope function for the expression evaluator. */
-  readonly scope = (name: string): Value | undefined => this.get(name);
+  /**
+   * The scope expressions draw the screen with: lists without the rows left
+   * out of them, and derived values worked out from those. ACTUAL names reach
+   * the actual values (actualScope).
+   */
+  readonly scope = (name: string): Value | undefined => {
+    if (name.startsWith(ACTUAL)) return this.actual(name.slice(ACTUAL.length));
+    return this.derived.has(name) ? this.derivedValue(name) : this.seen(name);
+  };
 }

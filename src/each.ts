@@ -17,6 +17,7 @@
 import { bareExpression, evaluate, type Scope } from "./expr";
 import { isList, isScalar } from "./data";
 import { PATH, placeOf, stateLocate, type Locate } from "./paths";
+import { actualScope } from "./state";
 import type { SayShapeNode, Value } from "./types";
 
 /** At most this many items are shown per `each`; the rest are left out with a warning. */
@@ -86,7 +87,9 @@ function copy(node: SayShapeNode, suffix: string, scope: Scope, locate: Locate):
 export function eachInstances(each: SayShapeNode, scope: Scope, warn?: (message: string) => void, budget: EachBudget = { left: MAX_EACH_ELEMENTS }): SayShapeNode[] {
   const raw = each.props.items;
   if (raw === undefined) return [];
-  const r = evaluate(bare(raw), scope);
+  // Every row of the list, also one left out of the screen for a what if: its copies keep their places
+  // in the list, so what they write reaches the right item. Figures read the list without it.
+  const r = evaluate(bare(raw), actualScope(scope));
   if (!r.ok || r.value === null) return [];
   const items = r.value;
   if (!isList(items)) {

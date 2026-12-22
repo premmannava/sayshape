@@ -68,8 +68,9 @@ export const IF_BLOCK: ComponentDef = {
 /** Elements with no box of their own, whose children belong to the container around them. */
 export const TRANSPARENT = new Set(["each", "if"]);
 
+/** A type a spec may write: never one of the engine's own elements (Registry.internal). */
 function defOf(type: string, registry: Registry): ComponentDef | undefined {
-  return type === "if" ? IF_BLOCK : registry.get(type);
+  return type === "if" ? IF_BLOCK : registry.has(type) ? registry.get(type) : undefined;
 }
 
 export interface ParseOptions {

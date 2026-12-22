@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render, type Rendered } from "../src/testing";
 import { FakeCanvas } from "../src/testing/canvas";
 import { SHAPE_DETAIL } from "../src/components/chart-shape";
-import { TAKE_OUT, PUT_BACK, type Block } from "../src/components/chart-blocks";
+import { TAKE_OUT, type Block } from "../src/components/chart-blocks";
+import { PUT_BACK } from "../src/components/what-if";
 import type { ChartGeometry } from "../src/components/chart-kit";
 
 const ORDERS = `[{customer: "Harbor", region: "West", amount: 1200}, {customer: "Pine", region: "West", amount: 300}, {customer: "Fern", region: "West", amount: 100}, {customer: "Atlas", region: "East", amount: 800}, {customer: "Birch", region: "East", amount: 50}, {customer: "Cedar", region: "South", amount: 400}]`;
@@ -153,7 +154,7 @@ describe("blocks", () => {
     ui.destroy();
   });
 
-  it("take a block out of its bar, say so, and put it back, without changing the data", () => {
+  it("take a block's row out of the screen, say so at the top, and put it back, without changing the data", () => {
     const spec = SPEC(`chart "Sales by region" kind=hbar items={group(orders, 'region', 'amount')} x=region y=amount format=money\ntext "Total {sum(orders, 'amount')}"`);
     const ui = render(spec, { width: 600 });
     const state = JSON.stringify(ui.state);
@@ -166,12 +167,13 @@ describe("blocks", () => {
     expect(texts(ui)).toContain("Without Harbor");
     expect(texts(ui)).toContain("$400");
     expect(blocks(ui).some((b) => b.name === "Harbor")).toBe(false);
-    // The data and totals elsewhere stay as they are.
+    // The data stays as it is; totals elsewhere follow the what if (test/what-if.test.ts).
     expect(JSON.stringify(ui.state)).toBe(state);
-    expect(texts(ui)).toContain("Total 2850");
-    // Focus moves to Put back, which brings it back.
+    expect(texts(ui)).toContain("Total 1650");
+    // Focus moves to Put back at the top, which brings it back.
     expect(ui.sayshape.focus?.detail).toBe(PUT_BACK);
     ui.key("Enter");
+    expect(texts(ui)).toContain("Total 2850");
     expect(geo(ui).slots.find((s) => s.label === "West")!.value).toBe(1600);
     expect(texts(ui)).not.toContain("Without Harbor");
     ui.destroy();

@@ -4,10 +4,13 @@
  * align= or bar= always wins; dress=false on the table turns all of it off.
  *
  * - Numbers: right-aligned with separators. Years, IDs, codes and phone
- *   numbers stay as written.
+ *   numbers stay as written, and so does a column of different whole numbers
+ *   that run one after another (deal 3100, 3101, 3102): those are codes too,
+ *   whatever the field is called, so they're never money, bars or totals.
  * - YYYY-MM-DD text: the date format.
- * - Money: only when the column's header or the table's title shows the
- *   dollar (the money format's one currency). Never guessed from a field name.
+ * - Money: only when the dollar shows (the money format's one currency): in
+ *   the column's own header, or in the table's title for the columns that
+ *   hold amounts. Quantities, hours and other counts under a "$" title stay numbers.
  * - A status column (named status or stage, or holding only the clear
  *   words below): badges, colored only for those words, neutral for any other.
  * - One main amount column at most gets bars: four or more rows, none negative,
@@ -76,6 +79,33 @@ function holdsCodes(field: string): boolean {
   return CODE_END.test(joined) || CODE_WORD.test(field) || /^(?:no|nr|num|number|tel|pin|ref)$/.test(joined);
 }
 
+/**
+ * Whether whole numbers are codes by what they hold: at least SEQUENCE_ROWS of
+ * them, all different, and in order nearly every step from one to the next is 1
+ * (ticket 8800, 8801, 8803…). Amounts and counts are almost never like that.
+ */
+const SEQUENCE_ROWS = 3;
+function runsInSequence(vals: readonly Value[]): boolean {
+  if (vals.length < SEQUENCE_ROWS || !vals.every((v) => typeof v === "number" && Number.isInteger(v))) return false;
+  const sorted = (vals as number[]).slice().sort((a, b) => a - b);
+  let ones = 0;
+  for (let i = 1; i < sorted.length; i++) {
+    const step = sorted[i]! - sorted[i - 1]!;
+    if (step === 0) return false;
+    if (step === 1) ones++;
+  }
+  // Nearly every step: one gap in five is fine (a deleted ticket).
+  return ones >= Math.ceil((sorted.length - 1) * 0.8);
+}
+
+/** Fields that hold money by their name: the title's "$" dresses these. */
+const MONEY_NAME = /(?:amount|amt|price|cost|costs|total|subtotal|revenue|sales|spend|spent|budget|fee|fees|paid|pay|payment|balance|value|income|profit|salary|wage|wages|charge|tax|owed|due|deposit|refund|expense|expenses|earnings|mrr|arr|gmv|rent|bill|debt|savings|usd|dollars?)$/;
+/** Fields that count or measure, never money even under a "$" title. */
+const MEASURE_NAME = /(?:qty|quantity|count|units?|hours?|hrs|days?|weeks?|months?|minutes?|mins|seconds?|people|persons|items|pieces|pcs|score|rating|stars|age|percent|pct|share|rank|seats|nights|guests|visits|views|clicks|orders|users|headcount|size|weight|kg|lbs|miles|km)$/;
+const nameOf = (s: string) => s.toLowerCase().replace(/[^a-z]/g, " ").trim().split(/\s+/).at(-1) ?? "";
+const namesMoney = (c: DressColumn) => MONEY_NAME.test(nameOf(c.field)) || MONEY_NAME.test(nameOf(c.label));
+const namesMeasure = (c: DressColumn) => MEASURE_NAME.test(nameOf(c.field)) || MEASURE_NAME.test(nameOf(c.label));
+
 /** Whether a text names the dollar, the money format's currency. */
 const showsDollars = (s: string) => /\$|\bUSD\b|\bdollars?\b/i.test(s);
 
@@ -96,14 +126,18 @@ function valuesOf(items: readonly Value[], field: string): Value[] {
 
 /** Dresses columns in place (a copy of each), from their values and the table's title. */
 export function dressColumns<C extends DressColumn>(columns: readonly C[], items: readonly Value[], title: string): C[] {
+  // The title's "$" is for the amount columns: those named for money, or, when none is, any that isn't a count or measure.
+  const titleDollars = showsDollars(title);
+  const anyNamedMoney = columns.some(namesMoney);
+  const takesTitleDollars = (c: C) => titleDollars && !namesMeasure(c) && (namesMoney(c) || !anyNamedMoney);
   const dressed = columns.map((c) => {
     const vals = valuesOf(items, c.field);
     if (!vals.length) return c;
     const d: C = { ...c };
     if (!c.written.format && c.format === "text") {
       if (vals.every((v) => typeof v === "number" && isFinite(v))) {
-        if (!holdsCodes(c.field)) {
-          d.format = showsDollars(c.label) || showsDollars(title) ? "money" : "number";
+        if (!holdsCodes(c.field) && !runsInSequence(vals)) {
+          d.format = showsDollars(c.label) || takesTitleDollars(c) ? "money" : "number";
           d.dressed = true;
           if (!c.written.align) d.align = "right";
         } else d.asWritten = true;
@@ -121,7 +155,7 @@ export function dressColumns<C extends DressColumn>(columns: readonly C[], items
   });
   // Bars: one main amount column at most, and none if the spec writes bar= anywhere.
   if (columns.some((c) => c.written.bar) || items.length < BAR_ROWS) return dressed;
-  const amount = (c: C) => (c.format === "money" || c.format === "number" || c.format === "compact") && !holdsCodes(c.field);
+  const amount = (c: C) => (c.format === "money" || c.format === "number" || c.format === "compact") && !holdsCodes(c.field) && !c.asWritten;
   const money = dressed.filter((c) => c.format === "money");
   const candidates = money.length ? money : dressed.filter(amount);
   if (candidates.length !== 1) return dressed;

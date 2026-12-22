@@ -131,6 +131,12 @@ export interface LayoutContext {
    */
   picture?: boolean;
   /**
+   * Whether a list's record is left out for a "what if" (a chart block's Take
+   * out; Store.leaveOut). Expressions already read lists without it; an element
+   * that shows every row of a list (a table, through actualScope) marks it with this.
+   */
+  isLeftOut?(row: Value): boolean;
+  /**
    * Whether this element is the spec's only top-level card and the host asked
    * for it bare (the engine's bareRootCard option): no frame and no padding.
    */
@@ -293,6 +299,13 @@ export interface PressContext {
   relayout?(): void;
   /** Move keyboard focus to another part of this element (the row below in a tree), by the detail it was painted with. */
   focusPart?(detail: unknown): void;
+  /**
+   * Leave a row of a list in state out of the whole screen, as a "what if": everything that reads the list
+   * works as if it weren't there, while the list keeps it (Store.leaveOut). name is what the line at the top calls it.
+   */
+  leaveOut?(list: string, row: Value, name: string): void;
+  /** Put every row left out back. */
+  putBack?(): void;
   /**
    * Check the form around this element (its nearest card, else the screen): every shown field
    * with ComponentDef.validate says what's wrong with it, the first wrong one takes focus and

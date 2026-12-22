@@ -6,7 +6,7 @@
  */
 import { layersSummary } from "./chart-layers";
 import { chartShape, currentChoice, shapeParts } from "./chart-shape";
-import { blocksNote, blocksParts } from "./chart-blocks";
+import { blocksParts } from "./chart-blocks";
 import type { ElementSemantics, PartSemantics, SemanticsContext } from "../a11y/semantics";
 import { fieldOf, isList, isRecord } from "../data";
 import type { Box } from "../types";
@@ -69,8 +69,7 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
   const shapeButton = [...shapeParts(box, ctx, currentChoice(box.node, p, ctx.view?.(box.node))), ...(geo?.blocks ? blocksParts(geo.blocks, ctx.view?.(box.node)) : [])];
   const figure = (description: string | undefined, parts?: PartSemantics[]): ElementSemantics => {
     const all = shapeButton.length ? [...shapeButton, ...(parts ?? [])] : parts;
-    const said = description !== undefined && geo?.blocks ? description + blocksNote(geo.blocks) : description;
-    return { role: "figure", roleDescription: KIND_NAMES[kind].toLowerCase(), name, description: said, parts: all };
+    return { role: "figure", roleDescription: KIND_NAMES[kind].toLowerCase(), name, description, parts: all };
   };
   if (geo?.loading) return figure("Loading");
   if (geo?.message) return figure(geo.message);

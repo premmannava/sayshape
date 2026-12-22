@@ -9,7 +9,7 @@ import { bareExpression, collectDataNotes, evaluate, type Scope } from "./expr";
 import type { Registry } from "./registry";
 import type { TextMeasurer } from "./text";
 import type { Theme } from "./theme";
-import type { Box, SayShapeNode } from "./types";
+import type { Box, SayShapeNode, Value } from "./types";
 
 /** Whether a node is shown: its `if=` passes and, given a registry, its component's visible() agrees. */
 export function isVisible(node: SayShapeNode, base: Scope, registry?: Registry): boolean {
@@ -54,7 +54,7 @@ export function createLayoutContext(
   isLoading?: (node: SayShapeNode) => boolean,
   view?: (node: SayShapeNode) => ElementView,
   dataWarning?: (node: SayShapeNode, message: string) => void,
-  opts: { changeChartShape?: boolean; derived?: readonly { name: string; expr: string }[]; picture?: boolean } = {},
+  opts: { changeChartShape?: boolean; derived?: readonly { name: string; expr: string }[]; picture?: boolean; isLeftOut?: (row: Value) => boolean } = {},
 ): LayoutContext {
   const derivations = new Map((opts.derived ?? []).map((d) => [d.name, d.expr]));
   const readers = new WeakMap<SayShapeNode, PropReader>();
@@ -120,6 +120,7 @@ export function createLayoutContext(
     ancestors: (node) => (laying[laying.length - 1] === node ? laying.slice(0, -1).reverse() : []),
     // Not inside an element that draws its children scaled (a slide, a device): the button would be scaled too.
     ...(opts.picture ? { picture: true } : {}),
+    ...(opts.isLeftOut ? { isLeftOut: opts.isLeftOut } : {}),
     ...(opts.changeChartShape ? { changeChartShape: () => !laying.some((n) => registry.get(n.type)?.childTransform) } : {}),
   };
   /** The context an element and what's inside it work in: its own theme, when it has one (a slide's). */
