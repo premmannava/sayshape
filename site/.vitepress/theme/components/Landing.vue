@@ -8,8 +8,9 @@
  *
  * Claims are kept to what's true today. `npx -y sayshape-mcp install`
  * (mcp/src/install.ts) finds the AI apps on the computer and adds the server
- * to each. Claude on the web and ChatGPT use SayShape's public server
- * (PUBLIC_MCP, deploy/cloud-run/Dockerfile; docs/integration/mcp has it too).
+ * to each. Claude on the web, ChatGPT and Slack use SayShape's public server
+ * (PUBLIC_MCP, deploy/cloud-run/Dockerfile; docs/integration/mcp has it too);
+ * "Add to Slack" opens Slack with the app's settings filled in (.vitepress/slack.ts).
  * The engine, not the MCP server, is the part with no dependencies.
  */
 import { onBeforeUnmount, onMounted, ref } from "vue";
@@ -17,6 +18,7 @@ import { withBase } from "vitepress";
 import { prefersReducedMotion } from "../sayshape/runtime";
 import { highlightSpec } from "../sayshape/highlight";
 import { FAQ } from "../../faq";
+import { ADD_TO_SLACK, PUBLIC_MCP } from "../../slack";
 import { howSpec } from "../../../examples/home";
 import HomeHero from "./HomeHero.vue";
 import HomeShowcases from "./HomeShowcases.vue";
@@ -25,8 +27,7 @@ const href = (p: string) => withBase(p);
 const REPO = "https://github.com/premmannava/sayshape";
 const INSTALL = "npx -y sayshape-mcp install";
 const LIB = "npm install sayshape";
-const PUBLIC_MCP = "https://mcp.sayshape.workers.dev/mcp";
-const APPS = ["Claude", "ChatGPT", "Claude Code", "Cursor", "VS Code", "Codex"];
+const APPS = ["Claude", "ChatGPT", "Slack", "Claude Code", "Cursor", "VS Code", "Codex"];
 // What SayShape draws, in words: the demos are canvases, which search engines and AI assistants can't read.
 const DRAWS = [
   { what: "Charts", list: "Bar, line, area, stacked, pie, donut, scatter, funnel, waterfall, bullet, heatmap, treemap and Sankey" },
@@ -198,7 +199,7 @@ onBeforeUnmount(() => revealer?.disconnect());
     <section id="install" class="section" aria-labelledby="install-title">
       <div class="head reveal">
         <p class="eyebrow">Install</p>
-        <h2 id="install-title">Add it to Claude, ChatGPT, Cursor or VS&nbsp;Code</h2>
+        <h2 id="install-title">Add it to Claude, ChatGPT, Slack, Cursor or VS&nbsp;Code</h2>
       </div>
       <div class="install-grid">
         <div class="panel reveal" style="--i: 0">
@@ -216,6 +217,13 @@ onBeforeUnmount(() => revealer?.disconnect());
             <code>{{ PUBLIC_MCP }}</code>
             <button type="button" class="cmd-copy" :aria-label="copied === 'mcp' ? 'Copied' : 'Copy the connector address'" @click="copy('mcp', PUBLIC_MCP)">{{ copied === "mcp" ? "Copied" : "Copy" }}</button>
           </div>
+        </div>
+        <div class="panel wide reveal" style="--i: 2">
+          <div>
+            <h3>On Slack</h3>
+            <p>Ask Slackbot, and the answer is a chart, form or calculator you can use. Slack opens with everything filled in: pick your workspace, then create and install. <a :href="href('/docs/integration/mcp.html#slack')">Slack setup</a></p>
+          </div>
+          <a class="btn primary" :href="ADD_TO_SLACK" target="_blank" rel="noopener">Add to Slack</a>
         </div>
       </div>
     </section>
@@ -395,6 +403,9 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
 .panel p { margin: 8px 0 24px; font-size: 15px; line-height: 1.6; color: var(--vp-c-text-2) }
 .panel .cmd { max-width: none; margin-top: auto }
 .panel .cmd code { font-size: 14px }
+.panel.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 20px 40px }
+.panel.wide p { margin-bottom: 0; max-width: 64ch }
+.panel.wide .btn { flex: none; justify-content: center }
 
 /* Developers */
 .dev { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(40px, 5vw, 80px); align-items: center }
@@ -474,6 +485,7 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
   .works-list li { font-size: 17px }
   .features, .draws { grid-template-columns: minmax(0, 1fr); gap: 28px }
   .step, .panel { padding: 22px }
+  .panel.wide { flex-direction: column; align-items: stretch }
   .sub, .dev-text p { font-size: 16px }
   .cmd { padding-left: 16px; gap: 8px }
   .cmd code, .prompt { font-size: 14px }

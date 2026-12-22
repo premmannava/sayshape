@@ -8,6 +8,7 @@ import { type Rendered } from "../src/testing";
 import { render } from "./teal";
 import { coreComponents } from "../src/components";
 import { heroSteps, heroSpec, howSpec, showcases } from "../site/examples/home";
+import { ADD_TO_SLACK, PUBLIC_MCP, SLACK_MANIFEST } from "../site/.vitepress/slack";
 
 const components = [...coreComponents];
 const show = (spec: string, width = 900) => render(spec, { width, components });
@@ -156,5 +157,16 @@ describe("how it works sample", () => {
     expect(r.state.days).toBe(2);
     expect(shown).toContain("18");
     r.destroy();
+  });
+});
+
+describe("Add to Slack link", () => {
+  it("opens Slack's create page with SayShape's settings, and asks for nothing but the connection", () => {
+    const url = new URL(ADD_TO_SLACK);
+    expect(url.origin + url.pathname).toBe("https://api.slack.com/apps");
+    expect(url.searchParams.get("new_app")).toBe("1");
+    expect(JSON.parse(url.searchParams.get("manifest_json")!)).toEqual(SLACK_MANIFEST);
+    expect(SLACK_MANIFEST.mcp_servers.sayshape.url).toBe(PUBLIC_MCP);
+    expect(SLACK_MANIFEST.oauth_config.scopes.bot).toEqual(["mcp:connect"]);
   });
 });

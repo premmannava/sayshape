@@ -1,8 +1,8 @@
 # SayShape MCP server
 
-A free, open-source MCP server that draws charts, dashboards, tables and forms **inside the conversation** in Claude, ChatGPT, Cursor and VS Code. Ask a question, and instead of a wall of text the assistant answers with a working card, table, chart, form or calculator. SayShape's engine draws it on a canvas, right in the chat.
+A free, open-source MCP server that draws charts, dashboards, tables and forms **inside the conversation** in Claude, ChatGPT, Slack, Cursor and VS Code. Ask a question, and instead of a wall of text the assistant answers with a working card, table, chart, form or calculator. SayShape's engine draws it on a canvas, right in the chat.
 
-It's an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) server, so it works in any chat app that supports MCP Apps, such as Claude, ChatGPT, VS Code and Goose. Support differs between apps and versions.
+It's an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) server, so it works in any chat app that supports MCP Apps, such as Claude, ChatGPT, Slack, VS Code and Goose. Support differs between apps and versions.
 
 ```
 you: "Compare the three phone plans I pasted"
