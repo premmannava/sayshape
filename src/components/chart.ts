@@ -1120,8 +1120,10 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     // The shapes people may switch to, judged by the data; a chosen shape the data no longer suits falls back to the spec's.
     const offer = !!ctx.changeChartShape?.();
     let choices: Kind[] = [];
+    let bars = { barAcross: false, hbarFits: false };
     if (offer || kind !== written) {
-      choices = shapeChoices({ written, items, x, fields, format, layers: layerKids.length, ...barShapes(box.w, items, x, fields, format, layerKids.length, ctx) });
+      bars = barShapes(box.w, items, x, fields, format, layerKids.length, ctx);
+      choices = shapeChoices({ written, items, x, fields, format, layers: layerKids.length, ...bars });
       if (kind !== written && !choices.includes(kind)) {
         clearShape(view);
         kind = written;
@@ -1137,7 +1139,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     let out = draw(size);
     // A chart showing a message has no button, nor room kept for one.
     if (size && out.g.message) out = draw(0);
-    else if (size) out.g.shapes = { choices, button: { x: box.w - size, y: 0, w: size, h: size } };
+    else if (size) out.g.shapes = { choices, button: { x: box.w - size, y: 0, w: size, h: size }, barAcross: bars.barAcross };
     if (kind === written) for (const w of held) ctx.warn?.(w);
     box.data = out.g;
     box.h = out.h;

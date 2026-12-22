@@ -74,10 +74,10 @@ export function shapeButtonSize(t: { text: { body: number }; space: { xs: number
   return Math.round(t.text.body * 1.4) + t.space.xs * 2;
 }
 
-/** The icon for a shape, drawn turned a quarter for bars across. */
-function shapeIcon(ctx: PaintContext, k: Kind, x: number, y: number, size: number, color: string): void {
+/** The icon for a shape, drawn turned a quarter for bars across (kind=bar too, where it draws across). */
+function shapeIcon(ctx: PaintContext, k: Kind, x: number, y: number, size: number, color: string, barAcross: boolean): void {
   const name = isShape(k) ? SHAPE_ICONS[k] : "bar-chart";
-  if (k !== "hbar") { drawIcon(ctx.g, name, x, y, size, color); return; }
+  if (k !== "hbar" && !(k === "bar" && barAcross)) { drawIcon(ctx.g, name, x, y, size, color); return; }
   const g = ctx.g;
   g.save();
   g.translate(x + size / 2, y + size / 2);
@@ -102,7 +102,7 @@ export function paintShapeButton(box: Box, ctx: PaintContext, d: ChartGeometry):
   }
   const icon = Math.round(b.w * 0.6);
   const now = chartShape(box.node, ctx.props(box.node), ctx.view(box.node));
-  shapeIcon(ctx, now, b.x + (b.w - icon) / 2, b.y + (b.h - icon) / 2, icon, hover > 0.5 ? c.ink : c.muted);
+  shapeIcon(ctx, now, b.x + (b.w - icon) / 2, b.y + (b.h - icon) / 2, icon, hover > 0.5 ? c.ink : c.muted, s.barAcross);
   if (ctx.isFocused(box.node, SHAPE_DETAIL)) {
     ctx.roundRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, theme.radius.sm + 2);
     g.strokeStyle = c.focus;
@@ -180,7 +180,7 @@ export const shapePopup: PopupDef = {
         fillTint(g, i === hi ? c.accent : c.ink, i === hi ? 0.12 : 0.05);
       }
       let x = row.x + rowPad;
-      shapeIcon(ctx, k, x, y + (rowH - icon) / 2, icon, c.muted);
+      shapeIcon(ctx, k, x, y + (rowH - icon) / 2, icon, c.muted, (owner.data as ChartGeometry).shapes?.barAcross ?? false);
       x += icon + 10;
       const end = row.x + row.w - rowPad;
       // The shape drawn now carries a check at the end of its row.
