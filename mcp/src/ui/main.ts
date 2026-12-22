@@ -28,6 +28,8 @@ import { deflated, fromDataUrl, pdfOf, pptxOf, rgbOf, toBase64, type SlidePictur
 import { readViewOptions } from "./view-options";
 import { viewBackground } from "./chat-look";
 import { announce, brandColorFor, chosenColors, colorsArrival, sameColors, toolColors } from "./host-brand";
+import { callViewTool, VIEW_TOOLS } from "./view-tools";
+import { CONTINUE_CHANNEL, CONTINUED_BELOW_SPEC, continuation, continuedKey, continuedOf, MISSING_SPEC, type Continued } from "./continued";
 
 const FACES = ['400 15px "Instrument Sans"', '600 15px "Instrument Sans"', '700 15px "Instrument Sans"'];
 
@@ -36,7 +38,12 @@ const themeCanvas = document.querySelector<HTMLCanvasElement>("#view-tools")!;
 /** What the server was started with: --theme-picker, --theme, --no-save-image, --no-copy-text. */
 const viewOptions = readViewOptions(document);
 const canvas = document.querySelector<HTMLCanvasElement>("#sayshape")!;
-const app = new App({ name: "SayShape", version: "1.0.0" }, {}, { autoResize: true });
+/**
+ * Where the server offers continue_interface (the local server), the view offers read_interface. Tools are
+ * declared in the handshake, so before connect(); elsewhere the handshake is what it always was.
+ */
+const continueOn = viewOptions.continueInterface === true;
+const app = new App({ name: "SayShape", version: "1.0.0" }, continueOn ? { tools: {} } : {}, { autoResize: true });
 
 let sayshape: SayShape | null = null;
 let themePicker: SayShape | null = null;
@@ -354,7 +361,19 @@ app.ontoolinputpartial = (p) => {
   if (!awaiting) { awaiting = true; syncLoading(); }
   if (spec !== null) show(tidySpec(spec.slice(0, spec.lastIndexOf("\n") + 1)), false);
 };
+/** This interface's id (show_interface's or continue_interface's result), for read_interface and continuations. */
+let myId: string | null = null;
+/** Whether this view is continue_interface's: its input names an interface and edits, not a spec. */
+let continuing = false;
+/** The id that continued this interface below, once this view knows (only where views share browser storage). */
+let continuedAs: string | null = null;
+/** A continuation that arrived before the engine was ready. */
+let pendingContinued: Continued | null = null;
+/** The id of the interface this one continues, from its result. */
+let continuedFrom: string | null = null;
+
 app.ontoolinput = (p) => {
+  if (p.arguments && typeof p.arguments.spec !== "string" && "edits" in p.arguments) continuing = true;
   // The complete arguments are the truth, colors or none.
   useConversationColors(toolColors(p.arguments, modelColors));
   const spec = specOf(p.arguments);
@@ -367,16 +386,78 @@ app.ontoolinput = (p) => {
   if (data) void loadData(data);
 };
 app.ontoolresult = (r) => {
+  const sc = r.structuredContent as { id?: unknown; from?: unknown } | undefined;
+  if (typeof sc?.id === "string") myId = sc.id;
+  if (typeof sc?.from === "string") continuedFrom = sc.from;
+  const cont = continuation(r);
+  if (cont !== null) continuing = true;
   // A refused call (an unknown dataset, say) never sends rows: stop waiting for them.
   if (r.isError) {
     loadingData.clear();
     awaiting = false;
     syncLoading();
+    // A refused continuation has nothing to show: fold away rather than leave the placeholder.
+    if (continuing) fold("fixing");
     return;
+  }
+  if (continuing) {
+    const c = continuedOf(r);
+    // The spec and values come in _meta. A chat app that drops it gets a clear note, never a blank view.
+    if (c) showContinued(c);
+    else show(MISSING_SPEC, true);
   }
   const outcome = outcomeOf(r);
   if (outcome !== "show") fold(outcome);
+  noticeContinued();
 };
+
+/** Draw a continued interface: its spec, then the person's values carried over, its datasets and its colors. */
+function showContinued(c: Continued): void {
+  if (!sayshape) { pendingContinued = c; return; }
+  useConversationColors(c.colors.length ? c.colors : undefined);
+  awaiting = false;
+  show(tidySpec(c.spec), true);
+  // Set before the spec is first read: a value the app set wins over the state line's starting value.
+  for (const [name, value] of Object.entries(c.values)) {
+    try { sayshape.state.set(name, value); } catch { /* a name the spec works out itself: its own value stands */ }
+  }
+  const names = Object.keys(c.data);
+  for (const name of names) loadingData.add(name);
+  syncLoading();
+  if (names.length) void loadData(c.data);
+  // Where views share browser storage, the interface this continues can fold to one line.
+  const from = continuedFrom;
+  if (from && myId) {
+    try { localStorage.setItem(continuedKey(from), myId); } catch { /* storage not offered: the old view stays as it is */ }
+    try { const ch = new BroadcastChannel(CONTINUE_CHANNEL); ch.postMessage({ from, to: myId }); ch.close(); } catch { /* likewise */ }
+  }
+}
+
+/** Fold this interface to one line when it has been continued below, as far as this view can tell. */
+function noticeContinued(): void {
+  if (!myId || continuedAs || !sayshape) return;
+  let to: string | null = null;
+  try { to = localStorage.getItem(continuedKey(myId)); } catch { /* no shared storage: stay as it is */ }
+  if (to) collapse(to);
+}
+function collapse(to: string): void {
+  if (!sayshape || continuedAs) return;
+  continuedAs = to;
+  bar.hidden = true;
+  sayshape.setSpec(CONTINUED_BELOW_SPEC, { resetState: true });
+}
+try {
+  const ch = new BroadcastChannel(CONTINUE_CHANNEL);
+  ch.onmessage = (e) => {
+    const m = e.data as { from?: unknown; to?: unknown } | null;
+    if (m && m.from === myId && typeof m.to === "string") collapse(m.to);
+  };
+} catch { /* not offered: views never fold */ }
+
+if (continueOn) {
+  app.onlisttools = async () => ({ tools: VIEW_TOOLS });
+  app.oncalltool = async (params) => callViewTool(params.name, { engine: sayshape, showing: !introShowing, folded, id: myId, continuedAs, datasets: [...hostData.keys()] });
+}
 app.onhostcontextchanged = () => {
   // getHostContext() holds the whole context with this change merged in.
   void applyTheme(app.getHostContext());
@@ -691,7 +772,9 @@ async function start(): Promise<void> {
   if (pending) { const p = pending; pending = null; show(p.spec, p.final); }
   else { sayshape.setSpec(INTRO); introShowing = true; }
   if (pendingData) { const d = pendingData; pendingData = null; void loadData(d); }
+  if (pendingContinued) { const c = pendingContinued; pendingContinued = null; showContinued(c); }
   if (pendingOutcome) { const o = pendingOutcome; pendingOutcome = null; fold(o); }
+  noticeContinued();
 }
 
 void start();
