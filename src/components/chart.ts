@@ -40,11 +40,12 @@
  */
 import { LAYER_TYPES, layerValues, paintBands, paintLayers, placeLayers, readLayers, type LayerInput } from "./chart-layers";
 import { chartSemantics } from "./chart-a11y";
-import { chartShape, clearShape, isShape, openShapes, paintShapeButton, shapeButtonSize, shapePopup, SHAPE_DETAIL, SHAPES } from "./chart-shape";
+import { chartShape, clearShape, isShape, lineKey, openShapes, paintShapeButton, shapeButtonSize, shapePopup, SHAPE_DETAIL, SHAPES, type ShapeChoice } from "./chart-shape";
+import { BLOCKS, blockBarThickness, blocksChosen, blocksSource, findRow, isBlocksDetail, keyBlocks, layoutBlocks, paintBlocks, pressBlocks, setBlocks, withoutRow } from "./chart-blocks";
 import { REVEAL_MS } from "../loading";
 import type { ComponentDef, LayoutContext, PropReader } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
-import { isBlank } from "../expr";
+import { bareExpression, isBlank } from "../expr";
 import { ellipsize } from "../text";
 import { SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf, PHONE_WIDTH } from "../theme";
 import { ICON_TAP } from "./input";
@@ -495,7 +496,7 @@ const GHOST_HBAR_ROWS = 5;
 const TIME_FIELD = /^(date|day|weekday|week|month|quarter|year|period|time|hour)s?$/i;
 
 function hbarGeometry(
-  box: { w: number }, d: SeriesData, series: ChartGeometry["series"], format: Format, title: string, line: number, ctx: Ctx,
+  box: { w: number }, d: SeriesData, series: ChartGeometry["series"], format: Format, title: string, line: number, ctx: Ctx, thick?: number,
 ): { g: ChartGeometry; h: number } {
   const t = ctx.theme, m = ctx.measure;
   const { base, say, top } = header(box, "hbar", title, ctx);
@@ -507,7 +508,8 @@ function hbarGeometry(
   if (d.problem === "no-values") return done(say("No numbers to chart"));
 
   const ns = series.length, n = d.slots.length;
-  const { rowH, barH, group } = hbarRows(t, ns);
+  // Blocks (one series): thicker bars, so the rows they're split into can be told apart.
+  const { rowH, barH, group } = thick && ns === 1 ? { barH: thick, group: thick, rowH: thick + t.space.sm } : hbarRows(t, ns);
   if (n * rowH > MAX_HBAR_HEIGHT) {
     const fits = Math.floor(MAX_HBAR_HEIGHT / rowH);
     ctx.warn?.(`chart on line ${line}: ${n} rows of horizontal bars are too tall to show; at most ${fits} fit. Show the top ones with take(), like items={take(sort(list, 'field', 'desc'), ${Math.min(10, fits)})}`);
@@ -981,7 +983,7 @@ function barShapes(w: number, items: Value | undefined, x: string, fields: reado
 
 /** A chart's geometry in one shape: kind is the shape in effect (chartShape), which may not be the one written. */
 function chartGeometry(
-  box: Box, ctx: LayoutContext & { corner?: { w: number; h: number } }, p: PropReader, kind: Kind, items: Value | undefined, x: string, fields: string[], format: Format, layerKids: SayShapeNode[], line: number,
+  box: Box, ctx: LayoutContext & { corner?: { w: number; h: number }; barThickness?: number }, p: PropReader, kind: Kind, items: Value | undefined, x: string, fields: string[], format: Format, layerKids: SayShapeNode[], line: number,
 ): { g: ChartGeometry; h: number } {
   const own = CHART_KINDS[kind];
   let out: { g: ChartGeometry; h: number };
@@ -1010,13 +1012,13 @@ function chartGeometry(
     let across: { g: ChartGeometry; h: number } | null = null;
     if (kind === "bar" && barsAcross(box.w, data, series.length, layerKids.length, items, x, ctx.theme)) {
       const held: string[] = [];
-      const tried = hbarGeometry(box, data, series, format, p.text(), line, { theme: ctx.theme, measure: ctx.measure, warn: (w) => held.push(w) });
+      const tried = hbarGeometry(box, data, series, format, p.text(), line, { theme: ctx.theme, measure: ctx.measure, warn: (w) => held.push(w) }, ctx.barThickness);
       if (!tried.g.message) {
         across = tried;
         for (const w of held) ctx.warn?.(w);
       }
     }
-    out = kind === "hbar" ? hbarGeometry(box, data, series, format, p.text(), line, ctx)
+    out = kind === "hbar" ? hbarGeometry(box, data, series, format, p.text(), line, ctx, ctx.barThickness)
       : across ?? axisGeometry(box, data, series, kind as AxisKind, format, p.text(), line, ctx, readLayers(layerKids, items, ctx.props, line, ctx.warn));
   }
   if (layerKids.length && kind !== "bar" && kind !== "line") {
@@ -1120,7 +1122,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     } else if (isList(items)) reportValues(box, items, fields, ctx);
     // The shapes people may switch to, judged by the data; a chosen shape the data no longer suits falls back to the spec's.
     const offer = !!ctx.changeChartShape?.();
-    let choices: Kind[] = [];
+    let choices: ShapeChoice[] = [];
     let bars = { barAcross: false, hbarFits: false };
     if (offer || kind !== written) {
       bars = barShapes(box.w, items, x, fields, format, layerKids.length, ctx);
@@ -1130,27 +1132,48 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
         kind = written;
       }
     }
+    // Blocks: offered where the bars total rows that can be traced; dropped once the data no longer allows it.
+    const key = lineKey(box.node);
+    let blocks = blocksChosen(view, key);
+    const source = offer || blocks ? blocksSource(written, items, bareExpression(p.raw("items") ?? ""), x, fields, { scope: p.scope, derivation: ctx.derivation }) : null;
+    if (blocks && !source) {
+      if (view) setBlocks(view, false, key);
+      blocks = false;
+    }
+    if (offer && source) choices = [...(choices.length ? choices : [written]), BLOCKS];
+    const taken = blocks && source && view?.blockOut ? findRow(source, view.blockOut - 1) : null;
+    if (blocks && view?.blockOut && !taken) delete view.blockOut;
+    // With a row taken out, its bar is drawn from a copy without it: the data never changes.
+    const drawn = taken && isList(items) ? withoutRow(items, source!, fields[0]!, taken.row.index) : items;
     // Its warnings are held until the drawing is kept, and dropped for a shape a person chose: never a warning about the spec.
     const held: string[] = [];
-    const draw = (corner: { w: number; h: number } | undefined) => {
+    const draw = (corner: { w: number; h: number } | undefined, barThickness?: number) => {
       held.length = 0;
-      return chartGeometry(box, { ...ctx, ...(corner ? { corner } : {}), warn: (w: string) => { held.push(w); } }, p, kind, items, x, fields, format, layerKids, line);
+      return chartGeometry(box, { ...ctx, ...(corner ? { corner } : {}), ...(barThickness ? { barThickness } : {}), warn: (w: string) => { held.push(w); } }, p, kind, drawn, x, fields, format, layerKids, line);
     };
     const size = offer && choices.length > 1 ? shapeButtonSize(ctx.theme) : 0;
     // On a phone the engine grows the button's region to a finger's size around its middle: the button sits far
     // enough in to keep that inside the chart, and the title keeps clear of all of it.
     const inset = size && ctx.screenWidth() < PHONE_WIDTH ? Math.max(0, (ICON_TAP - size) / 2) : 0;
-    let out = draw(size ? { w: size + inset, h: size } : undefined);
+    const corner = size ? { w: size + inset, h: size } : undefined;
+    // Blocks draw bars across thicker, so the chart grows taller; too tall for that, at the usual thickness.
+    let out = draw(corner, blocks ? blockBarThickness(ctx.theme) : undefined);
+    if (blocks && out.g.message) out = draw(corner);
     // A chart showing a message has no button, nor room kept for one.
     if (size && out.g.message) out = draw(undefined);
     else if (size) out.g.shapes = { choices, button: { x: box.w - size - inset, y: 0, w: size, h: size }, barAcross: bars.barAcross };
     if (kind === written) for (const w of held) ctx.warn?.(w);
+    if (blocks && source && !out.g.message && (out.g.kind === "bar" || out.g.kind === "hbar")) {
+      const laid = layoutBlocks(out.g, source, view, format, out.h, box.w, ctx, offer);
+      out.g.blocks = laid.geometry;
+      out = { g: out.g, h: out.h + laid.extra };
+    }
     box.data = out.g;
     box.h = out.h;
   },
   hitTest(box, x, y, detail) {
     // The change-shape button is its own region.
-    if (detail === SHAPE_DETAIL) return { detail };
+    if (detail === SHAPE_DETAIL || isBlocksDetail(detail)) return { detail };
     // A scatter's dot regions are for the keyboard; the pointer goes to the whole chart's region.
     if (typeof detail === "string" && detail.startsWith("dot:")) return null;
     const d = box.data as ChartGeometry | undefined;
@@ -1158,18 +1181,21 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     return h ? { detail: h.kind + ":" + h.index } : null;
   },
   // The plain arrow: the hover highlight and tooltip already show which mark is under it.
-  cursor: (t) => (t.detail === SHAPE_DETAIL ? "pointer" : "default"),
-  // Only the change-shape button presses; bars, lines and slices only show their tips.
+  cursor: (t) => (t.detail === SHAPE_DETAIL || isBlocksDetail(t.detail) ? "pointer" : "default"),
+  // Only the change-shape button and blocks press; bars, lines and slices only show their tips.
   press(ctx) {
     if (ctx.target.detail === SHAPE_DETAIL) openShapes(ctx);
+    const bg = (ctx.target.box.data as ChartGeometry | undefined)?.blocks;
+    if (bg) pressBlocks(ctx, bg);
   },
   popup: shapePopup,
   key(ctx, key) {
     if (ctx.target.detail === SHAPE_DETAIL) {
       return (key === "Enter" || key === " " || key === "ArrowDown" || key === "ArrowUp") && openShapes(ctx, key);
     }
-    // Scatter only: the arrow keys move from dot to dot in x order, Home and End to the ends.
     const d = ctx.target.box.data as ChartGeometry | undefined;
+    if (d?.blocks && keyBlocks(ctx, d.blocks, key)) return true;
+    // Scatter only: the arrow keys move from dot to dot in x order, Home and End to the ends.
     const detail = ctx.target.detail;
     if (!d || d.kind !== "scatter" || !d.slots.length || typeof detail !== "string" || !detail.startsWith("dot:")) return false;
     const v = ctx.view(ctx.target.node);
@@ -1243,7 +1269,8 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     if (d.kind === "hbar") {
       paintHbar(box, ctx, d, ox, oy, colorOf, reveal);
       g.globalAlpha = base;
-      if (reveal >= 1) paintChartHover(box, ctx, d);
+      if (d.blocks) paintBlocks(box, ctx, d.blocks, reveal, (anchor, heading, rows) => paintTipCard(box, ctx, anchor, heading, rows));
+      else if (reveal >= 1) paintChartHover(box, ctx, d);
       return;
     }
 
@@ -1396,7 +1423,9 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     g.globalAlpha = base * fade;
     paintSlotLabels(ctx, d, ox, oy);
     if (d.legend.length) paintLegend(ctx, d, ox, oy, d.layers ? layerColor : colorOf);
-    if (reveal >= 1) paintChartHover(box, ctx, d);
+    g.globalAlpha = base;
+    if (d.blocks) paintBlocks(box, ctx, d.blocks, reveal, (anchor, heading, rows) => paintTipCard(box, ctx, anchor, heading, rows));
+    else if (reveal >= 1) paintChartHover(box, ctx, d);
   },
 };
 
@@ -1595,7 +1624,13 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
   }
   g.restore();
   if (!rows.length) return;
+  paintTipCard(box, ctx, anchor, heading, rows);
+}
 
+/** A chart's tip: a heading and rows with colored dots, on a raised card near the anchor that never leaves the chart. */
+function paintTipCard(box: Box, ctx: PaintCtx, anchor: { x: number; y: number; gap?: number }, heading: string, rows: Array<{ text: string; color: string }>): void {
+  const { g, theme } = ctx;
+  const c = theme.colors;
   // A bounded floating surface that never escapes the chart, even in a narrow chat.
   const pad = 10, rowH = 18, titleH = 19;
   const widthLimit = Math.max(1, box.w - 12);

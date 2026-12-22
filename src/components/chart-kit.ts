@@ -150,7 +150,9 @@ export type ChartGeometry = {
   /** Hover: the kind draws its own highlight, so the tooltip shouldn't outline the slot's bars. */
   noHoverOutline?: boolean;
   /** The change-shape button (engine option changeChartShape): the shapes offered, in order, and where the button is. */
-  shapes?: { choices: Kind[]; button: Rect; /** kind=bar draws across here, so its icon lies on its side. */ barAcross: boolean };
+  shapes?: { choices: Array<Kind | "blocks">; button: Rect; /** kind=bar draws across here, so its icon lies on its side. */ barAcross: boolean };
+  /** Blocks (chart-blocks.ts): each bar split into the rows it adds up, and the lines under the chart. */
+  blocks?: import("./chart-blocks").BlocksGeometry;
   /** Pie and donut. */
   pie?: {
     cx: number;
