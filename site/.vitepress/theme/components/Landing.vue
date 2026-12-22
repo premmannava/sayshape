@@ -272,6 +272,7 @@ onBeforeUnmount(() => revealer?.disconnect());
           <a :href="REPO">GitHub</a>
           <a :href="href('/docs/architecture/limitations.html')">Status</a>
           <a :href="href('/privacy.html')">Privacy</a>
+          <a :href="href('/terms.html')">Terms of Service</a>
         </div>
       </nav>
     </footer>

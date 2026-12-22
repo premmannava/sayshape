@@ -32,6 +32,7 @@
         "annotations": {
           "title": "SayShape docs",
           "readOnlyHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "execution": {
@@ -65,6 +66,7 @@
         "annotations": {
           "title": "Show an interface",
           "readOnlyHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "execution": {
@@ -137,6 +139,7 @@
         "annotations": {
           "title": "SayShape docs",
           "readOnlyHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "execution": {
@@ -180,6 +183,7 @@
         "annotations": {
           "title": "Show an interface",
           "readOnlyHint": true,
+          "destructiveHint": false,
           "openWorldHint": false
         },
         "execution": {
