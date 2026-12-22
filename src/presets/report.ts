@@ -28,6 +28,7 @@
  * Off unless a host turns presets on (parse's `presets`, the engine's
  * `presets`). expandPresets() is exported, so the expansion can be read.
  */
+import { isCodeColumn } from "../components/table-dress";
 import type { Diagnostic } from "../types";
 
 /** What the expansion may know about the data before the screen is drawn. */
@@ -359,7 +360,9 @@ function expandReport(r: ReportSource, data: PresetData, head: Out[], body: Out[
       at(c.line, 2, `table ${quote(label ?? (own ? humanize(own) : dataLabel))} items=${own ?? (rows.startsWith("[") ? "{[]}" : rows)} key=${key} sort=${s} direction=${d}`);
       for (const f of fields) {
         const kind = fieldKind(f, listRows);
-        at(c.line, 3, `table-column ${quote(humanize(f))} field=${f}${kind !== "text" ? ` format=${kind}` : ""}`);
+        // Codes (IDs, years, ticket numbers) get no format: the table writes them as they are.
+        const formatted = kind !== "text" && !(Array.isArray(listRows) && isCodeColumn(f, listRows));
+        at(c.line, 3, `table-column ${quote(humanize(f))} field=${f}${formatted ? ` format=${kind}` : ""}`);
       }
       continue;
     }

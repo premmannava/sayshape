@@ -98,6 +98,15 @@ function runsInSequence(vals: readonly Value[]): boolean {
   return ones >= Math.ceil((sorted.length - 1) * 0.8);
 }
 
+/** Whether whole numbers in this field are codes, by its name or what it holds. */
+const codesIn = (field: string, vals: readonly Value[]) => holdsCodes(field) || runsInSequence(vals);
+
+/** Whether a column holds numbers the table writes as codes (IDs, years, ticket numbers), never formatted. */
+export function isCodeColumn(field: string, items: readonly Value[]): boolean {
+  const vals = valuesOf(items, field);
+  return vals.length > 0 && vals.every((v) => typeof v === "number" && isFinite(v)) && codesIn(field, vals);
+}
+
 /** Fields that hold money by their name: the title's "$" dresses these. */
 const MONEY_NAME = /(?:amount|amt|price|cost|costs|total|subtotal|revenue|sales|spend|spent|budget|fee|fees|paid|pay|payment|balance|value|income|profit|salary|wage|wages|charge|tax|owed|due|deposit|refund|expense|expenses|earnings|mrr|arr|gmv|rent|bill|debt|savings|usd|dollars?)$/;
 /** Fields that count or measure, never money even under a "$" title. */
@@ -136,7 +145,7 @@ export function dressColumns<C extends DressColumn>(columns: readonly C[], items
     const d: C = { ...c };
     if (!c.written.format && c.format === "text") {
       if (vals.every((v) => typeof v === "number" && isFinite(v))) {
-        if (!holdsCodes(c.field) && !runsInSequence(vals)) {
+        if (!codesIn(c.field, vals)) {
           d.format = showsDollars(c.label) || takesTitleDollars(c) ? "money" : "number";
           d.dressed = true;
           if (!c.written.align) d.align = "right";

@@ -106,6 +106,19 @@ The website has its own dependencies in `site/package.json`; never add them to t
 
 ## Before you say a change is done
 
+### Small fixes
+A fix is small if it changes no language syntax, public API or parser, and needs
+fewer than about 100 changed lines in src/. For a small fix:
+- Don't read whole docs files. Search for the function or element and read that part.
+- Write one failing test, fix it, and run that test file while you work.
+- Once at the end: npm run typecheck and npm test.
+- If it changes what's drawn: one look, 600 px, dark. No visual tests.
+- Update docs only if a sentence in them is now wrong.
+- Put several small fixes in one PR. CI checks the rest; don't repeat it locally.
+- No subagents. Finish with 3 lines: what changed, what you tested, anything unsure.
+If it turns out bigger than this, stop and say so before going on.
+Run the visual tests once before each npm release, not for every fix.
+
 Check what the change could have broken, not everything every time. Find the change in this table and run that row while you work. Rows add up: a change that fits two rows runs both. If you can't tell which row a change belongs to, treat it as code.
 
 | The change | Run |
