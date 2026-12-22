@@ -981,7 +981,7 @@ function barShapes(w: number, items: Value | undefined, x: string, fields: reado
 
 /** A chart's geometry in one shape: kind is the shape in effect (chartShape), which may not be the one written. */
 function chartGeometry(
-  box: Box, ctx: LayoutContext & { corner: number }, p: PropReader, kind: Kind, items: Value | undefined, x: string, fields: string[], format: Format, layerKids: SayShapeNode[], line: number,
+  box: Box, ctx: LayoutContext & { corner?: { w: number; h: number } }, p: PropReader, kind: Kind, items: Value | undefined, x: string, fields: string[], format: Format, layerKids: SayShapeNode[], line: number,
 ): { g: ChartGeometry; h: number } {
   const own = CHART_KINDS[kind];
   let out: { g: ChartGeometry; h: number };
@@ -1132,19 +1132,18 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     }
     // Its warnings are held until the drawing is kept, and dropped for a shape a person chose: never a warning about the spec.
     const held: string[] = [];
-    const draw = (corner: number) => {
+    const draw = (corner: { w: number; h: number } | undefined) => {
       held.length = 0;
-      return chartGeometry(box, { ...ctx, corner, warn: (w: string) => { held.push(w); } }, p, kind, items, x, fields, format, layerKids, line);
+      return chartGeometry(box, { ...ctx, ...(corner ? { corner } : {}), warn: (w: string) => { held.push(w); } }, p, kind, items, x, fields, format, layerKids, line);
     };
     const size = offer && choices.length > 1 ? shapeButtonSize(ctx.theme) : 0;
-    let out = draw(size);
+    // On a phone the engine grows the button's region to a finger's size around its middle: the button sits far
+    // enough in to keep that inside the chart, and the title keeps clear of all of it.
+    const inset = size && ctx.screenWidth() < PHONE_WIDTH ? Math.max(0, (ICON_TAP - size) / 2) : 0;
+    let out = draw(size ? { w: size + inset, h: size } : undefined);
     // A chart showing a message has no button, nor room kept for one.
-    if (size && out.g.message) out = draw(0);
-    else if (size) {
-      // On a phone the engine grows the button's region to a finger's size around its middle: keep that inside the chart.
-      const inset = ctx.screenWidth() < PHONE_WIDTH ? Math.max(0, (ICON_TAP - size) / 2) : 0;
-      out.g.shapes = { choices, button: { x: box.w - size - inset, y: 0, w: size, h: size }, barAcross: bars.barAcross };
-    }
+    if (size && out.g.message) out = draw(undefined);
+    else if (size) out.g.shapes = { choices, button: { x: box.w - size - inset, y: 0, w: size, h: size }, barAcross: bars.barAcross };
     if (kind === written) for (const w of held) ctx.warn?.(w);
     box.data = out.g;
     box.h = out.h;

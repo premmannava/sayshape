@@ -280,7 +280,8 @@ describe("the change-shape button", () => {
     const g = new FakeCanvas().getContext("2d")!;
     g.font = d.titleFont;
     const widest = Math.max(...d.title.map((l) => g.measureText(l).width));
-    expect(widest).toBeLessThanOrEqual(b.x);
+    // A gap between the title and the button as drawn, which on a phone sits further in.
+    expect(widest + ui.sayshape.theme.space.sm).toBeLessThanOrEqual(b.x);
     expect(b.x + b.w).toBeLessThanOrEqual(box.w);
     expect(d.plot.y).toBeGreaterThanOrEqual(b.y + b.h);
     // On a phone the region grows to a finger's size.
@@ -289,6 +290,12 @@ describe("the change-shape button", () => {
     expect(hit.box.h).toBeGreaterThanOrEqual(44);
     choose(ui, "line");
     expect(geo(ui).kind).toBe("line");
+    // Short words fill each line right up to the room it has, so a title that overlaps the button shows.
+    const full = show(`chart "${"ab ".repeat(40).trim()}" kind=bar items=months x=month y=revenue\n`, { width: 320 });
+    const fd = geo(full);
+    const fb = fd.shapes!.button;
+    g.font = fd.titleFont;
+    expect(Math.max(...fd.title.map((l) => g.measureText(l).width)) + full.sayshape.theme.space.sm).toBeLessThanOrEqual(fb.x);
   });
 });
 

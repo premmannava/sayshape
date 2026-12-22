@@ -102,8 +102,10 @@ export function paintShapeButton(box: Box, ctx: PaintContext, d: ChartGeometry):
   }
   const icon = Math.round(b.w * 0.6);
   const now = chartShape(box.node, ctx.props(box.node), ctx.view(box.node));
-  shapeIcon(ctx, now, b.x + (b.w - icon) / 2, b.y + (b.h - icon) / 2, icon, hover > 0.5 ? c.ink : c.muted, s.barAcross);
-  if (ctx.isFocused(box.node, SHAPE_DETAIL)) {
+  const focused = ctx.isFocused(box.node, SHAPE_DETAIL);
+  // Full ink while it's in use (hovered, open or focused), quiet otherwise.
+  shapeIcon(ctx, now, b.x + (b.w - icon) / 2, b.y + (b.h - icon) / 2, icon, hover > 0.5 || focused ? c.ink : c.muted, s.barAcross);
+  if (focused) {
     ctx.roundRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, theme.radius.sm + 2);
     g.strokeStyle = c.focus;
     g.lineWidth = 2;

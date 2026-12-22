@@ -405,8 +405,8 @@ export const SWATCH = 10;
 export const SWATCH_GAP = 6;
 
 export type Ctx = Pick<LayoutContext, "theme" | "measure" | "warn"> & {
-  /** Room to keep clear at the top right for the change-shape button (chart-shape.ts): its side, or 0. */
-  corner?: number;
+  /** Room to keep clear at the top right for the change-shape button (chart-shape.ts): w from the right edge, h from the top. */
+  corner?: { w: number; h: number };
 };
 
 /** The title and the parts every kind of chart shares. */
@@ -415,11 +415,11 @@ export function header(box: { w: number }, kind: Kind, title: string, ctx: Ctx) 
   const titleFont = themeFont(t, 600, t.text.body), labelFont = themeFont(t, 400, t.text.caption);
   const titleLH = Math.round(t.text.body * 1.4);
   // The change-shape button sits at the top right: the title wraps short of it, and the plot starts below it.
-  const corner = ctx.corner ?? 0;
-  const titleLines = title ? wrapText(title, corner ? Math.max(0, box.w - corner - t.space.sm) : box.w, titleFont, m) : [];
+  const corner = ctx.corner;
+  const titleLines = title ? wrapText(title, corner ? Math.max(0, box.w - corner.w - t.space.sm) : box.w, titleFont, m) : [];
   // Beside a title the button takes no more height than the title's line and its gap; alone it keeps that gap below it.
   const titled = titleLines.length ? titleLines.length * titleLH + t.space.sm : 0;
-  const top = corner ? Math.max(titled, titled ? corner : corner + t.space.sm) : titled;
+  const top = corner ? Math.max(titled, titled ? corner.h : corner.h + t.space.sm) : titled;
   const base: ChartGeometry = {
     kind, title: titleLines, titleFont, titleLH, labelFont,
     plot: { x: 0, y: top, w: box.w, h: 0 }, ticks: [], zeroY: null, min: 0, max: 0, slots: [], segments: [], seriesSegments: [],
