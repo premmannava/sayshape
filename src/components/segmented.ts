@@ -30,6 +30,11 @@ function isOption(option: string, bound: unknown): boolean {
   return (typeof bound === "string" || typeof bound === "number") && String(bound) === option;
 }
 
+/** The option the bound value is, or none: a value that matches no option (a typo, a missing state) chooses nothing. */
+function chosenOf(options: readonly string[], bound: unknown): string | undefined {
+  return options.find((o) => isOption(o, bound));
+}
+
 function choose(ctx: PressContext, value: string): void {
   const key = ctx.props(ctx.target.node).raw("bind");
   if (!key) return;
@@ -71,8 +76,7 @@ text "Showing the {lower(view)}" tone=muted`,
     const p = ctx.props(box.node);
     const options = optionsOf(p.str("options"));
     const bound = p.bound();
-    // Painted as chosen: the bound option, or the first when it's none of them.
-    const chosen = options.find((o) => isOption(o, bound)) ?? options[0];
+    const chosen = chosenOf(options, bound);
     return { role: "radiogroup", name: p.str("label") || ctx.textBefore(), parts: options.map((o) => ({ detail: o, role: "radio" as const, name: o, checked: o === chosen })) };
   },
   layout(box, ctx) {
@@ -99,8 +103,7 @@ text "Showing the {lower(view)}" tone=muted`,
     const c = theme.colors, H = sizesOf(theme).segmented;
     const p = ctx.props(box.node);
     const { cells, font, width } = box.data as { cells: Array<{ option: string; x: number; w: number }>; font: string; width: number };
-    const chosen = p.bound();
-    const current = cells.find((cell) => isOption(cell.option, chosen))?.option ?? cells[0]?.option;
+    const current = chosenOf(cells.map((cell) => cell.option), p.bound());
     const native = theme.shapes?.controls === "native";
     const dark = isDarkTheme(theme);
     ctx.roundRect(box.x, box.y, width, H, theme.radius.md);
@@ -190,8 +193,10 @@ text "Showing the {lower(view)}" tone=muted`,
     if (k !== "ArrowLeft" && k !== "ArrowRight") return false;
     const p = ctx.props(ctx.target.node);
     const options = optionsOf(p.str("options"));
-    const at = Math.max(0, options.indexOf(String(p.bound() ?? options[0])));
-    const next = options[Math.min(options.length - 1, Math.max(0, at + (k === "ArrowRight" ? 1 : -1)))];
+    const chosen = chosenOf(options, p.bound());
+    // With nothing chosen, either arrow starts from the first option.
+    const at = chosen === undefined ? -1 : options.indexOf(chosen);
+    const next = at < 0 ? options[0] : options[Math.min(options.length - 1, Math.max(0, at + (k === "ArrowRight" ? 1 : -1)))];
     if (next !== undefined) choose(ctx, next);
     return true;
   },
