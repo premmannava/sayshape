@@ -91,4 +91,26 @@ describe("slider", () => {
     ui.sayshape.renderNow();
     expect(ui.state.price).toBe(200);
   });
+
+  // Phone apps that show the interface in a sheet can take a touch away right after it lands: no move, no release.
+  it("keeps a tap on the track when the app takes the touch before it moves", () => {
+    const ui = render(spec, { width: 440 });
+    const y = ui.hits[0]!.box.y + 16;
+    ui.canvas.dispatch("pointerdown", { clientX: at(300), clientY: y, pointerId: 1, pointerType: "touch" });
+    ui.canvas.dispatch("pointercancel", { pointerId: 1, pointerType: "touch" });
+    ui.sayshape.renderNow();
+    expect(ui.state).toMatchObject({ price: 300, n: 1 });
+  });
+
+  it("doesn't go back to where an earlier drag ended when a later tap is taken", () => {
+    const ui = render(spec, { width: 440 });
+    const y = ui.hits[0]!.box.y + 16;
+    const touch = (type: string, v: number) => ui.canvas.dispatch(type, { clientX: at(v), clientY: y, pointerId: 1, pointerType: "touch" });
+    touch("pointerdown", 100); touch("pointermove", 80); touch("pointerup", 80);
+    ui.sayshape.renderNow();
+    expect(ui.state.price).toBe(80);
+    touch("pointerdown", 300); touch("pointercancel", 0);
+    ui.sayshape.renderNow();
+    expect(ui.state.price).toBe(300);
+  });
 });
