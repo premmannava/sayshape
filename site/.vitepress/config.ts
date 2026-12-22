@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { CATEGORIES } from "../../src/component";
 import { sayShapeLivePlugin } from "./markdown";
+import { APPEARANCE_KEY } from "./appearance";
 import { faqStructuredData } from "./faq";
 import { linkOf, pages, writeLlmsFiles } from "./llms";
 
@@ -121,6 +122,10 @@ export default defineConfig({
   appearance: true,
   sitemap: { hostname: SITE_URL },
   head: [
+    // The site opens light, whatever the visitor's system prefers; the switch in the menu still turns it dark, and
+    // that choice is kept. VitePress starts from the system's setting ("auto") and has no option for this, so it's
+    // changed here, before anything is drawn.
+    ["script", {}, `(()=>{try{const k="${APPEARANCE_KEY}";if(localStorage.getItem(k)!=="dark"){localStorage.setItem(k,"light");document.documentElement.classList.remove("dark")}}catch{}})()`],
     ["link", { rel: "icon", type: "image/svg+xml", href: `${BASE}favicon.svg` }],
     ["meta", { name: "theme-color", content: "#F9F7F2" }],
     ["meta", { property: "og:type", content: "website" }],
