@@ -36,6 +36,8 @@ export interface PopupSize {
   ownWidth?: boolean;
   /** Line its right edge up with the owner's (a menu at the end of a row), rather than its left. Default false. */
   alignEnd?: boolean;
+  /** Place it by this rect, in canvas CSS pixels, rather than the owner's whole box (a chart's corner button). */
+  anchor?: Rect;
 }
 
 /** Space between the owner and the popup, and between the popup and the viewport's edge. */

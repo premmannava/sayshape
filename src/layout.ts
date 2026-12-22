@@ -54,6 +54,7 @@ export function createLayoutContext(
   isLoading?: (node: SayShapeNode) => boolean,
   view?: (node: SayShapeNode) => ElementView,
   dataWarning?: (node: SayShapeNode, message: string) => void,
+  opts: { changeChartShape?: boolean } = {},
 ): LayoutContext {
   const readers = new WeakMap<SayShapeNode, PropReader>();
   // Containers may ask more than once per layout; copies must stay the same objects.
@@ -114,6 +115,8 @@ export function createLayoutContext(
     warn,
     today,
     ...(isLoading ? { isLoading } : {}),
+    // Not inside an element that draws its children scaled (a slide, a device): the button would be scaled too.
+    ...(opts.changeChartShape ? { changeChartShape: () => !laying.some((n) => registry.get(n.type)?.childTransform) } : {}),
   };
   /** The context an element and what's inside it work in: its own theme, when it has one (a slide's). */
   const themed = new WeakMap<Theme, LayoutContext>();

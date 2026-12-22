@@ -120,6 +120,12 @@ export interface LayoutContext {
    */
   view?(node: SayShapeNode): ElementView;
   /**
+   * Whether a chart laid out here offers people its change-shape button: the
+   * engine's changeChartShape option is on, no spec is streaming in, and it
+   * isn't inside an element that draws its children scaled (a slide).
+   */
+  changeChartShape?(): boolean;
+  /**
    * Whether this element is the spec's only top-level card and the host asked
    * for it bare (the engine's bareRootCard option): no frame and no padding.
    */

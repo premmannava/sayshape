@@ -11,14 +11,14 @@
  * Like layout, none of this touches the DOM, so it is tested in Node
  * through sayshape/testing.
  */
-import type { PropReader } from "../component";
+import type { ElementView, PropReader } from "../component";
 import type { PopupState } from "../popup";
 import type { Box, HitRegion, Rect, SayShapeNode } from "../types";
 
 /** The ARIA roles SayShape elements use. */
 export const ROLES = [
   "alert", "button", "cell", "checkbox", "code", "columnheader", "combobox", "dialog", "figure", "grid", "gridcell",
-  "group", "heading", "img", "link", "list", "listbox", "listitem", "main", "menu", "menuitem", "meter", "navigation",
+  "group", "heading", "img", "link", "list", "listbox", "listitem", "main", "menu", "menuitem", "menuitemradio", "meter", "navigation",
   "note", "option", "progressbar", "radio", "radiogroup", "region", "row", "rowheader", "searchbox",
   "separator", "slider", "spinbutton", "status", "switch", "tab", "table", "tablist", "tabpanel", "text", "textbox", "tree", "treeitem",
 ] as const;
@@ -137,6 +137,8 @@ export interface SemanticsContext {
   popup: Readonly<PopupState> | null;
   /** Today's date as YYYY-MM-DD. */
   today(): string;
+  /** An element's view state (a chart's chosen shape), when it has any. Missing where there's no engine. */
+  view?(node: SayShapeNode): Readonly<ElementView> | undefined;
 }
 
 /** One node of the accessibility tree. */

@@ -29,6 +29,8 @@ const PAD = 6;
 const ROW_PAD = 12;
 const ICON = 18;
 const TONES = ["default", "bad"] as const;
+/** A menu list's rows, shared with the other short lists in the popup layer (a chart's shapes). */
+export const MENU_ROWS = { h: ROW_H, pad: PAD, rowPad: ROW_PAD, icon: ICON } as const;
 
 interface Item {
   node: SayShapeNode;

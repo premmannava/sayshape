@@ -149,6 +149,8 @@ export type ChartGeometry = {
   custom?: unknown;
   /** Hover: the kind draws its own highlight, so the tooltip shouldn't outline the slot's bars. */
   noHoverOutline?: boolean;
+  /** The change-shape button (engine option changeChartShape): the shapes offered, in order, and where the button is. */
+  shapes?: { choices: Kind[]; button: Rect };
   /** Pie and donut. */
   pie?: {
     cx: number;
@@ -402,15 +404,20 @@ export const plotHeight = (w: number, theme: Theme) => Math.round(Math.max(sizes
 export const SWATCH = 10;
 export const SWATCH_GAP = 6;
 
-export type Ctx = Pick<LayoutContext, "theme" | "measure" | "warn">;
+export type Ctx = Pick<LayoutContext, "theme" | "measure" | "warn"> & {
+  /** Room to keep clear at the top right for the change-shape button (chart-shape.ts): its side, or 0. */
+  corner?: number;
+};
 
 /** The title and the parts every kind of chart shares. */
 export function header(box: { w: number }, kind: Kind, title: string, ctx: Ctx) {
   const t = ctx.theme, m = ctx.measure;
   const titleFont = themeFont(t, 600, t.text.body), labelFont = themeFont(t, 400, t.text.caption);
   const titleLH = Math.round(t.text.body * 1.4);
-  const titleLines = title ? wrapText(title, box.w, titleFont, m) : [];
-  const top = titleLines.length ? titleLines.length * titleLH + t.space.sm : 0;
+  // The change-shape button sits at the top right: the title wraps short of it, and the plot starts below it.
+  const corner = ctx.corner ?? 0;
+  const titleLines = title ? wrapText(title, corner ? Math.max(0, box.w - corner - t.space.sm) : box.w, titleFont, m) : [];
+  const top = Math.max(titleLines.length ? titleLines.length * titleLH + t.space.sm : 0, corner ? corner + t.space.sm : 0);
   const base: ChartGeometry = {
     kind, title: titleLines, titleFont, titleLH, labelFont,
     plot: { x: 0, y: top, w: box.w, h: 0 }, ticks: [], zeroY: null, min: 0, max: 0, slots: [], segments: [], seriesSegments: [],

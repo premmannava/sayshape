@@ -5,6 +5,7 @@
  * can't see the plot gets the same answer as someone who can.
  */
 import { layersSummary } from "./chart-layers";
+import { chartShape, shapeParts } from "./chart-shape";
 import type { ElementSemantics, PartSemantics, SemanticsContext } from "../a11y/semantics";
 import { fieldOf, isList, isRecord } from "../data";
 import type { Box } from "../types";
@@ -57,11 +58,16 @@ export function relation(dots: ReadonlyArray<{ x: number; y: number }>, xName: s
 
 export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantics {
   const p = ctx.props(box.node);
-  const kind = p.oneOf("kind", KINDS, "bar");
+  // The shape drawn now, which a person may have chosen: the description and table match what's drawn.
+  const kind = chartShape(p, ctx.view?.(box.node));
   const format: Format = p.oneOf("format", FORMATS, "number");
   const name = p.text() || ctx.textBefore() || KIND_NAMES[kind];
-  const figure = (description: string | undefined, parts?: PartSemantics[]): ElementSemantics =>
-    ({ role: "figure", roleDescription: KIND_NAMES[kind].toLowerCase(), name, description, parts });
+  // The change-shape button and its list come first, where it's drawn.
+  const shapeButton = shapeParts(box, ctx, kind);
+  const figure = (description: string | undefined, parts?: PartSemantics[]): ElementSemantics => {
+    const all = shapeButton.length ? [...shapeButton, ...(parts ?? [])] : parts;
+    return { role: "figure", roleDescription: KIND_NAMES[kind].toLowerCase(), name, description, parts: all };
+  };
   const geo = box.data as ChartGeometry | undefined;
   if (geo?.loading) return figure("Loading");
   if (geo?.message) return figure(geo.message);

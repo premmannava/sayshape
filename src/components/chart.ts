@@ -40,12 +40,14 @@
  */
 import { LAYER_TYPES, layerValues, paintBands, paintLayers, placeLayers, readLayers, type LayerInput } from "./chart-layers";
 import { chartSemantics } from "./chart-a11y";
-import type { ComponentDef, LayoutContext } from "../component";
+import { chartShape, clearShape, isShape, openShapes, paintShapeButton, shapeButtonSize, shapePopup, SHAPE_DETAIL, SHAPES } from "./chart-shape";
+import { REVEAL_MS } from "../loading";
+import type { ComponentDef, LayoutContext, PropReader } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
 import { isBlank } from "../expr";
 import { ellipsize } from "../text";
 import { SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf } from "../theme";
-import type { Box, Value } from "../types";
+import type { Box, SayShapeNode, Value } from "../types";
 import { easeOut, paintGhost, staggered } from "../ghost";
 import { themeFont } from "./util";
 import { statSizes } from "./content";
@@ -433,6 +435,57 @@ function barsAcross(w: number, d: SeriesData, ns: number, layers: number, items:
   if (layers > 0 || d.problem) return false;
   if (d.slots.length * hbarRows(t, ns).rowH > (w < BARS_ACROSS_WIDTH ? MAX_HBAR_HEIGHT : MAX_ACROSS_HEIGHT)) return false;
   return !inTimeOrder(items, x);
+}
+
+/** What shapeChoices goes by: the chart as written, its data, and how kind=bar and kind=hbar would draw it here. */
+export interface ShapeInput {
+  /** kind= as the spec wrote it. */
+  written: Kind;
+  items: Value | undefined;
+  x: string;
+  fields: readonly string[];
+  format: Format;
+  /** How many chart-line, chart-rule and chart-note layers it holds. */
+  layers: number;
+  /** kind=bar would draw its bars across here (barsAcross, and they fit), so it looks the same as kind=hbar. */
+  barAcross: boolean;
+  /** kind=hbar fits its rows here. */
+  hbarFits: boolean;
+}
+
+/**
+ * The shapes a person may switch a chart to, judged by its data, in the order
+ * the list shows them; the shape the spec wrote is always one of them. Empty
+ * when fewer than two suit it (then no button shows), and for kinds that
+ * aren't switched (funnel, scatter and the rest).
+ * - bar always; hbar only where kind=bar would draw upright and the rows fit,
+ *   so two choices never look the same (and with kind=hbar written, bar is
+ *   left out where it would draw across).
+ * - line and area only for items in time order.
+ * - pie and donut only for one field, no negatives, no format=percent, not in
+ *   time order, and at most MAX_SLICES items.
+ * - stacked only when the spec wrote it.
+ * - With layers, only bar and line, which draw them, so nothing disappears.
+ */
+export function shapeChoices(s: ShapeInput): Kind[] {
+  if (!isShape(s.written)) return [];
+  const time = inTimeOrder(s.items, s.x);
+  const suits = (k: Kind): boolean => {
+    if (k === s.written) return true;
+    if (s.layers > 0 && k !== "bar" && k !== "line") return false;
+    switch (k) {
+      case "bar": return !(s.written === "hbar" && s.barAcross);
+      case "hbar": return !s.barAcross && s.hbarFits;
+      case "line":
+      case "area": return time;
+      case "pie":
+      case "donut":
+        return s.fields.length === 1 && s.format !== "percent" && !time && isList(s.items) && s.items.length <= MAX_SLICES && !pieData(s.items, s.x, s.fields[0]!).problem;
+      default: return false;
+    }
+  };
+  const out = SHAPES.filter(suits);
+  return out.length > 1 ? out : [];
 }
 
 /** Rows a loading horizontal bar chart keeps room for. */
@@ -915,6 +968,73 @@ function skippedText(n: number, of: number, field: string): string {
   return `${n} of ${of} "${field}" values ${n === 1 ? "isn't a number" : "aren't numbers"}, so the chart leaves ${n === 1 ? "it" : "them"} out`;
 }
 
+/** How kind=bar and kind=hbar would draw these items at this width, for shapeChoices. */
+function barShapes(w: number, items: Value | undefined, x: string, fields: readonly string[], format: Format, layers: number, ctx: LayoutContext): { barAcross: boolean; hbarFits: boolean } {
+  const ys = fields.length ? [...fields] : [""];
+  if (ys.length > MAX_SERIES) return { barAcross: false, hbarFits: false };
+  const data = chartSeries(items, x, ys);
+  const series = ys.map((field, k) => ({ field, label: fieldTitle(field), color: k }));
+  const hbarFits = !data.problem && !hbarGeometry({ w }, data, series, format, "", 0, { theme: ctx.theme, measure: ctx.measure }).g.message;
+  return { hbarFits, barAcross: hbarFits && barsAcross(w, data, series.length, layers, items, x, ctx.theme) };
+}
+
+/** A chart's geometry in one shape: kind is the shape in effect (chartShape), which may not be the one written. */
+function chartGeometry(
+  box: Box, ctx: LayoutContext & { corner: number }, p: PropReader, kind: Kind, items: Value | undefined, x: string, fields: string[], format: Format, layerKids: SayShapeNode[], line: number,
+): { g: ChartGeometry; h: number } {
+  const own = CHART_KINDS[kind];
+  let out: { g: ChartGeometry; h: number };
+  if (own) {
+    const extra: Record<string, string> = {};
+    if (p.has("total")) extra.total = p.str("total");
+    if (p.has("target")) extra.target = p.str("target");
+    if (p.has("rows")) extra.rows = p.str("rows");
+    if (p.bool("values")) extra.values = "true";
+    if (p.has("good")) extra.good = p.oneOf("good", ["up", "down"] as const, "up");
+    for (const f of ["label", "size", "group", "from", "to"]) if (p.has(f)) extra[f] = p.str(f);
+    out = own.layout(box, { items, x, y: fields[0] ?? "", fields, labels: labelsOf(p.str("labels")), format, title: p.text(), line, extra }, ctx);
+  } else if (isRound(kind)) {
+    out = roundGeometry(box, pieData(items, x, fields[0] ?? ""), kind, format, p.text(), line, ctx);
+  } else if (fields.length > MAX_SERIES) {
+    ctx.warn?.(`chart on line ${line}: y lists ${fields.length} fields; a chart draws at most ${MAX_SERIES}`);
+    const { say } = header(box, kind, p.text(), ctx);
+    const g = say(`Too many series to chart: at most ${MAX_SERIES}`);
+    out = { g, h: g.plot.y + g.plot.h };
+  } else {
+    const ys = fields.length ? fields : [""];
+    const labels = labelsOf(p.str("labels"));
+    const series = ys.map((field, k) => ({ field, label: labels[k] || fieldTitle(field), color: k }));
+    const data = chartSeries(items, x, ys);
+    // A bar chart tries its bars across first; its warnings wait until it's kept.
+    let across: { g: ChartGeometry; h: number } | null = null;
+    if (kind === "bar" && barsAcross(box.w, data, series.length, layerKids.length, items, x, ctx.theme)) {
+      const held: string[] = [];
+      const tried = hbarGeometry(box, data, series, format, p.text(), line, { theme: ctx.theme, measure: ctx.measure, warn: (w) => held.push(w) });
+      if (!tried.g.message) {
+        across = tried;
+        for (const w of held) ctx.warn?.(w);
+      }
+    }
+    out = kind === "hbar" ? hbarGeometry(box, data, series, format, p.text(), line, ctx)
+      : across ?? axisGeometry(box, data, series, kind as AxisKind, format, p.text(), line, ctx, readLayers(layerKids, items, ctx.props, line, ctx.warn));
+  }
+  if (layerKids.length && kind !== "bar" && kind !== "line") {
+    ctx.warn?.(`chart on line ${line}: chart-line, chart-rule and chart-note are drawn on kind=bar and kind=line only, so they were left out of this kind=${kind} chart`);
+  }
+  if (!out.g.message && (out.g.kind === "bar" || out.g.kind === "hbar" || out.g.kind === "stacked")) {
+    if (p.bool("values")) out.g.values = true;
+    const want = p.has("highlight") ? p.str("highlight").trim() : "";
+    if (want) {
+      const same = (a: string, b: string) => a === b || a.trim().toLowerCase() === b.toLowerCase();
+      const at = out.g.slots.flatMap((sl, i) => (same(sl.label, want) ? [i] : []));
+      if (at.length) out.g.highlight = at;
+      else ctx.warn?.(`chart on line ${line}: highlight="${want}" matches no item, so every bar is drawn the same. highlight= is an item's x value as shown, like highlight="${out.g.slots[0]?.label ?? "Jan"}"`);
+    }
+  }
+  if (!out.g.message && (out.g.kind === "line" || out.g.kind === "area") && p.oneOf("curve", ["straight", "smooth"] as const, "straight") === "smooth") out.g.smooth = true;
+  return out;
+}
+
 export const chart: ComponentDef = {
   type: "chart",
   category: "data",
@@ -972,12 +1092,14 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
   minWidth: () => 200,
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    const kind = p.oneOf("kind", KINDS, "bar");
+    const written = p.oneOf("kind", KINDS, "bar");
+    const view = ctx.view?.(box.node);
+    let kind = chartShape(p, view);
     const format = p.oneOf("format", FORMATS, "number");
     const x = p.str("x");
     const fields = fieldsOf(p.str("y"));
-    const own = CHART_KINDS[kind];
     if (ctx.isLoading?.(box.node)) {
+      const own = CHART_KINDS[kind];
       // A bar chart will most likely draw across (barsAcross), so it waits in that shape and little moves when its data arrives.
       const upright = ctx.visibleChildren(box.node).some((k) => (LAYER_TYPES as readonly string[]).includes(k.type)) || TIME_FIELD.test(x);
       const shape = own?.loadingAs ?? (kind === "bar" && !upright ? "hbar" : kind);
@@ -995,59 +1117,34 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       if (why) ctx.dataWarning?.(box.node, `This chart has nothing to draw: items= can't be worked out. ${why}`);
       else if (items !== undefined) ctx.dataWarning?.(box.node, `This chart has nothing to draw: items= is ${items === null ? "null" : typeof items === "string" ? "text" : typeof items === "object" ? "a record" : `a ${typeof items}`}, not a list of records, like items=sales`);
     } else if (isList(items)) reportValues(box, items, fields, ctx);
-    let out: { g: ChartGeometry; h: number };
-    if (own) {
-      const extra: Record<string, string> = {};
-      if (p.has("total")) extra.total = p.str("total");
-      if (p.has("target")) extra.target = p.str("target");
-      if (p.has("rows")) extra.rows = p.str("rows");
-      if (p.bool("values")) extra.values = "true";
-      if (p.has("good")) extra.good = p.oneOf("good", ["up", "down"] as const, "up");
-      for (const f of ["label", "size", "group", "from", "to"]) if (p.has(f)) extra[f] = p.str(f);
-      out = own.layout(box, { items, x, y: fields[0] ?? "", fields, labels: labelsOf(p.str("labels")), format, title: p.text(), line, extra }, ctx);
-    } else if (isRound(kind)) {
-      out = roundGeometry(box, pieData(items, x, fields[0] ?? ""), kind, format, p.text(), line, ctx);
-    } else if (fields.length > MAX_SERIES) {
-      ctx.warn?.(`chart on line ${line}: y lists ${fields.length} fields; a chart draws at most ${MAX_SERIES}`);
-      const { say } = header(box, kind, p.text(), ctx);
-      const g = say(`Too many series to chart: at most ${MAX_SERIES}`);
-      out = { g, h: g.plot.y + g.plot.h };
-    } else {
-      const ys = fields.length ? fields : [""];
-      const labels = labelsOf(p.str("labels"));
-      const series = ys.map((field, k) => ({ field, label: labels[k] || fieldTitle(field), color: k }));
-      const data = chartSeries(items, x, ys);
-      // A bar chart tries its bars across first; its warnings wait until it's kept.
-      let across: { g: ChartGeometry; h: number } | null = null;
-      if (kind === "bar" && barsAcross(box.w, data, series.length, layerKids.length, items, x, ctx.theme)) {
-        const held: string[] = [];
-        const tried = hbarGeometry(box, data, series, format, p.text(), line, { theme: ctx.theme, measure: ctx.measure, warn: (w) => held.push(w) });
-        if (!tried.g.message) {
-          across = tried;
-          for (const w of held) ctx.warn?.(w);
-        }
-      }
-      out = kind === "hbar" ? hbarGeometry(box, data, series, format, p.text(), line, ctx)
-        : across ?? axisGeometry(box, data, series, kind as AxisKind, format, p.text(), line, ctx, readLayers(layerKids, items, ctx.props, line, ctx.warn));
-    }
-    if (layerKids.length && kind !== "bar" && kind !== "line") {
-      ctx.warn?.(`chart on line ${line}: chart-line, chart-rule and chart-note are drawn on kind=bar and kind=line only, so they were left out of this kind=${kind} chart`);
-    }
-    if (!out.g.message && (out.g.kind === "bar" || out.g.kind === "hbar" || out.g.kind === "stacked")) {
-      if (p.bool("values")) out.g.values = true;
-      const want = p.has("highlight") ? p.str("highlight").trim() : "";
-      if (want) {
-        const same = (a: string, b: string) => a === b || a.trim().toLowerCase() === b.toLowerCase();
-        const at = out.g.slots.flatMap((sl, i) => (same(sl.label, want) ? [i] : []));
-        if (at.length) out.g.highlight = at;
-        else ctx.warn?.(`chart on line ${line}: highlight="${want}" matches no item, so every bar is drawn the same. highlight= is an item's x value as shown, like highlight="${out.g.slots[0]?.label ?? "Jan"}"`);
+    // The shapes people may switch to, judged by the data; a chosen shape the data no longer suits falls back to the spec's.
+    const offer = !!ctx.changeChartShape?.();
+    let choices: Kind[] = [];
+    if (offer || kind !== written) {
+      choices = shapeChoices({ written, items, x, fields, format, layers: layerKids.length, ...barShapes(box.w, items, x, fields, format, layerKids.length, ctx) });
+      if (kind !== written && !choices.includes(kind)) {
+        clearShape(view);
+        kind = written;
       }
     }
-    if (!out.g.message && (out.g.kind === "line" || out.g.kind === "area") && p.oneOf("curve", ["straight", "smooth"] as const, "straight") === "smooth") out.g.smooth = true;
+    // Its warnings are held until the drawing is kept, and dropped for a shape a person chose: never a warning about the spec.
+    const held: string[] = [];
+    const draw = (corner: number) => {
+      held.length = 0;
+      return chartGeometry(box, { ...ctx, corner, warn: (w: string) => { held.push(w); } }, p, kind, items, x, fields, format, layerKids, line);
+    };
+    const size = offer && choices.length > 1 ? shapeButtonSize(ctx.theme) : 0;
+    let out = draw(size);
+    // A chart showing a message has no button, nor room kept for one.
+    if (size && out.g.message) out = draw(0);
+    else if (size) out.g.shapes = { choices, button: { x: box.w - size, y: 0, w: size, h: size } };
+    if (kind === written) for (const w of held) ctx.warn?.(w);
     box.data = out.g;
     box.h = out.h;
   },
   hitTest(box, x, y, detail) {
+    // The change-shape button is its own region.
+    if (detail === SHAPE_DETAIL) return { detail };
     // A scatter's dot regions are for the keyboard; the pointer goes to the whole chart's region.
     if (typeof detail === "string" && detail.startsWith("dot:")) return null;
     const d = box.data as ChartGeometry | undefined;
@@ -1055,8 +1152,16 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     return h ? { detail: h.kind + ":" + h.index } : null;
   },
   // The plain arrow: the hover highlight and tooltip already show which mark is under it.
-  cursor: () => "default",
+  cursor: (t) => (t.detail === SHAPE_DETAIL ? "pointer" : "default"),
+  // Only the change-shape button presses; bars, lines and slices only show their tips.
+  press(ctx) {
+    if (ctx.target.detail === SHAPE_DETAIL) openShapes(ctx);
+  },
+  popup: shapePopup,
   key(ctx, key) {
+    if (ctx.target.detail === SHAPE_DETAIL) {
+      return (key === "Enter" || key === " " || key === "ArrowDown" || key === "ArrowUp") && openShapes(ctx, key);
+    }
     // Scatter only: the arrow keys move from dot to dot in x order, Home and End to the ends.
     const d = ctx.target.box.data as ChartGeometry | undefined;
     const detail = ctx.target.detail;
@@ -1096,8 +1201,10 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     // are keyboard stops of their own (chart-kinds/scatter.ts), one Tab stop for them all.
     ctx.addHit(box, { focusable: false });
 
-    // Just after its data arrived: marks grow into place while the rest fades in.
-    const reveal = ctx.reveal(box.node);
+    // Just after its data arrived, or a person chose another shape: marks grow into place while the rest fades in.
+    const turn = d.shapes ? ctx.view(box.node).shapeTurn : undefined;
+    const reveal = turn ? Math.min(ctx.reveal(box.node), ctx.progress(box, `shape:${turn}`, REVEAL_MS, "linear")) : ctx.reveal(box.node);
+    paintShapeButton(box, ctx, d);
     const fade = easeOut(reveal * 2.5);
     const base = g.globalAlpha;
 

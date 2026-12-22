@@ -162,6 +162,14 @@ export interface SayShapeOptions {
    */
   behavior?: boolean;
   /**
+   * Let people change the shape of a chart (bars to a line, say) by
+   * touching it: a small button at the chart's top right opens a list of
+   * the shapes that suit its data (src/components/chart-shape.ts). The
+   * choice is view state, so the spec and the app's state never change.
+   * Default off: charts draw exactly as before.
+   */
+  changeChartShape?: boolean;
+  /**
    * For specs written layout first, data last. While a spec streams in
    * (beginStream to endStream), a name an element reads that isn't declared
    * yet draws as a loading placeholder (the same as setAwaiting(true)), and
@@ -527,6 +535,7 @@ export class SayShape {
       popupOwner: this.popup?.owner.node.id,
       popupState: this.popup?.state,
       today: this.today,
+      view: (n) => this.views.get(n.id),
     });
   }
 
@@ -737,7 +746,8 @@ export class SayShape {
     const scope = this.state.scope;
     const found: Array<{ line: number; message: string }> = [];
     const ctx = createLayoutContext(this.registry, this.theme, this.measurer, scope, (m) => this.layoutWarning(m), this.today, (n) => lv.isLoading(n, scopeOf(n, scope)), this.viewOf,
-      (node, message) => { if (!lv.isLoading(node, scopeOf(node, scope))) found.push({ line: node.line, message }); });
+      (node, message) => { if (!lv.isLoading(node, scopeOf(node, scope))) found.push({ line: node.line, message }); },
+      { changeChartShape: !!this.opts.changeChartShape && !this.streaming });
     if (this.opts.bareRootCard) {
       const root = this.parsed.root;
       const top = ctx.visibleChildren(root).filter((n) => !this.registry.get(n.type)?.overlay);
@@ -1416,8 +1426,11 @@ export class SayShape {
         editor: noEditor,
         selectText: false,
         onWarning: () => {},
+        // A saved image shows the shapes people chose, never the button that chose them.
+        changeChartShape: false,
       });
       copy.setSpec(this.source);
+      for (const [id, v] of this.views) if (v.shape !== undefined) copy.views.set(id, Object.assign(Object.create(null) as ElementView, { shape: v.shape }));
       // Every value, including which screen is showing, before the copy's first frame.
       for (const [key, value] of Object.entries(this.state.snapshot())) copy.state.set(key, value);
       for (const [key, value] of Object.entries(opts.state ?? {})) copy.state.set(key, value);
@@ -1686,9 +1699,11 @@ export class SayShape {
   private openPopup(owner: HitTarget, state: PopupState): void {
     if (!this.registry.get(owner.node.type)?.popup) return;
     this.endEdit();
-    this.popup = { owner: { node: owner.node, box: owner.box }, state: { ...state }, area: null };
+    // A part that opens it (a chart's shape button) keeps focus while it's open, and gets it back after.
+    const part = owner.detail !== undefined ? { detail: owner.detail } : {};
+    this.popup = { owner: { node: owner.node, box: owner.box, ...part }, state: { ...state }, area: null };
     this.popupHits = [];
-    this.focus = { node: owner.node, box: owner.box };
+    this.focus = { node: owner.node, box: owner.box, ...part };
     this.invalidate("layout");
   }
 
@@ -1742,7 +1757,7 @@ export class SayShape {
     this.hover = null;
     if (restoreFocus) {
       const box = this.boxOf(p.owner.node);
-      if (box) { this.focus = { node: box.node, box }; this.focusDom(); }
+      if (box) { this.focus = { node: box.node, box, ...(p.owner.detail !== undefined ? { detail: p.owner.detail } : {}) }; this.focusDom(); }
     }
     this.invalidate("layout");
   }
@@ -1773,8 +1788,8 @@ export class SayShape {
       this.popupHits = [];
       return null;
     }
-    p.owner = { node: box.node, box };
-    const placed = placePopup(box, size, this.viewport(), width);
+    p.owner = { ...p.owner, node: box.node, box };
+    const placed = placePopup(size.anchor ?? box, size, this.viewport(), width);
     p.area = { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
     return p.area;
   }

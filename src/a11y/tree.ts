@@ -4,7 +4,7 @@
  * painted for it, in reading order. Headless: boxes and hits in, plain
  * objects out.
  */
-import { PropReader } from "../component";
+import { PropReader, type ElementView } from "../component";
 import { scopeOf } from "../each";
 import { interpolate, type Scope } from "../expr";
 import type { Registry } from "../registry";
@@ -25,6 +25,8 @@ export interface TreeInput {
   popupOwner?: string;
   popupState?: Readonly<PopupState>;
   today(): string;
+  /** An element's view state, by node (a chart's chosen shape). */
+  view?(node: SayShapeNode): Readonly<ElementView> | undefined;
 }
 
 /**
@@ -74,7 +76,7 @@ export function buildAccessibilityTree(input: TreeInput): AccessibleNode {
     const def = registry.get(node.type);
     const textBefore = () => (prev?.node.type === "text" ? text(prev.node) || undefined : undefined);
     const popupOpen = input.popupOwner === node.id;
-    const ctx: SemanticsContext = { props, text, textWithin, textBefore, regions, popupOpen, popup: popupOpen ? input.popupState ?? null : null, today: input.today };
+    const ctx: SemanticsContext = { props, text, textWithin, textBefore, regions, popupOpen, popup: popupOpen ? input.popupState ?? null : null, today: input.today, ...(input.view ? { view: input.view } : {}) };
     const result: SemanticsResult = def?.semantics ? def.semantics(box, ctx) : fallback(box, ctx);
     // tip= is read after the element's name; an element pressable only for its tip is the node Tab lands on.
     const tip = node.props.tip !== undefined ? props(node).str("tip", "").trim() : "";
