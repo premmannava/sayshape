@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, type Rendered } from "../src/testing";
-import { ENTER_MS, movedId } from "../src/motion";
+import { ENTER_MS, lineShift, movedId } from "../src/motion";
 
 // Element ids are `line:type`, so an edit that inserts or removes a line moves
 // every id below it. What the engine keeps by id (a scroll offset, focus, the
@@ -63,6 +63,23 @@ describe("a spec edit moves what is kept by element id", () => {
     expect(ui.sayshape.editing?.node.id).toBe("3:input");
     ui.type({ type: "input" }, " L");
     expect(ui.state.name).toBe("Ada L");
+  });
+
+  it("a field being typed in stays open when lines both above and below it change", () => {
+    const ui = render(`state name=""\ntext "Who"\ninput bind=name label="Name"\ntext "Thanks"\n`);
+    ui.type({ type: "input" }, "Ada");
+    ui.setSpec(`state name="" age=3\ntext "Who are you"\ninput bind=name label="Name"\ntext "Thanks!"\nbutton "Send" on=emit:send\n`);
+    expect(ui.sayshape.editing?.node.id).toBe("3:input");
+    ui.type({ type: "input" }, " L");
+    expect(ui.state.name).toBe("Ada L");
+  });
+
+  it("lineShift keeps the unchanged lines between changed ones, and moves them", () => {
+    const line = lineShift("a\nb\nc\nd\ne", "a2\nx\nb\nc\nd2\ne\nf");
+    expect([1, 2, 3, 4, 5].map(line)).toEqual([null, 3, 4, null, 6]);
+    // Repeated lines are matched in order, never crossed.
+    const twice = lineShift("t\nu\nt\nv", "w\nt\nu\nt\nz");
+    expect([1, 2, 3, 4].map(twice)).toEqual([2, 3, 4, null]);
   });
 
   it("a field being typed in closes when its own line changes", () => {

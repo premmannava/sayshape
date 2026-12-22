@@ -112,10 +112,17 @@ export class MotionStarts {
 }
 
 /**
- * Where each line of an old spec is in a new one, from the lines the two
- * share at the start and at the end: a model's edit (a line inserted,
- * replaced or deleted) leaves the rest where it was, shifted. Lines in
- * between changed, so they map to null. Lines count from 1.
+ * The most old-by-new cells lineShift compares in the changed middle of two specs (1000 lines
+ * against 1000): past it, that middle counts as changed, as a whole new spec would.
+ */
+const MAX_DIFF_CELLS = 1_000_000;
+
+/**
+ * Where each line of an old spec is in a new one: a model's edits (lines inserted, replaced or
+ * deleted, anywhere, several at once) leave the other lines as they were, shifted. The lines the
+ * two share at the start and end are matched first; the unchanged lines between changed ones are
+ * then matched in order (a longest common subsequence), so a line between two edits keeps its
+ * element. Changed lines map to null. Lines count from 1.
  */
 export function lineShift(before: string, after: string): (old: number) => number | null {
   if (before === after) return (n) => n;
@@ -125,7 +132,34 @@ export function lineShift(before: string, after: string): (old: number) => numbe
   let tail = 0;
   while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
   const shift = b.length - a.length;
-  return (n) => (n <= head ? n : n > a.length - tail ? n + shift : null);
+  const middle = matchLines(a.slice(head, a.length - tail), b.slice(head, b.length - tail));
+  return (n) => {
+    if (n <= head) return n;
+    if (n > a.length - tail) return n + shift;
+    const to = middle[n - head - 1];
+    return to === undefined || to < 0 ? null : to + head + 1;
+  };
+}
+
+/** For each line of a, its index in b when it is unchanged (a longest common subsequence), else -1. */
+function matchLines(a: readonly string[], b: readonly string[]): number[] {
+  const out = new Array<number>(a.length).fill(-1);
+  const n = a.length, m = b.length;
+  if (n === 0 || m === 0 || n * m > MAX_DIFF_CELLS) return out;
+  // len[i * (m + 1) + j]: the longest common run of a[i..] and b[j..].
+  const w = m + 1;
+  const len = new Uint32Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      len[i * w + j] = a[i] === b[j] ? len[(i + 1) * w + j + 1]! + 1 : Math.max(len[(i + 1) * w + j]!, len[i * w + j + 1]!);
+    }
+  }
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (a[i] === b[j]) out[i++] = j++;
+    else if (len[(i + 1) * w + j]! >= len[i * w + j + 1]!) i++;
+    else j++;
+  }
+  return out;
 }
 
 /**
