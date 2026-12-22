@@ -21,14 +21,17 @@ declare global {
       /** Files the view asked to download (with downloads on): name, type and base64 contents. */
       downloads: Array<{ uri: string; mimeType?: string; blob?: string }>;
     };
+    /** Every view mounted on this page, oldest first (window.host is the last). */
+    hosts: Array<Window["host"]>;
     /** Set by the e2e script: forwards a tool call to the real MCP server. */
     callServer?: (name: string, args: Record<string, unknown>) => Promise<CallToolResult>;
   }
 }
 
-export function mount(html: string, theme: "light" | "dark", styles?: Record<string, string>, serverTools = false, downloads = false, clipboard = false): void {
+export function mount(html: string, theme: "light" | "dark", styles?: Record<string, string>, serverTools = false, downloads = false, clipboard = false, sameOrigin = false): void {
   const iframe = document.createElement("iframe");
-  iframe.setAttribute("sandbox", "allow-scripts");
+  // sameOrigin: views share the page's origin, and so its browser storage, as some chat apps' frames may.
+  iframe.setAttribute("sandbox", sameOrigin ? "allow-scripts allow-same-origin" : "allow-scripts");
   // What a host that grants the view resource's permissions.clipboardWrite does.
   if (clipboard) iframe.setAttribute("allow", "clipboard-write");
   iframe.style.cssText = "width:600px;height:200px;border:1px solid #ccc;border-radius:12px";
@@ -71,4 +74,5 @@ export function mount(html: string, theme: "light" | "dark", styles?: Record<str
   iframe.srcdoc = html;
   void bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!));
   window.host = { ready, bridge, messages, context, sizes, calls, downloads: files };
+  (window.hosts ??= []).push(window.host);
 }
