@@ -1,11 +1,11 @@
 ---
-title: In Claude, ChatGPT and other chat apps
-description: The SayShape MCP server shows SayShape interfaces inside chat apps that support MCP Apps.
+title: Charts and dashboards in Claude, ChatGPT and other chat apps
+description: The free SayShape MCP server lets Claude, ChatGPT, Cursor and VS Code draw interactive charts, dashboards, tables and forms inside the conversation.
 ---
 
-# In Claude, ChatGPT and other chat apps
+# Charts and dashboards in Claude, ChatGPT and other chat apps
 
-The SayShape MCP server lets a chat app's own model show SayShape interfaces **inside the conversation**. It's an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) server, so it works in chat apps that support MCP Apps, such as Claude, ChatGPT, VS Code and Goose. Support differs between apps and versions.
+The SayShape MCP server lets a chat app's own model draw charts, dashboards, tables and forms **inside the conversation**. It's an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps) server, so it works in chat apps that support MCP Apps, such as Claude, ChatGPT, VS Code and Goose. Support differs between apps and versions.
 
 You don't need your own model or API key: the chat app's model writes the spec, and SayShape's engine draws it in the chat.
 

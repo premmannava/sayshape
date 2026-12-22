@@ -22,7 +22,7 @@ export const FAQ: readonly Faq[] = [
   },
   {
     q: "Can I use it in my own app, with my own model?",
-    a: "Yes. Install it with npm install sayshape, pass in your model's streamed text, and it draws the screen line by line. It works with any model that writes text, and has React, Vue and Svelte wrappers. Your app keeps the data, the actions and the look.",
+    a: "Yes. Install it with npm install sayshape, pass in your model's streamed text, and it draws the screen line by line. It works with any model that writes text, and has React, Vue and Svelte wrappers, and a web component for Angular and plain HTML. Your app keeps the data, the actions and the look.",
   },
   {
     q: "Is it safe to show what an AI writes?",

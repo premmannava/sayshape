@@ -2,7 +2,7 @@
   "name": "sayshape-mcp",
   "mcpName": "io.github.premmannava/sayshape-mcp",
   "version": "1.2.0",
-  "description": "Open-source generative UI for Claude, ChatGPT, Cursor and VS Code: an MCP server that lets your AI answer with interactive screens. Set up with npx -y sayshape-mcp install.",
+  "description": "Free MCP server that draws charts, dashboards, tables and forms inside Claude, ChatGPT, Cursor and VS Code. Open-source generative UI. Set up with npx -y sayshape-mcp install.",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -55,7 +55,10 @@
     "llm-ui",
     "cursor",
     "vscode",
-    "open-source"
+    "open-source",
+    "charts",
+    "dashboard",
+    "data-visualization"
   ],
   "bugs": {
     "url": "https://github.com/premmannava/sayshape/issues"
