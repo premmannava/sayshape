@@ -45,6 +45,7 @@
 import type { PartSemantics } from "../a11y/semantics";
 import type { ComponentDef, ElementView, LayoutContext, PaintContext, PressContext, PropReader } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
+import { identifiers } from "../expr";
 import type { TextMeasurer } from "../text";
 import { fitLines, wrapText } from "../text";
 import type { Theme } from "../theme";
@@ -186,6 +187,8 @@ export type TableGeometry = {
   /** Shown under the header when there are no rows. */
   empty?: string;
   sortable: boolean;
+  /** Sorts by itself (no sort=): only the sorted column shows an arrow at rest. */
+  auto?: boolean;
   /** The surrounding card supplies the outer panel, so no second frame is needed. */
   embeddedInCard?: boolean;
   /** Data still loading: placeholder rows of this height under the real header. */
@@ -240,10 +243,14 @@ function compareValues(a: Value | undefined, b: Value | undefined): number {
  * missing values last either way and ties in list order. The list itself is
  * never changed.
  */
-export function sortedOrder(items: readonly Value[], field: string | null, direction: "asc" | "desc"): number[] {
+export function sortedOrder(items: readonly Value[], field: string | null, direction: "asc" | "desc", blankText = false): number[] {
   const order = items.map((_, i) => i);
   if (!field) return order;
-  const values = items.map((item) => (isRecord(item) ? fieldOf(item, field) : undefined));
+  // blankText: empty text counts as missing too, so blank cells go last (a table's own sorting).
+  const values = items.map((item) => {
+    const v = isRecord(item) ? fieldOf(item, field) : undefined;
+    return blankText && typeof v === "string" && v.trim() === "" ? undefined : v;
+  });
   const sign = direction === "desc" ? -1 : 1;
   return order.sort((i, j) => {
     const a = values[i], b = values[j];
@@ -286,6 +293,60 @@ function sortDirection(p: PropReader): "asc" | "desc" {
   const v = p.bound("direction");
   const word = v === undefined ? p.raw("direction") : v;
   return word === "desc" ? "desc" : "asc";
+}
+
+// A table with no sort= sorts itself when a header is pressed: first press by that column
+// (numbers and dates largest or newest first, text A to Z), again reversed, a third time
+// back to the list's order. The choice is the person's, so it's view state, never app state.
+const VIEW_SORT_COLUMN = "sort:c";
+const VIEW_SORT_DIRECTION = "sort:d";
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
+
+/** Whether sort= or direction= is written: then the table sorts through that state, exactly as written. */
+const sortsThroughState = (p: PropReader) => p.has("sort") || p.has("direction");
+
+/** The table's columns as written (each copies and if= aside), for finding a column again from view state. */
+const writtenColumns = (node: SayShapeNode) => node.children.filter((c) => c.type === "table-column");
+
+/** Whether a column's first press sorts it largest or newest first: number and date columns, or one whose values are all numbers or YYYY-MM-DD dates. */
+function startsHigh(items: readonly Value[], field: string, format: string): boolean {
+  if (format !== "text") return true;
+  let any = false;
+  for (const item of items) {
+    const v = isRecord(item) ? fieldOf(item, field) : undefined;
+    if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) continue;
+    if (typeof v !== "number" && !(typeof v === "string" && ISO_DATE.test(v))) return false;
+    any = true;
+  }
+  return any;
+}
+
+/** Whether items show one page of a longer list: slice() in their expression, directly or through derive lines. Sorting a page would sort only that page. */
+function showsPage(expr: string, derivation: ((name: string) => string | undefined) | undefined): boolean {
+  const seen = new Set<string>();
+  const queue = [expr];
+  while (queue.length) {
+    const e = queue.pop()!;
+    if (/\bslice\s*\(/.test(e)) return true;
+    for (const name of identifiers(e)) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const d = derivation?.(name);
+      if (d !== undefined) queue.push(d);
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a table with no sort= sorts itself: on unless sortable=false, and
+ * off where sorting would mislead or has nothing to do: one page of a longer
+ * list, a single row, or inside a slide (drawn scaled, for presenting).
+ */
+function sortsItself(node: SayShapeNode, p: PropReader, items: readonly Value[], ctx: Pick<LayoutContext, "ancestors" | "derivation">): boolean {
+  if (sortsThroughState(p) || !p.bool("sortable", true) || items.length < 2) return false;
+  if (ctx.ancestors?.(node).some((n) => n.type === "slide" || n.type === "device")) return false;
+  return !showsPage(p.raw("items") ?? "", ctx.derivation);
 }
 
 /** The key a row detail stands for. */
@@ -370,7 +431,7 @@ function readColumns(node: SayShapeNode, ctx: Pick<LayoutContext, "visibleChildr
   });
 }
 
-function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx: Pick<LayoutContext, "theme" | "measure" | "warn" | "visibleChildren" | "props" | "view">, loading = false): TableGeometry {
+function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx: Pick<LayoutContext, "theme" | "measure" | "warn" | "visibleChildren" | "props" | "view" | "ancestors" | "derivation">, loading = false): TableGeometry {
   const t: Theme = ctx.theme, m = ctx.measure;
   const line = box.node.line;
   const warn = (msg: string) => ctx.warn?.(`table on line ${line}: ${msg}`);
@@ -402,11 +463,19 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     return say(`Too many rows to show: ${items.length}, at most ${MAX_TABLE_ROWS}`);
   }
 
-  // Sorting: only by a field one of the columns shows.
-  const sortable = p.has("sort");
-  const sortField = sortedBy(p, (name) => specs.some((c) => c.field === name));
-  const direction = sortDirection(p);
-  const order = sortedOrder(items, sortField, direction);
+  // Sorting: only by a field one of the columns shows. Through sort= state as written, or by itself (view state).
+  const auto = !loading && sortsItself(box.node, p, items, ctx);
+  const sortable = p.has("sort") || auto;
+  const sortView = auto ? ctx.view?.(box.node) : undefined;
+  const viewField = sortView?.[VIEW_SORT_COLUMN] ? writtenColumns(box.node)[sortView[VIEW_SORT_COLUMN] - 1]?.props.field : undefined;
+  const sortField = auto
+    ? (viewField !== undefined && specs.some((c) => c.field === viewField) ? viewField : null)
+    : sortedBy(p, (name) => specs.some((c) => c.field === name));
+  const direction = auto ? (sortView?.[VIEW_SORT_DIRECTION] === -1 ? "desc" : "asc") : sortDirection(p);
+  const order = sortedOrder(items, sortField, direction, auto);
+  // Room for a header's arrow. A table sorting by itself shows one only on its sorted column, so only that one
+  // makes room: unsorted, it's laid out as a table without sorting is.
+  const arrowRoom = specs.map((c) => (sortable && (!auto || c.field === sortField) ? ARROW : 0));
 
   // Keys, in list order, so the first of two rows with one key keeps it however they're sorted.
   const keyField = p.has("key") ? p.str("key") : "";
@@ -478,7 +547,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   const headerWord = specs.map((c) => Math.max(0, ...c.label.split(/\s+/).map((w) => m.width(w, headerFont))));
   /** Natural and least widths, and the widths that fit the box (null when even the least don't), for a cell padding. */
   const sized = (pad: number) => {
-    const headerW = specs.map((c) => m.width(c.label, headerFont) + (sortable ? ARROW : 0) + 2 * pad);
+    const headerW = specs.map((c, ci) => m.width(c.label, headerFont) + arrowRoom[ci]! + 2 * pad);
     const cellW = specs.map((c, ci) => Math.max(0, totalW[ci] ?? 0, ...textW.map((row) => row[ci]!)) + 2 * pad + (c.bar ? BAR_ROOM : 0));
     const natural = specs.map((_, ci) => Math.max(headerW[ci]!, cellW[ci]!));
     // A text column is never narrower than its longest word (up to MAX_SCROLL_TEXT_COLUMN), so
@@ -487,7 +556,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     const wordW = specs.map((c, ci) => (c.format === "text" ? Math.min(MAX_SCROLL_TEXT_COLUMN, Math.max(longest[ci]!, totalW[ci] ?? 0) + 2 * pad) : 0));
     // Headers wrap between words, so a column needs only its header's longest word, not the whole
     // label on one line: a number column can be as narrow as its numbers, leaving the room to text.
-    const headerWordW = headerWord.map((w) => Math.min(MAX_SCROLL_TEXT_COLUMN, w + 2 * pad + (sortable ? ARROW : 0)));
+    const headerWordW = headerWord.map((w, ci) => Math.min(MAX_SCROLL_TEXT_COLUMN, w + 2 * pad + arrowRoom[ci]!));
     const minimum = specs.map((c, ci) => Math.max(headerWordW[ci]!, c.format === "text" ? Math.max(Math.min(natural[ci]!, MIN_TEXT_COLUMN), wordW[ci]!) : cellW[ci]!));
     // Short of room, number columns go first to their snug width (their values, with the header
     // wrapped), so text keeps as much as it can; any room left goes back to them, up to one-line headers.
@@ -543,7 +612,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     const w = widths[ci]!;
     const { bar: _wanted, ...spec } = c;
     // Half a pixel of slack: a column exactly as wide as its longest header word mustn't split it.
-    const labelLines = fitLines(c.label, Math.max(1, w - 2 * pad - (sortable ? ARROW : 0) + 0.5), headerFont, m, MAX_HEADER_LINES);
+    const labelLines = fitLines(c.label, Math.max(1, w - 2 * pad - arrowRoom[ci]! + 0.5), headerFont, m, MAX_HEADER_LINES);
     const col: TableColumn = {
       ...spec, x, w,
       labelLines,
@@ -631,6 +700,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     ...(totals ? { totals } : {}),
     empty: items.length ? undefined : isList(raw) ? "Nothing to show" : "No data",
     sortable,
+    ...(auto ? { auto } : {}),
     scroll: withBar(frame),
   };
 }
@@ -825,7 +895,7 @@ function paintTable(box: Box, ctx: PaintContext): void {
     const cx = ox + colX(ci);
     // A header that doesn't sort but has a tip is pressable for its tip alone.
     const detail = d!.sortable ? sortDetail(col.field) : `tip:${ci}`;
-    const hovered = d!.sortable && ctx.isHovered(box.node, detail);
+    const hovered = d!.sortable && (ctx.isHovered(box.node, detail) || (!!d!.auto && ctx.isFocused(box.node, detail)));
     // A sorted column says so quietly: its label in ink with a small arrow, no box
     // or underline. Every other sortable header keeps a faint up-and-down arrow,
     // since a phone has no hover to reveal that it can be pressed.
@@ -846,7 +916,9 @@ function paintTable(box: Box, ctx: PaintContext): void {
       const lx = right ? tx - lastW : tx, ly = first + (col.labelLines.length - 1) * lh + Math.round(lh / 2);
       for (let x = 0; x < lastW; x += 4) g.fillRect(lx + x, ly, 2, 1);
     }
-    if (d!.sortable) {
+    // A table sorting by itself draws an unsorted column's arrow only under the pointer or focus, and only where it fits.
+    const quiet = !!d!.auto && !col.sorted && (shown <= 0 || col.w - 2 * pad - labelW < ARROW);
+    if (d!.sortable && !quiet) {
       const ax = right ? tx - labelW - 8 : tx + labelW + 8;
       const ay = hy + d!.headerH / 2;
       g.save();
@@ -854,7 +926,8 @@ function paintTable(box: Box, ctx: PaintContext): void {
         g.globalAlpha *= shown;
         chevron(g, ax, ay, 7, col.sorted === "desc" ? "down" : "up", c.ink);
       } else {
-        g.globalAlpha *= ARROW_REST + (ARROW_HOVER - ARROW_REST) * shown;
+        // A table sorting by itself marks only its sorted column; the others show their arrow under the pointer or focus.
+        g.globalAlpha *= d!.auto ? ARROW_HOVER * shown : ARROW_REST + (ARROW_HOVER - ARROW_REST) * shown;
         chevron(g, ax, ay - 3, 5, "up", c.muted);
         chevron(g, ax, ay + 3, 5, "down", c.muted);
       }
@@ -1155,14 +1228,15 @@ export const table: ComponentDef = {
   type: "table",
   category: "data",
   description:
-    "Rows of a list of records, one table-column per field, for things like inventory, orders or expenses. With sort= and direction=, pressing a header sorts by it; with bind= and key=, pressing a row selects it; columns too wide for the space scroll sideways, the first one staying in view.",
+    "Rows of a list of records, one table-column per field, for things like inventory, orders or expenses. Pressing a header sorts by it (again reverses, a third time restores the order); with bind= and key=, pressing a row selects it; columns too wide for the space scroll sideways, the first one staying in view.",
   text: { description: "A title above the table." },
   props: {
     items: { type: "expression", required: true, description: `The list of records, e.g. items=equipment. At most ${MAX_TABLE_ROWS} rows; show a page of a longer list with slice() and pagination.` },
     key: { type: "name", description: "The field that identifies each row, e.g. key=id. Needed for bind=." },
     bind: { type: "state", description: "State that holds the selected row's key. Pressing a row sets it." },
-    sort: { type: "state", description: "State that holds the field to sort by. Pressing a header sets it; missing values sort last." },
+    sort: { type: "state", description: "State that holds the field to sort by. Pressing a header sets it; missing values sort last. Without it, pressing a header still sorts the rows on screen." },
     direction: { type: "state", description: "State that holds asc or desc. Pressing the sorted header again flips it." },
+    sortable: { type: "boolean", default: true, description: "false keeps the rows in the order given, for a list whose order matters (steps, a ranking)." },
     on: onProp("after a row is selected, with bind= already set"),
     total: { type: "string", description: "Add a totals row summing number, money and compact columns: true, or text for its first cell." },
   },
@@ -1289,6 +1363,27 @@ table items=gear key=id bind=picked sort=by direction=dir
   cursor: (target) => (target.detail === SCROLL_AREA ? "default" : "pointer"),
 };
 
+/** A press on a header of a table sorting by itself: by it, reversed, then back to the list's order. */
+function sortByItself(ctx: PressContext, p: PropReader, field: string): void {
+  const node = ctx.target.node;
+  const columns = writtenColumns(node);
+  const at = columns.findIndex((c) => c.props.field === field) + 1;
+  if (!at) return;
+  const items = p.expr("items");
+  const format = ctx.props(columns[at - 1]!).str("format", "text");
+  const first = startsHigh(isList(items) ? items : [], field, format) ? -1 : 1;
+  const v = ctx.view(node);
+  if (v[VIEW_SORT_COLUMN] !== at) {
+    v[VIEW_SORT_COLUMN] = at;
+    v[VIEW_SORT_DIRECTION] = first;
+  } else if (v[VIEW_SORT_DIRECTION] === first) v[VIEW_SORT_DIRECTION] = -first;
+  else {
+    delete v[VIEW_SORT_COLUMN];
+    delete v[VIEW_SORT_DIRECTION];
+  }
+  ctx.relayout?.();
+}
+
 /** Pressing a header sorts by it; pressing a row selects it. */
 function pressTable(ctx: PressContext): void {
   const detail = ctx.target.detail;
@@ -1304,6 +1399,10 @@ function pressTable(ctx: PressContext): void {
   const p = ctx.props(ctx.target.node);
   if (detail.startsWith("sort:")) {
     const field = detail.slice(5);
+    if (!sortsThroughState(p)) {
+      sortByItself(ctx, p, field);
+      return;
+    }
     const sortPath = p.raw("sort"), dirPath = p.raw("direction");
     if (!sortPath) return;
     if (sortedBy(p, (name) => name === field) === field && dirPath) {

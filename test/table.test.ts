@@ -267,8 +267,8 @@ describe("sorting", () => {
     expect(geo(ui).columns.map((c) => c.sorted)).toEqual([null, null, "asc"]);
   });
 
-  it("has no header targets without sort=", () => {
-    expect(regions(render(`${equipment}\ntable items=equipment key=id bind=selected\n${columns}\n`), "sort:")).toEqual([]);
+  it("has no header targets with sortable=false", () => {
+    expect(regions(render(`${equipment}\ntable items=equipment key=id bind=selected sortable=false\n${columns}\n`), "sort:")).toEqual([]);
   });
 });
 
@@ -368,7 +368,7 @@ describe("pointer and keyboard", () => {
   });
 
   it("makes no Tab stops in a read-only table", () => {
-    const ui = render(`${equipment}\ntable items=equipment\n${columns}\nbutton "After"\n`);
+    const ui = render(`${equipment}\ntable items=equipment sortable=false\n${columns}\nbutton "After"\n`);
     expect(ui.hits.filter((h) => h.box.node.type === "table")).toEqual([]);
     ui.tab();
     expect(ui.focused?.type).toBe("button");
@@ -553,7 +553,8 @@ describe("sideways scrolling", () => {
   });
 
   it("works without sort or bind, so a plain wide table still scrolls", () => {
-    const ui = wide(360, "");
+    // sortable=false: with its headers sorting, they'd be the first Tab stops.
+    const ui = wide(360, "sortable=false");
     const { box } = ui.find("table");
     ui.wheel(box!.x + box!.w / 2, box!.y + 40, 0, { deltaX: 50 });
     expect(offset(ui)).toBe(50);
