@@ -160,13 +160,13 @@ export function wholeSpecFrom(text: string, isSayShapeLine: (line: string) => bo
   return spec;
 }
 
-/** Errors in `now` that `before` didn't have, matched by message (line numbers move when lines are edited). */
-export function newProblems<T extends { message: string; severity: string }>(before: readonly T[], now: readonly T[]): T[] {
+/** Errors (or problems of another severity) in `now` that `before` didn't have, matched by message (line numbers move when lines are edited). */
+export function newProblems<T extends { message: string; severity: string }>(before: readonly T[], now: readonly T[], severity = "error"): T[] {
   const left = new Map<string, number>();
-  for (const d of before) if (d.severity === "error") left.set(d.message, (left.get(d.message) ?? 0) + 1);
+  for (const d of before) if (d.severity === severity) left.set(d.message, (left.get(d.message) ?? 0) + 1);
   const fresh: T[] = [];
   for (const d of now) {
-    if (d.severity !== "error") continue;
+    if (d.severity !== severity) continue;
     const k = left.get(d.message) ?? 0;
     if (k > 0) left.set(d.message, k - 1);
     else fresh.push(d);
