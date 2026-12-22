@@ -10,7 +10,8 @@ MODEL = "deepseek-flash"
 MODEL_LABEL = "DeepSeek V4.1 Flash"
 # The provider's OpenAI-compatible base URL.
 MODEL_URL = "https://api.deepseek.com"
-ALLOWED_ORIGINS = "https://premmannava.github.io"
+# The site, and its old address, so the chat page keeps working while the domain changes over.
+ALLOWED_ORIGINS = "https://sayshape.dev,https://premmannava.github.io"
 GENERATION_ENABLED = "true"
 # "false" stops showing the model's thinking on the chat page. Thinking is free text, so while
 # it's shown the key can be used to get prose back (up to 12,000 characters an answer).

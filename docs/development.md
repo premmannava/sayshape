@@ -29,7 +29,7 @@ npm run dev        # opens the playground
 | `npm run docs:check` | Fails if the component reference is out of date |
 | `npm run readme:hero` | Redraws the README's animated picture from a recorded model run (after `npm run build`; needs the network for fonts) |
 | `npm run new:component -- <name>` | Scaffolds a component and its test file, and registers it |
-| `npm run site:dev` / `site:build` / `site:check` | The website in `site/` (VitePress): develop, build, and check the build ([publishing it](https://premmannava.github.io/sayshape/docs/contributing/website.html)) |
+| `npm run site:dev` / `site:build` / `site:check` | The website in `site/` (VitePress): develop, build, and check the build ([publishing it](https://sayshape.dev/docs/contributing/website.html)) |
 
 The playground streams sample specs as a model would. Once a sample finishes you can edit the spec, toggle the debugging overlays, and watch state and emitted actions in the panels. **Appearance**, at the top, previews the screen in other styles ([Theming](engine.md#theming)).
 

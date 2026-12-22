@@ -1,6 +1,6 @@
 /**
  * Checks the built website (site/.vitepress/dist) the way GitHub Pages will
- * serve it, under /sayshape/.
+ * serve it, at the root of sayshape.dev.
  *
  *   npm run site:check              static checks
  *   npm run site:check -- --browser also open every page in Chromium (needs `npx playwright install chromium`)
@@ -8,7 +8,7 @@
  * Static checks:
  * - every internal link, script, stylesheet, image and icon resolves to a built
  *   file, and every #fragment on an internal page link exists on that page;
- * - nothing points at the server root instead of /sayshape/;
+ * - with SITE_BASE set, nothing points outside that path;
  * - llms.txt and llms-full.txt exist, and every page llms.txt lists was built;
  * - no secrets: values from .env.local (if present) and key-shaped strings;
  * - the playground and theme code (not documentation text) never reference a
@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 const DIST = join(ROOT, "site/.vitepress/dist");
-const BASE = process.env.SITE_BASE ?? "/sayshape/";
+const BASE = process.env.SITE_BASE ?? "/";
 const problems = [];
 const fail = (msg) => problems.push(msg);
 
@@ -86,7 +86,7 @@ for (const page of html) {
 // Written by the site config's buildEnd: every page it lists must be a built page.
 for (const name of ["llms.txt", "llms-full.txt"]) if (!existsSync(join(DIST, name))) fail(`${name} wasn't written`);
 if (existsSync(join(DIST, "llms.txt"))) {
-  const SITE_URL = `https://premmannava.github.io${BASE}`;
+  const SITE_URL = `${process.env.SITE_ORIGIN ?? "https://sayshape.dev"}${BASE}`;
   for (const m of readFileSync(join(DIST, "llms.txt"), "utf8").matchAll(/\]\((https:[^)]+)\)/g)) {
     if (!m[1].startsWith(SITE_URL)) continue;
     checked++;
@@ -131,7 +131,7 @@ console.log("No problems found.");
 async function browserCheck() {
   const { chromium } = await import("playwright");
   const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".json": "application/json", ".xml": "application/xml" };
-  // A static server like GitHub Pages: files under /sayshape/, index.html for folders, 404.html otherwise.
+  // A static server like GitHub Pages: files under the base path, index.html for folders, 404.html otherwise.
   const server = createServer((req, res) => {
     const path = new URL(req.url, "http://x").pathname;
     const file = fileFor(path);

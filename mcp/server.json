@@ -5,14 +5,14 @@
   "description": "Your AI draws working interfaces right inside the chat, instead of answering in text. Open source.",
   "icons": [
     {
-      "src": "https://premmannava.github.io/sayshape/icon-512.png",
+      "src": "https://sayshape.dev/icon-512.png",
       "mimeType": "image/png",
       "sizes": [
         "512x512"
       ]
     },
     {
-      "src": "https://premmannava.github.io/sayshape/favicon.svg",
+      "src": "https://sayshape.dev/favicon.svg",
       "mimeType": "image/svg+xml",
       "sizes": [
         "any"
@@ -24,7 +24,7 @@
     "source": "github",
     "subfolder": "mcp"
   },
-  "websiteUrl": "https://premmannava.github.io/sayshape/",
+  "websiteUrl": "https://sayshape.dev/",
   "version": "1.1.0",
   "packages": [
     {

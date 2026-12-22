@@ -68,8 +68,8 @@ export const VERSION = "1.1.0";
  * Glama, VS Code). Served by the website; mcp/server.json lists the same two (tested).
  */
 export const ICONS = [
-  { src: "https://premmannava.github.io/sayshape/icon-512.png", mimeType: "image/png", sizes: ["512x512"] },
-  { src: "https://premmannava.github.io/sayshape/favicon.svg", mimeType: "image/svg+xml", sizes: ["any"] },
+  { src: "https://sayshape.dev/icon-512.png", mimeType: "image/png", sizes: ["512x512"] },
+  { src: "https://sayshape.dev/favicon.svg", mimeType: "image/svg+xml", sizes: ["any"] },
 ];
 export const UI_URI = "ui://sayshape/interface.html";
 /** Longer specs are refused: they're slow to stream and nobody reads them in a chat. */

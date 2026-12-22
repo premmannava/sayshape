@@ -66,7 +66,7 @@ export interface Env {
    * seconds before the first line of an answer.
    */
   REASONING_EFFORT?: string;
-  /** Comma-separated origins allowed to call, e.g. https://premmannava.github.io */
+  /** Comma-separated origins allowed to call, e.g. https://sayshape.dev */
   ALLOWED_ORIGINS?: string;
   /** Turnstile secret. When set, every request needs a valid token. */
   TURNSTILE_SECRET?: string;

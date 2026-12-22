@@ -42,7 +42,7 @@
     "url": "git+https://github.com/premmannava/sayshape.git",
     "directory": "mcp"
   },
-  "homepage": "https://premmannava.github.io/sayshape/docs/integration/mcp.html",
+  "homepage": "https://sayshape.dev/docs/integration/mcp.html",
   "keywords": [
     "mcp",
     "mcp-apps",
