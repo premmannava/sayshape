@@ -6,7 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createHttp, dataRefusal, DEFAULT_RATE_LIMIT, isLoopback, LIMITS, listen, parseHttpArgs, PUBLIC_DATA_REFUSAL, startupLine, type Limits } from "../src/http";
 import { clientAddress, MAX_TRACKED, RateLimiter } from "../src/rate-limit";
-import { createServer, interfaceKey } from "../src/server";
+import { createServer, interfaceKey, UI_URI } from "../src/server";
 
 const parse = (args: string[], env: Record<string, string> = {}) => parseHttpArgs(["--http", ...args], env);
 
@@ -160,6 +160,7 @@ describe("the HTTP server", () => {
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
     const r = await client.callTool({ name: "show_interface", arguments: { spec: 'card\n  text "Hi"' } });
     expect((r.structuredContent as { toFix: number }).toFix).toBe(0);
+    expect(r._meta).toEqual({ ui: { resourceUri: UI_URI } });
     await client.close();
   });
 

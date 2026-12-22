@@ -320,6 +320,8 @@ export class SayShape {
   private dialogBinds = new Set<string>();
   /** Places written by the drag in progress: rules don't write over them while it's held. */
   private dragHeld: Place[] = [];
+  /** Where the current drag last was: a cancelled gesture ends there (a tap that's taken away never moved). */
+  private dragAt = { x: 0, y: 0 };
   /** A rule's tick is writing now: its writes aren't the drag's, so they aren't held. */
   private ruleWriting = false;
   /** The screen last changed because of a rule, not the person: screen reader updates are throttled and quiet. */
@@ -1932,6 +1934,7 @@ export class SayShape {
     const target = region ? { node: region.box.node, box: region.box, detail: region.detail } : t;
     this.dragging = phase === "end" ? null : target;
     if (phase === "start") this.dragHeld = [];
+    this.dragAt = { x, y };
     const def = this.registry.get(target.node.type);
     // Writes in the end phase (putting things back on cancel) still count as held, until it's done.
     if (phase === "end") this.dragging = target;
@@ -2886,7 +2889,7 @@ export class SayShape {
     // The browser took over the gesture (a scroll, say): finish the drag where it was.
     const onCancel = () => {
       this.pressed = null;
-      if (this.dragging) this.dragTo("end", this.pointer?.x ?? 0, this.pointer?.y ?? 0, true);
+      if (this.dragging) this.dragTo("end", this.dragAt.x, this.dragAt.y, true);
     };
 
     const onWheel = (e: WheelEvent) => {

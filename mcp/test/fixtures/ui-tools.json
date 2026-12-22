@@ -96,6 +96,11 @@
       ]
     },
     "emit": {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://sayshape/interface.html"
+        }
+      },
       "content": [
         {
           "type": "text",
@@ -271,6 +276,11 @@
       ]
     },
     "emit": {
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://sayshape/interface.html"
+        }
+      },
       "content": [
         {
           "type": "text",

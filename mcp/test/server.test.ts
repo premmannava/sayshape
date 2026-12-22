@@ -346,6 +346,31 @@ describe("SayShape MCP server", () => {
   });
 });
 
+// Slack draws a view only when the call's result names it; the tool definition isn't enough there.
+describe("the view named on the result", () => {
+  const show = async (client: Client, spec: string) => (await client.callTool({ name: "show_interface", arguments: { spec } }))._meta;
+
+  it("names it on a drawn interface", async () => {
+    expect(await show(await connect(), GOOD)).toEqual({ ui: { resourceUri: UI_URI } });
+  });
+
+  it("leaves it off results the view folds away (a repeat, problems to fix) and off refusals", async () => {
+    const client = await connect();
+    await show(client, GOOD);
+    expect(await show(client, GOOD)).toBeUndefined();
+    expect(await show(client, `card\n  sparkle "nope"\n`)).toBeUndefined();
+    expect(await show(client, "")).toBeUndefined();
+  });
+
+  it("leaves it off a text-only client's result", async () => {
+    const server = createServer({ uiHtml: () => "" });
+    const client = new Client({ name: "text-only", version: "1.0.0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    expect(await show(client, GOOD)).toBeUndefined();
+  });
+});
+
 describe("the chat topic and emit:", () => {
   const SENT_NOW = /you also receive the exact action name/;
 

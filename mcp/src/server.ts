@@ -633,6 +633,9 @@ const DATA_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/;
 
 const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], ...(isError ? { isError: true } : {}) });
 
+/** On each result a view should draw: Slack reads the view from the result, not only the tool definition. Not on results the view folds away. */
+const DRAWN_META = { ui: { resourceUri: UI_URI } };
+
 /** What the model is told about continue_interface: what it does, never how to behave. */
 export const CONTINUE_DESCRIPTION =
   "Shows an interface again, below the latest message, with edits made to the spec of one already shown: its id comes from show_interface's or continue_interface's result, so only the changes are sent. " +
@@ -692,7 +695,7 @@ function registerContinue(server: McpServer, interfaces: InterfaceStore, onConti
         // For the view: no spec here, so nothing big reaches the model if a host shows it this part.
         structuredContent: { id: newId, from: id, continued: true, title: shown.title ?? null, errors: 0, warnings: plan.warnings.length, toFix: 0, repeat: false, kept: carried.kept, restarted: [...carried.restarted, ...carried.unfit] },
         // The spec and values travel to the new view here, never in the text.
-        _meta: { [CONTINUE_META]: { spec: next, values: carried.values, data: shown.data, colors: shown.colors, title: shown.title ?? null } },
+        _meta: { ...DRAWN_META, [CONTINUE_META]: { spec: next, values: carried.values, data: shown.data, colors: shown.colors, title: shown.title ?? null } },
       };
     },
   );
@@ -901,6 +904,7 @@ export function createServer(opts: ServerOptions): McpServer {
       // An id for continue_interface, for an interface drawn with nothing to fix (one with problems is folded away).
       const id = opts.interfaces && toFix === 0 ? opts.interfaces.add({ spec, ...(title ? { title } : {}), data: wanted, colors }) : undefined;
       return {
+        ...(toFix === 0 ? { _meta: DRAWN_META } : {}),
         content: [{ type: "text", text: said + colorLine + (id ? `\nInterface id: ${id}.` : "") }],
         structuredContent: {
           ...(id ? { id } : {}),

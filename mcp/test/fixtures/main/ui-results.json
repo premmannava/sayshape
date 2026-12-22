@@ -1,5 +1,10 @@
 {
   "good": {
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://sayshape/interface.html"
+      }
+    },
     "content": [
       {
         "type": "text",
@@ -62,6 +67,11 @@
     }
   },
   "ignored prop": {
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://sayshape/interface.html"
+      }
+    },
     "content": [
       {
         "type": "text",
@@ -85,6 +95,11 @@
     }
   },
   "dataset": {
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://sayshape/interface.html"
+      }
+    },
     "content": [
       {
         "type": "text",
@@ -107,6 +122,11 @@
     }
   },
   "script in a string": {
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://sayshape/interface.html"
+      }
+    },
     "content": [
       {
         "type": "text",
