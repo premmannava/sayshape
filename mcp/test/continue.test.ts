@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { UI_CLIENT } from "./clients";
-import { CONTINUE_DESCRIPTION, createServer, parseFor } from "../src/server";
+import { CONTINUE_DESCRIPTION, createServer, parseFor, UI_URI } from "../src/server";
 import { carryValues, CONTINUE_META, InterfaceStore, MAX_INTERFACES } from "../src/continue";
 import { continuation, continuedOf, MISSING_SPEC } from "../src/ui/continued";
 import { decodeViewOptions, encodeViewOptions, DEFAULT_VIEW_OPTIONS } from "../src/ui/view-options";
@@ -80,6 +80,13 @@ describe("show_interface ids", () => {
 describe("continue_interface", () => {
   const chart = { old_text: '  text "Mode', new_text: '  chart "Deal size" kind=bar items={[{n: "A", v: 1}]} x=n y=v\n  text "Mode' };
 
+  it("names no view on a refusal", async () => {
+    const { call } = await connect();
+    const r = await call("continue_interface", { id: "nothere", edits: [chart] });
+    expect(r.isError).toBe(true);
+    expect(r._meta).toBeUndefined();
+  });
+
   it("is described by what it does", async () => {
     const { client } = await connect();
     const tool = (await client.listTools()).tools.find((t) => t.name === "continue_interface")!;
@@ -113,6 +120,8 @@ describe("continue_interface", () => {
     expect(said).not.toContain("slider");
     expect(JSON.stringify(r.structuredContent)).not.toContain("slider");
     expect(continuation(r)).toBe(true);
+    // Slack draws a view only when the result names it, beside what continue_interface already sends there.
+    expect(r._meta?.ui).toEqual({ resourceUri: UI_URI });
     expect(r.structuredContent).toMatchObject({ from: id, continued: true, toFix: 0, repeat: false });
   });
 

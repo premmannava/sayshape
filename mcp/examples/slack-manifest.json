@@ -1,0 +1,8 @@
+{
+  "display_information": { "name": "SayShape" },
+  "features": { "bot_user": { "display_name": "SayShape" } },
+  "oauth_config": { "scopes": { "bot": ["mcp:connect"] } },
+  "mcp_servers": {
+    "sayshape": { "url": "https://mcp.sayshape.workers.dev/mcp", "auth_type": "no_auth" }
+  }
+}
