@@ -316,10 +316,23 @@ describe("SayShape MCP server", () => {
       expect((await show(client, GOOD)).structuredContent).toMatchObject({ repeat: false });
     });
 
-    it("keeps each conversation's last interface to itself", async () => {
+    it("keeps each server's last interface to itself", async () => {
       const a = await connect(), b = await connect();
       await show(a, GOOD);
       expect((await show(b, GOOD)).structuredContent).toMatchObject({ repeat: false });
+    });
+
+    it("counts a repeat only within the same turn, since one stdio server serves every chat", async () => {
+      // A model repeating itself does so within seconds; another chat asking for the same interface a few
+      // minutes later must see it, not "already showing".
+      expect(REPEAT_WINDOW_MS).toBeLessThanOrEqual(2 * 60_000);
+      let t = 1_000;
+      const client = await connect(() => t);
+      await show(client, GOOD);
+      t += 30_000;
+      expect((await show(client, GOOD)).structuredContent).toMatchObject({ repeat: true });
+      t += 3 * 60_000;
+      expect((await show(client, GOOD)).structuredContent).toMatchObject({ repeat: false });
     });
 
     it("treats different datasets as different interfaces", () => {
