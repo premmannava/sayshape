@@ -15,7 +15,8 @@ chat app ──▶ this Worker ──▶ the MCP server (deploy/cloud-run)
 
 What it does, in `src/handler.ts`, tested in `test/mcp-proxy.test.ts`:
 
-- forwards `/mcp` and the health check at `/`, and answers 404 for every other path;
+- forwards `/mcp` and the health check at `/`, and answers 404 for every other path but the one below;
+- answers `/.well-known/openai-apps-challenge` itself with `OPENAI_APPS_CHALLENGE` from `wrangler.toml`, so OpenAI can check who owns the address;
 - gives the server's reply back as it is, streamed: status, headers and body;
 - limits each caller to 300 requests a minute (`[[ratelimits]]` in `wrangler.toml`), counted by the address Cloudflare saw, which a caller can't choose;
 - drops whatever the caller sent as `X-Forwarded-For` and sends the address Cloudflare saw instead;
@@ -36,6 +37,7 @@ Check it:
 
 ```bash
 curl https://mcp.sayshape.workers.dev/               # SayShape MCP server: ok. MCP is at /mcp.
+curl https://mcp.sayshape.workers.dev/.well-known/openai-apps-challenge   # the token, and nothing else
 ```
 
 ## The server's own rate limit
