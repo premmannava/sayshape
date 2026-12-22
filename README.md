@@ -37,6 +37,8 @@ npx -y sayshape-mcp install
 
 This finds the AI apps on your computer and adds SayShape to them. Setup for each app, and hosting it for a team, are in [`mcp/README.md`](mcp/README.md#install).
 
+Ask for a change and the updated interface appears below, with the values you set kept. This works with the server installed on your computer, in chat apps that support it. It isn't on the hosted server yet: there, the model draws the whole interface again.
+
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/vscode-dark.png">

@@ -15,6 +15,7 @@ You don't need your own model or API key: the chat app's model writes the spec, 
 2. It calls `show_interface` with a spec. The server checks the spec with SayShape's parser and tells the model which lines it skipped, with line numbers, so it can fix them.
 3. The chat app shows the server's view: the SayShape engine in one self-contained HTML file. In apps that stream tool input, the interface builds line by line while the model writes.
 4. When someone presses a button with `on=emit:name`, the view sends a message into the conversation with the action, its value and the interface's current values, and the model can respond.
+5. When someone asks for a change, the model sends only what changes (`continue_interface`), and the updated interface appears below, with the values they set kept. This works with the server installed on your computer, in chat apps that support it; turn it off with `--no-continue-interface`. It isn't on the hosted server yet: there, the model draws the whole interface again.
 
 Nothing else leaves an interface. A spec can't run code, open links or make requests, and the chat app's sandbox around the view is a second layer, not the first.
 
@@ -82,14 +83,14 @@ Add it:
 - **Claude:** as a custom connector. On Pro and Max, that's Customize → Connectors → Add, then Add custom connector; on Team and Enterprise, an owner adds it for the organization. Free plans can add one custom connector. Claude connects from Anthropic's servers, so the address must be reachable from the internet.
 - **ChatGPT:** turn on developer mode (Settings → Apps → Advanced settings), then create an app with the address (Apps → Create). Developer mode is a beta on the web, for Pro, Business, Enterprise and Edu plans; on Business, Enterprise and Edu an admin may need to allow it.
 
-The public server reads only the specs it's sent and keeps nothing between requests ([privacy](/privacy)). It has a rate limit per caller. The address is meant to stay the same; the version behind it moves to each new release, and may change what interfaces look like while SayShape is a prototype.
+The public server reads only the specs it's sent and keeps nothing between requests ([privacy](/privacy)). Because it keeps nothing, it can't show an updated interface below an earlier one yet: asked for a change, the model draws the whole interface again. It has a rate limit per caller. The address is meant to stay the same; the version behind it moves to each new release, and may change what interfaces look like while SayShape is a prototype.
 
 #### Host your own {#host-your-own}
 
 To run it yourself, start it on a host that puts its own HTTPS proxy in front, such as Google Cloud Run or Render, with an exact version:
 
 ```bash
-npx -y sayshape-mcp@1.0.0 --http --host 0.0.0.0 --trust-proxy
+npx -y sayshape-mcp@1.1.0 --http --host 0.0.0.0 --trust-proxy
 ```
 
 On Cloud Run, [`deploy/cloud-run/Dockerfile`](https://github.com/premmannava/sayshape/tree/main/deploy/cloud-run/Dockerfile) does this. Your address is then your host's address plus `/mcp`, such as `https://your-domain.example/mcp`; add it the same way. The [server's README](https://github.com/premmannava/sayshape/tree/main/mcp#host-it-publicly) explains each flag, the rate limit, the health check at `/`, and what the server logs. Don't add `--data` there: on a public address it would let anyone read the whole database, so the server refuses it.
@@ -161,6 +162,7 @@ The same settings as flags, for an app's setup. Add them after `"sayshape-mcp"` 
 | `--image-hosts cdn.example.com,*.img.example.com` | The only hosts images may load from. Left out, images load from the common sites models know addresses on (`COMMON_IMAGE_HOSTS`) |
 | `--no-image-hosts` | Allow no images from anywhere. Not with `--image-hosts` |
 | `--data db.sqlite` | Answers from a SQLite database (needs Node.js 22.13 or later) |
+| `--no-continue-interface` | Asked for a change, the model draws the whole interface again, instead of sending only what changes and showing the update below |
 
 ### If it doesn't start
 

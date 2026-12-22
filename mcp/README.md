@@ -300,7 +300,7 @@ Quit Claude Desktop completely (Cmd+Q) and reopen it. If it can't find `npx`, us
 }
 ```
 
-**Claude on the web and ChatGPT** connect to an address, not a program on your computer: add SayShape's public server, `https://mcp.sayshape.workers.dev/mcp`, as a custom connector (Claude) or an app in developer mode (ChatGPT). [The docs](https://premmannava.github.io/sayshape/docs/integration/mcp.html#hosted) say where.
+**Claude on the web and ChatGPT** connect to an address, not a program on your computer: add SayShape's public server, `https://mcp.sayshape.workers.dev/mcp`, as a custom connector (Claude) or an app in developer mode (ChatGPT). [The docs](https://premmannava.github.io/sayshape/docs/integration/mcp.html#hosted) say where. The public server doesn't have `continue_interface` yet: asked for a change, the model sends the whole spec again.
 
 **To serve it at your own address**: run it over HTTP and put it behind HTTPS (a reverse proxy or a tunnel). By default it listens only on 127.0.0.1; to host it for others, see [Host it publicly](#host-it-publicly).
 
@@ -325,7 +325,7 @@ To give Claude, ChatGPT and other chat apps a permanent HTTPS address, run the H
 Start it with an exact version, never `@latest`, so what runs is what you checked:
 
 ```bash
-npx -y sayshape-mcp@1.0.0 --http --host 0.0.0.0 --trust-proxy
+npx -y sayshape-mcp@1.1.0 --http --host 0.0.0.0 --trust-proxy
 ```
 
 | | |

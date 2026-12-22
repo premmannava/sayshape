@@ -127,8 +127,8 @@ describe("the advertised tool surface", () => {
   });
 
   it("never offers reports to a client on the CDN page, whose pinned engine can't draw them", async () => {
-    // 0.7.0 has the report preset, but the page never passes presets: true, so reports stay off there.
-    expect(PAGE_ENGINE_VERSION).toBe("0.7.0");
+    // 0.8.3 has the report preset, but the page never passes presets: true, so reports stay off there.
+    expect(PAGE_ENGINE_VERSION).toBe("0.8.3");
     const d = await toolText(await connect(TEXT_ONLY), "show_interface");
     expect(d).toContain("HOW SAYSHAPE FITS TOGETHER");
     expect(d).not.toContain("A REPORT");
