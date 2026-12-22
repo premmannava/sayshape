@@ -419,3 +419,18 @@ export function paintPill(ctx: PaintContext, at: { x: number; y: number; w: numb
   g.fillStyle = ink;
   g.fillText(ellipsize(label, at.w - PILL_PAD - room, g.font, { width: (t) => g.measureText(t).width }), at.x + room, at.y + at.h / 2 + 1);
 }
+
+/** The elements people fill in on a form: a segmented control among them is a form choice, not a view switch. */
+export const FORM_FIELDS: ReadonlySet<string> = new Set(["input", "select", "date-picker", "stepper", "slider", "switch", "check", "radio"]);
+
+/** The shown children of the element laying this one out, this one among them; none outside layout. */
+export function siblingsOf(node: SayShapeNode, ctx: LayoutContext): SayShapeNode[] {
+  const parent = ctx.ancestors?.(node)[0];
+  return parent ? ctx.visibleChildren(parent) : [];
+}
+
+/** Whether expression text reads a state name (bare, not as a field of something else or inside quotes). */
+export function readsName(expr: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\w.'"])${escaped}(?![\\w])`).test(expr);
+}

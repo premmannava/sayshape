@@ -115,6 +115,7 @@ export function createLayoutContext(
     warn,
     today,
     ...(isLoading ? { isLoading } : {}),
+    ancestors: (node) => (laying[laying.length - 1] === node ? laying.slice(0, -1).reverse() : []),
     // Not inside an element that draws its children scaled (a slide, a device): the button would be scaled too.
     ...(opts.changeChartShape ? { changeChartShape: () => !laying.some((n) => registry.get(n.type)?.childTransform) } : {}),
   };

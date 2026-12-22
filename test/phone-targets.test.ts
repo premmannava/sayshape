@@ -153,7 +153,10 @@ column
 
   it("a default host (no context) measures as before: fields, buttons and segmented keep their sizes", () => {
     const ui = render(FORM, { width: 1024 });
-    expect(ui.find({ type: "segmented" }).box!.h).toBe(36);
+    // Among form fields its label shows above the track (23px, like a field's); the track keeps its 36.
+    const seg = ui.find({ type: "segmented" }).box!;
+    expect((seg.data as { top: number }).top).toBe(23);
+    expect(seg.h).toBe(23 + 36);
     expect(ui.find({ type: "button", text: "Book" }).box!.h).toBe(40);
     expect(ui.find({ type: "button", text: "Add a note" }).box!.h).toBe(32);
     // A label of 13 with 4 under it and a gap of 6, then a 40 px field.
