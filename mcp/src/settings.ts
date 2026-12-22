@@ -64,6 +64,7 @@ export const SETTINGS: Setting[] = [
   onOff("chat-look", "Look", "the chat app's own background shows through, with chat spacing", true, "", "--no-chat-look"),
   onOff("scene", "Features", "experimental: pictures and animations the model paints", false, "--scene", ""),
   onOff("behavior", "Features", "experimental: rules that tick and, with scene, shapes people drag", false, "--behavior", ""),
+  onOff("continue-interface", "Features", "let the model change a shown interface by sending only edits, drawn again below", true, "", "--no-continue-interface"),
   onOff("layout-first", "Features", "ask models to write the layout first, so interfaces draw while written", false, "--layout-first", ""),
   onOff("select-text", "Features", "words can be selected, copied and found with Ctrl+F", true, "", "--no-select-text"),
   onOff("select-touch", "Features", "a long press on a touch screen selects a word", false, "--select-touch", "--no-select-touch"),
