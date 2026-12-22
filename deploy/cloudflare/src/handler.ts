@@ -5,12 +5,15 @@
  * change to UPSTREAM, and nobody has to reconnect.
  *
  * It forwards two paths and nothing else: "/" (the server's health check) and
- * "/mcp". It reads no bodies and logs nothing, the same as the server.
+ * "/mcp". It answers one path itself, OpenAI's domain check. It reads no bodies
+ * and logs nothing, the same as the server.
  */
 
 export interface Env {
   /** Where the MCP server runs, without a path: https://example.run.app */
   UPSTREAM: string;
+  /** The token OpenAI gives to prove this address is ours. Public: anyone can read it at CHALLENGE_PATH. */
+  OPENAI_APPS_CHALLENGE?: string;
   /** Per-caller limit (wrangler.toml [[ratelimits]]). Without it nothing is counted here. */
   RATE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
 }
@@ -19,6 +22,9 @@ export interface Env {
 export const RATE_PERIOD_SECONDS = 60;
 
 const PATHS = new Set(["/", "/mcp"]);
+
+/** Where OpenAI looks for the token when it checks who owns this address. */
+export const CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 
 /**
  * Headers that describe this hop, not the request: the caller's own claims
@@ -35,6 +41,9 @@ const json = (status: number, message: string, headers: Record<string, string> =
 
 export async function handle(req: Request, env: Env, send: typeof fetch = fetch): Promise<Response> {
   const url = new URL(req.url);
+  if (url.pathname === CHALLENGE_PATH && req.method === "GET" && env.OPENAI_APPS_CHALLENGE) {
+    return new Response(env.OPENAI_APPS_CHALLENGE, { status: 200, headers: { "Content-Type": "text/plain" } });
+  }
   if (!PATHS.has(url.pathname)) return new Response("Not found. The SayShape MCP server is at /mcp.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   if (!env.UPSTREAM) return json(502, "The SayShape MCP server's address isn't set. Set UPSTREAM in wrangler.toml and deploy again.");
 

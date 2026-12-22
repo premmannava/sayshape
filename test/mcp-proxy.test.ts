@@ -4,7 +4,7 @@
  * address it's counted by.
  */
 import { describe, expect, it } from "vitest";
-import { handle, RATE_PERIOD_SECONDS, type Env } from "../deploy/cloudflare/src/handler";
+import { CHALLENGE_PATH, handle, RATE_PERIOD_SECONDS, type Env } from "../deploy/cloudflare/src/handler";
 
 const UPSTREAM = "https://server.example";
 const env: Env = { UPSTREAM };
@@ -52,6 +52,23 @@ describe("the MCP proxy Worker", () => {
       const res = await handle(new Request(`https://proxy.example${path}`), env, send);
       expect(res.status, path).toBe(404);
     }
+    expect(sent).toHaveLength(0);
+  });
+
+  it("answers OpenAI's domain check with the exact token, without calling the server", async () => {
+    const { send, sent } = upstream();
+    const res = await handle(new Request(`https://proxy.example${CHALLENGE_PATH}`), { UPSTREAM, OPENAI_APPS_CHALLENGE: "abc-123_XYZ" }, send);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/plain");
+    expect(await res.text()).toBe("abc-123_XYZ");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("answers 404 there with no token set, or for anything but GET", async () => {
+    const { send, sent } = upstream();
+    expect((await handle(new Request(`https://proxy.example${CHALLENGE_PATH}`), env, send)).status).toBe(404);
+    expect((await handle(new Request(`https://proxy.example${CHALLENGE_PATH}`), { UPSTREAM, OPENAI_APPS_CHALLENGE: "" }, send)).status).toBe(404);
+    expect((await handle(new Request(`https://proxy.example${CHALLENGE_PATH}`, { method: "POST", body: "x" }), { UPSTREAM, OPENAI_APPS_CHALLENGE: "t" }, send)).status).toBe(404);
     expect(sent).toHaveLength(0);
   });
 

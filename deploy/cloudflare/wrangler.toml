@@ -7,6 +7,9 @@ compatibility_date = "2026-10-01"
 [vars]
 # Where the MCP server runs, without a path. To move the server, change this and deploy.
 UPSTREAM = "https://sayshape-26372282324.us-central1.run.app"
+# OpenAI's domain check: the token from its dashboard, served as it is at
+# /.well-known/openai-apps-challenge. It's public, so it isn't a secret. Empty answers 404.
+OPENAI_APPS_CHALLENGE = "sGdITcg_TuotqKJpeW6PhLcKN4pm3n6AORp4IfEy1xs"
 
 # Per-caller limit, by IP: 300 requests a minute, the server's own default.
 # Change RATE_PERIOD_SECONDS in src/handler.ts if you change the period.
