@@ -16,7 +16,7 @@
  * makes no request to another origin. They're Unsplash photos, under the Unsplash License. Under the site's
  * own base path, which vite gives as BASE_URL; outside vite (scripts, tests) the default base.
  */
-const PHOTOS = `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/sayshape/"}examples/photos/`;
+const PHOTOS = `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}examples/photos/`;
 
 export type Category = "Everyday" | "Money" | "Shopping" | "Dashboards" | "Plans";
 

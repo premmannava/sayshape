@@ -10,9 +10,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const sayShapeGrammar = JSON.parse(readFileSync(here("./sayshape.tmLanguage.json"), "utf8"));
 
 const REPO = "https://github.com/premmannava/sayshape";
-// The site's path on GitHub Pages: the repository's name. Change SITE_BASE if the repository is renamed.
-const BASE = process.env.SITE_BASE ?? "/sayshape/";
-const SITE_URL = `https://premmannava.github.io${BASE}`;
+// The site is at the root of its own domain (Settings → Pages → Custom domain). To publish a copy
+// under a path instead, such as <user>.github.io/sayshape/, set SITE_ORIGIN and SITE_BASE.
+const BASE = process.env.SITE_BASE ?? "/";
+const SITE_URL = `${process.env.SITE_ORIGIN ?? "https://sayshape.dev"}${BASE}`;
 const TITLE = "SayShape";
 const DESCRIPTION = "SayShape is an open-source generative UI library: your AI answers with interactive screens people can use, instead of text. Free and MIT licensed.";
 

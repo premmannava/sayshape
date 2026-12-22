@@ -36,7 +36,7 @@ export const SERVER_NAME = "sayshape";
 const COMMAND = "npx";
 const ARGS = ["-y", "sayshape-mcp"];
 const HOSTED = "https://mcp.sayshape.workers.dev/mcp";
-const DOCS = "https://premmannava.github.io/sayshape/docs/integration/mcp.html";
+const DOCS = "https://sayshape.dev/docs/integration/mcp.html";
 
 export type RunResult = { status: number | null; stdout: string; stderr: string };
 

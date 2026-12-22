@@ -93,7 +93,7 @@ npx wrangler deploy                         # prints the worker's URL, e.g. http
 
 Recommended, against bots:
 
-1. In the Cloudflare dashboard, **Turnstile → Add widget**. Hostname: `premmannava.github.io`. Mode: Managed.
+1. In the Cloudflare dashboard, **Turnstile → Add widget**. Hostname: `sayshape.dev`. Mode: Managed.
 2. `npx wrangler secret put TURNSTILE_SECRET` with the widget's **secret key**.
 
 Then tell the website where the worker is. In GitHub: **Settings → Secrets and variables → Actions → Variables**, add:

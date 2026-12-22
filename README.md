@@ -22,9 +22,9 @@ Also inside Claude, ChatGPT and VS Code. The interface appears while the model i
 </p>
 
 <p align="center">
-  <b><a href="https://premmannava.github.io/sayshape/examples/">Examples</a></b> ·
-  <b><a href="https://premmannava.github.io/sayshape/docs/">Docs</a></b> ·
-  <b><a href="https://premmannava.github.io/sayshape/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
+  <b><a href="https://sayshape.dev/examples/">Examples</a></b> ·
+  <b><a href="https://sayshape.dev/docs/">Docs</a></b> ·
+  <b><a href="https://sayshape.dev/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
 </p>
 
 ## Use it in your AI chat
@@ -101,7 +101,7 @@ Because there is so little to get right, small, fast and local models can write 
 
 ## What's in it
 
-- **65 components**: layout, text and icons, forms, tables, 14 kinds of chart, boards, flow diagrams, schedules and timelines. [Browse them all](https://premmannava.github.io/sayshape/docs/components/).
+- **65 components**: layout, text and icons, forms, tables, 14 kinds of chart, boards, flow diagrams, schedules and timelines. [Browse them all](https://sayshape.dev/docs/components/).
 - **An engine with no dependencies**: its own parser, layout, painter and input handling on one `<canvas>`, about 170 KB gzipped.
 - **Accessible and themeable**: screen readers, keyboards, light and dark mode, and your own colors and fonts.
 - **Testing tools**: `sayshape/testing` runs the real engine in Node, so a generated screen can be pressed and checked without a browser.
@@ -110,7 +110,7 @@ Because there is so little to get right, small, fast and local models can write 
 
 ## Documentation
 
-The [website](https://premmannava.github.io/sayshape/docs/) is the best place to read, because every example on it runs live. The same reference is in this repository:
+The [website](https://sayshape.dev/docs/) is the best place to read, because every example on it runs live. The same reference is in this repository:
 
 | | |
 |---|---|
