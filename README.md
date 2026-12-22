@@ -1,7 +1,7 @@
-<h1 align="center">SayShape</h1>
+<h1 align="center">SayShape: generative UI for AI chatbots</h1>
 
-<p align="center"><b>Free, open-source generative UI: your AI draws working interfaces right inside your own chatbox.</b><br>
-Also inside Claude, ChatGPT and VS Code. The interface appears while the model is still writing, and nothing the model writes is ever run as code.</p>
+<p align="center"><b>A free, open-source generative UI library: your AI draws charts, dashboards, forms and tables right inside your own chatbox.</b><br>
+It also works inside Claude, ChatGPT and VS Code, through an MCP server. The interface appears while the model is still writing, and nothing the model writes is ever run as code.</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/sayshape"><img src="https://img.shields.io/npm/v/sayshape" alt="npm version"></a>
@@ -28,9 +28,19 @@ Also inside Claude, ChatGPT and VS Code. The interface appears while the model i
   <b><a href="https://sayshape.dev/docs/integration/mcp">Use it in Claude or ChatGPT</a></b>
 </p>
 
-## Use it in your AI chat
+## What you can use it for
 
-SayShape works in Claude, ChatGPT, VS Code, Cursor and other chat apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps). Ask a question, and the answer is a working interface inside the conversation.
+- **Show charts in an AI chatbot.** Someone asks about their numbers and the answer is a chart they can hover, switch and filter: bar, line, area, stacked, pie, donut, scatter, funnel, waterfall, bullet, heatmap, treemap or Sankey.
+- **Answer with a dashboard.** Key numbers, charts and tables together on one screen, with filters that update all of them.
+- **Collect input in the chat.** Forms, calculators, checklists and booking screens, drawn by the model and handled by your code.
+- **Draw diagrams and plans.** Flow diagrams, org charts, boards, schedules and timelines.
+- **Give an LLM agent a user interface.** It works with any model that writes text, in React, Vue, Svelte, Angular or plain JavaScript.
+
+[See live examples](https://sayshape.dev/examples/), or [try it in your browser](https://sayshape.dev/chat.html) with nothing to install.
+
+## Draw charts and dashboards in Claude, ChatGPT, Cursor and VS Code
+
+The SayShape MCP server works in Claude, ChatGPT, VS Code, Cursor and other chat apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps). Ask a question, and the answer is a working interface inside the conversation.
 
 ```bash
 npx -y sayshape-mcp install
@@ -48,7 +58,7 @@ Ask for a change and the updated interface appears below, with the values you se
 <br><sub>One request in GitHub Copilot's chat in VS Code, answered with a working chart inside the conversation.</sub>
 </p>
 
-## Use it in your own app
+## Add generative UI to your own chatbot or app
 
 ```bash
 npm install sayshape
