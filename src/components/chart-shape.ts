@@ -17,6 +17,7 @@ import type { Box, SayShapeNode } from "../types";
 import { MOTION } from "../design";
 import { drawIcon, type IconName } from "../icons";
 import { KINDS, type ChartGeometry, type Kind } from "./chart-kit";
+import { BLOCKS, blocksChosen, setBlocks } from "./chart-blocks";
 import { fitText, ICON_TAP } from "./input";
 import { MENU_ROWS } from "./menu";
 import { fillTint, partBox, textWidth } from "./util";
@@ -24,7 +25,13 @@ import { fillTint, partBox, textWidth } from "./util";
 /** The kinds a chart can be switched between, in the order the list shows them. */
 export const SHAPES = ["bar", "hbar", "line", "area", "stacked", "pie", "donut"] as const satisfies readonly Kind[];
 export type Shape = (typeof SHAPES)[number];
-export const isShape = (k: Kind): k is Shape => (SHAPES as readonly Kind[]).includes(k);
+export const isShape = (k: Kind | typeof BLOCKS): k is Shape => (SHAPES as readonly string[]).includes(k);
+
+/** What the shape list offers: the shapes, and Blocks (chart-blocks.ts) for bars that total rows. */
+export type ShapeChoice = Kind | typeof BLOCKS;
+
+/** A choice's name in the list. */
+export const choiceName = (k: ShapeChoice): string => (k === BLOCKS ? "Blocks" : isShape(k) ? SHAPE_NAMES[k] : k);
 
 /** The button's hit region's detail, and its accessible name. */
 export const SHAPE_DETAIL = "shape";
@@ -62,6 +69,11 @@ export function chartShape(node: SayShapeNode, p: PropReader, view: Readonly<Ele
   return k ?? p.oneOf("kind", KINDS, "bar");
 }
 
+/** What the list marks as drawn now: Blocks when a person chose them, otherwise the shape. */
+export function currentChoice(node: SayShapeNode, p: PropReader, view: Readonly<ElementView> | undefined): ShapeChoice {
+  return blocksChosen(view, lineKey(node)) ? BLOCKS : chartShape(node, p, view);
+}
+
 /** Forget a chosen shape: the chart goes back to the kind its spec wrote. */
 export function clearShape(view: ElementView | undefined): void {
   if (!view) return;
@@ -75,7 +87,8 @@ export function shapeButtonSize(t: { text: { body: number }; space: { sm: number
 }
 
 /** The icon for a shape, drawn turned a quarter for bars across (kind=bar too, where it draws across). */
-function shapeIcon(ctx: PaintContext, k: Kind, x: number, y: number, size: number, color: string, barAcross: boolean): void {
+function shapeIcon(ctx: PaintContext, k: ShapeChoice, x: number, y: number, size: number, color: string, barAcross: boolean): void {
+  if (k === BLOCKS) { drawIcon(ctx.g, "layout-grid", x, y, size, color); return; }
   const name = isShape(k) ? SHAPE_ICONS[k] : "bar-chart";
   if (k !== "hbar" && !(k === "bar" && barAcross)) { drawIcon(ctx.g, name, x, y, size, color); return; }
   const g = ctx.g;
@@ -101,7 +114,7 @@ export function paintShapeButton(box: Box, ctx: PaintContext, d: ChartGeometry):
     fillTint(g, c.ink, 0.07 * hover);
   }
   const icon = Math.round(b.w * 0.6);
-  const now = chartShape(box.node, ctx.props(box.node), ctx.view(box.node));
+  const now = currentChoice(box.node, ctx.props(box.node), ctx.view(box.node));
   const focused = ctx.isFocused(box.node, SHAPE_DETAIL);
   // Full ink while it's in use (hovered, open or focused), quiet otherwise.
   shapeIcon(ctx, now, b.x + (b.w - icon) / 2, b.y + (b.h - icon) / 2, icon, hover > 0.5 || focused ? c.ink : c.muted, s.barAcross);
@@ -115,34 +128,37 @@ export function paintShapeButton(box: Box, ctx: PaintContext, d: ChartGeometry):
   ctx.addHit(b, { detail: SHAPE_DETAIL, reach: ICON_TAP });
 }
 
-const choicesOf = (owner: Box): Kind[] => (owner.data as ChartGeometry | undefined)?.shapes?.choices ?? [];
-const kindOf = (detail: unknown): Kind | null => {
+const choicesOf = (owner: Box): ShapeChoice[] => (owner.data as ChartGeometry | undefined)?.shapes?.choices ?? [];
+const kindOf = (detail: unknown): ShapeChoice | null => {
   if (typeof detail !== "string" || !detail.startsWith(OPTION)) return null;
   const k = detail.slice(OPTION.length);
-  return (KINDS as readonly string[]).includes(k) ? (k as Kind) : null;
+  return k === BLOCKS || (KINDS as readonly string[]).includes(k) ? (k as ShapeChoice) : null;
 };
-const highlighted = (choices: Kind[], state: Readonly<PopupState> | null): number => {
+const highlighted = (choices: ShapeChoice[], state: Readonly<PopupState> | null): number => {
   const k = state?.highlight;
-  return typeof k === "string" ? choices.indexOf(k as Kind) : -1;
+  return typeof k === "string" ? choices.indexOf(k as ShapeChoice) : -1;
 };
 
 /** Open the list from the button. From the keyboard the shape drawn now is highlighted (ArrowUp: the last). */
 export function openShapes(ctx: PressContext, key?: string): boolean {
   const choices = choicesOf(ctx.target.box);
   if (choices.length < 2 || ctx.popupOpen) return false;
-  const now = chartShape(ctx.target.node, ctx.props(ctx.target.node), ctx.view(ctx.target.node));
+  const now = currentChoice(ctx.target.node, ctx.props(ctx.target.node), ctx.view(ctx.target.node));
   ctx.openPopup({ highlight: key === undefined ? null : key === "ArrowUp" ? choices[choices.length - 1]! : now });
   return true;
 }
 
 /** Draw the chosen shape: written down as view state, a fresh draw-in, the screen laid out again. */
-function choose(ctx: PopupContext, k: Kind): void {
+function choose(ctx: PopupContext, k: ShapeChoice): void {
   const node = ctx.target.node;
   const view = ctx.view(node);
   const p = ctx.props(node);
   ctx.close(true);
-  if (chartShape(node, p, view) === k) return;
-  if (k === p.oneOf("kind", KINDS, "bar")) clearShape(view);
+  if (currentChoice(node, p, view) === k) return;
+  // Blocks draw the chart's own bars split up; any other choice is a plain chart again.
+  setBlocks(view, k === BLOCKS, lineKey(node));
+  if (k === BLOCKS) clearShape(view);
+  else if (k === p.oneOf("kind", KINDS, "bar")) clearShape(view);
   else {
     view.shape = KINDS.indexOf(k);
     view.shapeFor = lineKey(node);
@@ -156,7 +172,7 @@ export const shapePopup: PopupDef = {
     const s = (owner.data as ChartGeometry | undefined)?.shapes;
     if (!s || s.choices.length < 2) return null;
     const { h: rowH, pad, rowPad, icon } = MENU_ROWS;
-    const widest = Math.max(...s.choices.map((k) => textWidth(ctx, isShape(k) ? SHAPE_NAMES[k] : k, 500, 14)));
+    const widest = Math.max(...s.choices.map((k) => textWidth(ctx, choiceName(k), 500, 14)));
     const w = Math.min(280, Math.max(180, Math.ceil(widest) + icon * 2 + 20 + 2 * rowPad + 2 * pad));
     const h = s.choices.length * rowH + 2 * pad;
     // Under the button, its right edge lined up with the button's.
@@ -167,7 +183,7 @@ export const shapePopup: PopupDef = {
     const { g, theme } = ctx;
     const c = theme.colors;
     const { h: rowH, pad, rowPad, icon } = MENU_ROWS;
-    const now = chartShape(owner.node, ctx.props(owner.node), ctx.view(owner.node));
+    const now = currentChoice(owner.node, ctx.props(owner.node), ctx.view(owner.node));
     const hi = highlighted(choices, state);
     g.textAlign = "left";
     g.textBaseline = "middle";
@@ -189,7 +205,7 @@ export const shapePopup: PopupDef = {
       if (k === now) drawIcon(g, "check", end - icon, y + (rowH - icon) / 2, icon, c.accent);
       g.font = ctx.font(k === now ? 600 : 500, 14);
       g.fillStyle = c.ink;
-      g.fillText(fitText(g, isShape(k) ? SHAPE_NAMES[k] : k, end - icon - 8 - x), x, y + rowH / 2 + 1);
+      g.fillText(fitText(g, choiceName(k), end - icon - 8 - x), x, y + rowH / 2 + 1);
     });
   },
   point(ctx, detail) {
@@ -221,13 +237,13 @@ export const shapePopup: PopupDef = {
 };
 
 /** The button to a screen reader, and while it's open, the list it controls with the shape drawn now checked. */
-export function shapeParts(box: Box, ctx: SemanticsContext, now: Kind): PartSemantics[] {
+export function shapeParts(box: Box, ctx: SemanticsContext, now: ShapeChoice): PartSemantics[] {
   const choices = (box.data as ChartGeometry | undefined)?.shapes?.choices;
   if (!choices || choices.length < 2) return [];
   const open = ctx.popupOpen;
   const hi = open ? ctx.popup?.highlight : null;
   const button: PartSemantics = {
-    detail: SHAPE_DETAIL, role: "button", name: SHAPE_BUTTON_NAME, description: `Now: ${isShape(now) ? SHAPE_NAMES[now] : now}`,
+    detail: SHAPE_DETAIL, role: "button", name: SHAPE_BUTTON_NAME, description: `Now: ${choiceName(now)}`,
     expanded: open, hasPopup: "menu",
     ...(open ? { controls: LIST, ...(typeof hi === "string" ? { active: OPTION + hi } : {}) } : {}),
   };
@@ -235,6 +251,6 @@ export function shapeParts(box: Box, ctx: SemanticsContext, now: Kind): PartSema
   return [
     button,
     { detail: LIST, role: "menu", name: "Chart shapes" },
-    ...choices.map((k): PartSemantics => ({ detail: OPTION + k, within: LIST, role: "menuitemradio", name: isShape(k) ? SHAPE_NAMES[k] : k, checked: k === now })),
+    ...choices.map((k): PartSemantics => ({ detail: OPTION + k, within: LIST, role: "menuitemradio", name: choiceName(k), checked: k === now })),
   ];
 }

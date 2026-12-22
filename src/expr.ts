@@ -978,6 +978,52 @@ export function evaluate(src: string, scope: Scope, fns?: ExpressionFunctions): 
   }
 }
 
+/** Where a list of groups comes from: the rows group() was given, the field it grouped by and the one it summed (null: it counted). */
+export interface GroupSource { rows: Value; by: string; field: string | null }
+
+/**
+ * Trace a list expression back to the group() call that made its items:
+ * group(rows, 'by'), or group(rows, 'by', 'field') summing, under any number
+ * of filter(), sort() and take() calls, which keep its records as they are,
+ * and through derive lines (derived gives a derived name's expression).
+ * Anything else, or anything not certain (an average, a name the trace can't
+ * follow), is null. The rows are worked out like any expression: never code.
+ */
+export function traceGroup(src: string, scope: Scope, derived: (name: string) => string | undefined): GroupSource | null {
+  const text = (x: Node | undefined) => (x?.k === "lit" && typeof x.v === "string" ? x.v : undefined);
+  const outer = made;
+  try {
+    let n = compile(src);
+    for (let depth = 0; depth < 64; depth++) {
+      if (n.k === "id") {
+        const d = derived(n.name);
+        if (d === undefined) return null;
+        n = compile(d);
+        continue;
+      }
+      if (n.k !== "call") return null;
+      if (n.fn === "filter" || n.fn === "sort" || n.fn === "take") {
+        if (!n.args[0]) return null;
+        n = n.args[0];
+        continue;
+      }
+      if (n.fn !== "group") return null;
+      const [list, byArg, fieldArg, howArg] = n.args;
+      const by = text(byArg);
+      const field = fieldArg === undefined ? null : text(fieldArg);
+      if (!list || by === undefined || field === undefined || n.args.length > 4) return null;
+      if (howArg !== undefined && text(howArg) !== "sum") return null;
+      made = 0;
+      return { rows: run(list, scope), by, field };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    made = outer;
+  }
+}
+
 /** Check syntax only (used by the parser to report problems early). */
 export function checkSyntax(src: string, fns?: ExpressionFunctions): string | null {
   try { compile(src, fns); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }

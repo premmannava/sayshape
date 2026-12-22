@@ -1431,7 +1431,13 @@ export class SayShape {
         changeChartShape: false,
       });
       copy.setSpec(this.source);
-      for (const [id, v] of this.views) if (v.shape !== undefined) copy.views.set(id, Object.assign(Object.create(null) as ElementView, { shape: v.shape, ...(v.shapeFor !== undefined ? { shapeFor: v.shapeFor } : {}) }));
+      // A chosen shape, and blocks with any row taken out (never a selection: a picture has no controls).
+      for (const [id, v] of this.views) {
+        if (v.shape === undefined && v.blocks === undefined) continue;
+        copy.views.set(id, Object.assign(Object.create(null) as ElementView, v.shape !== undefined ? { shape: v.shape, ...(v.shapeFor !== undefined ? { shapeFor: v.shapeFor } : {}) } : {},
+          // Blocks' keys (chart-blocks.ts): chosen, for which line, and the row taken out.
+          ...(["blocks", "blocksFor", "blockOut"] as const).flatMap((k) => (v[k] !== undefined ? [{ [k]: v[k] }] : []))));
+      }
       // Every value, including which screen is showing, before the copy's first frame.
       for (const [key, value] of Object.entries(this.state.snapshot())) copy.state.set(key, value);
       for (const [key, value] of Object.entries(opts.state ?? {})) copy.state.set(key, value);

@@ -619,7 +619,8 @@ export function universalProp(name: string): PropDef | undefined {
  * and interpolating text against current state.
  */
 export class PropReader {
-  constructor(private node: SayShapeNode, private scope: Scope) {}
+  /** scope: the names this element's expressions read, as they read them (for tracing where its data comes from). */
+  constructor(private node: SayShapeNode, readonly scope: Scope) {}
 
   has(name: string): boolean {
     return name in this.node.props;

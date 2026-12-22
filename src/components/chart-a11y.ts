@@ -5,7 +5,8 @@
  * can't see the plot gets the same answer as someone who can.
  */
 import { layersSummary } from "./chart-layers";
-import { chartShape, shapeParts } from "./chart-shape";
+import { chartShape, currentChoice, shapeParts } from "./chart-shape";
+import { blocksNote, blocksParts } from "./chart-blocks";
 import type { ElementSemantics, PartSemantics, SemanticsContext } from "../a11y/semantics";
 import { fieldOf, isList, isRecord } from "../data";
 import type { Box } from "../types";
@@ -63,12 +64,14 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
   const format: Format = p.oneOf("format", FORMATS, "number");
   const name = p.text() || ctx.textBefore() || KIND_NAMES[kind];
   // The change-shape button and its list come first, where it's drawn.
-  const shapeButton = shapeParts(box, ctx, kind);
+  const geo = box.data as ChartGeometry | undefined;
+  // Blocks, when chosen, come next: a button per block and the lines under the chart.
+  const shapeButton = [...shapeParts(box, ctx, currentChoice(box.node, p, ctx.view?.(box.node))), ...(geo?.blocks ? blocksParts(geo.blocks, ctx.view?.(box.node)) : [])];
   const figure = (description: string | undefined, parts?: PartSemantics[]): ElementSemantics => {
     const all = shapeButton.length ? [...shapeButton, ...(parts ?? [])] : parts;
-    return { role: "figure", roleDescription: KIND_NAMES[kind].toLowerCase(), name, description, parts: all };
+    const said = description !== undefined && geo?.blocks ? description + blocksNote(geo.blocks) : description;
+    return { role: "figure", roleDescription: KIND_NAMES[kind].toLowerCase(), name, description: said, parts: all };
   };
-  const geo = box.data as ChartGeometry | undefined;
   if (geo?.loading) return figure("Loading");
   if (geo?.message) return figure(geo.message);
 
