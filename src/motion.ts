@@ -104,11 +104,8 @@ export class MotionStarts {
     const next = new Map<string, number>();
     for (const [key, t] of this.at) {
       const cut = key.indexOf("\u0000");
-      const id = key.slice(cut + 1);
-      const m = /^(\d+):/.exec(id);
-      if (!m) { next.set(key, t); continue; }
-      const to = line(Number(m[1]));
-      if (to !== null) next.set(`${key.slice(0, cut)}\u0000${to}${id.slice(m[1]!.length)}`, t);
+      const id = movedId(key.slice(cut + 1), line);
+      if (id !== null) next.set(`${key.slice(0, cut)}\u0000${id}`, t);
     }
     this.at = next;
   }
@@ -129,4 +126,16 @@ export function lineShift(before: string, after: string): (old: number) => numbe
   while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
   const shift = b.length - a.length;
   return (n) => (n <= head ? n : n > a.length - tail ? n + shift : null);
+}
+
+/**
+ * An element id (`7:text`, a report part's `7.2:chart`, an each copy's
+ * `7:check#3`) moved to its line in an edited spec, or null when its line
+ * changed or went (`line` from lineShift). Ids without a line, like "root", stay.
+ */
+export function movedId(id: string, line: (old: number) => number | null): string | null {
+  const m = /^(\d+)(?=[.:])/.exec(id);
+  if (!m) return id;
+  const to = line(Number(m[1]));
+  return to === null ? null : `${to}${id.slice(m[1]!.length)}`;
 }
