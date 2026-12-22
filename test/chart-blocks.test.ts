@@ -122,6 +122,27 @@ describe("blocks", () => {
     ui.destroy();
   });
 
+  it("name rows from the whole list, preferring name fields, skipping dates and repeats, then codes", () => {
+    // Filtered to one region, "note" would tell its rows apart; across the list it mostly repeats, and customer is a name field.
+    const rows = `[{when: "2026-01-02", note: "x", customer: "Ada", region: "W", v: 2}, {when: "2026-01-03", note: "y", customer: "Bo", region: "W", v: 3}, {when: "2026-01-04", note: "x", customer: "Cy", region: "E", v: 1}, {when: "2026-01-05", note: "x", customer: "Di", region: "E", v: 4}]`;
+    let ui = render(`state t=${rows} r="W"\nchart kind=bar items={group(filter(t, 'region', r), 'region', 'v')} x=region y=v`, { width: 600 });
+    choose(ui, "blocks");
+    expect(blocks(ui).map((b) => b.name).sort()).toEqual(["Ada", "Bo"]);
+    ui.destroy();
+    ui = render(`state t=[{ticket: 8800, month: "Jan", s: "W", v: 2}, {ticket: 8801, month: "Feb", s: "W", v: 3}, {ticket: 8802, month: "Mar", s: "E", v: 1}]\nchart kind=bar items={group(t, 's', 'v')} x=s y=v`, { width: 600 });
+    choose(ui, "blocks");
+    expect(blocks(ui).map((b) => b.name).sort()).toEqual(["Ticket 8800", "Ticket 8801", "Ticket 8802"]);
+    ui.destroy();
+  });
+
+  it("offer Take out behind a choice between a list and a filter of it", () => {
+    const ui = render(SPEC(`chart kind=hbar items={group(rep == 'All' ? orders : filter(orders, 'region', rep), 'region', 'amount')} x=region y=amount`, `state rep="All"\n`), { width: 600 });
+    choose(ui, "blocks");
+    at(ui, `block:${blockOf(ui, "Harbor").id}`);
+    expect(ui.hits.some((h) => h.detail === TAKE_OUT)).toBe(true);
+    ui.destroy();
+  });
+
   it("fold blocks too small to see into one", () => {
     const rows = [`{n: "Big", g: "A", v: 100000}`, ...Array.from({ length: 30 }, (_, i) => `{n: "S${i}", g: "A", v: 1}`), `{n: "B", g: "B", v: 5}`].join(", ");
     const ui = render(`state rows=[${rows}]\nchart kind=hbar items={group(rows, 'g', 'v')} x=g y=v`, { width: 600 });

@@ -25,6 +25,7 @@ import { accentFillOf, type Theme } from "../theme";
 import type { Box, Value } from "../types";
 import { preciseText, shareText, type ChartGeometry, type Format, type Kind, type Rect } from "./chart-kit";
 import { squarify } from "./chart-kinds/treemap";
+import { isCodeColumn } from "./table-dress";
 import { fitText } from "./input";
 import { fillTint, partBox, themeFont } from "./util";
 
@@ -97,27 +98,59 @@ export function setBlocks(view: ElementView, on: boolean, key: number): void {
 
 const groupKey = (v: Value | undefined): Value => (v === undefined || isList(v) || isRecord(v) ? null : v);
 
-/** The text field that best tells rows apart: the one with the most different values, if it tells at least two apart. */
-function nameField(rows: readonly Value[], skip: ReadonlySet<string>): string | null {
-  const seen = new Map<string, Set<string>>();
+/** Fields that name a row, best first. */
+const NAME_FIELDS = ["name", "title", "item", "customer", "client", "product"];
+/** Fields that hold when, not who: never a row's name. */
+const WHEN_FIELD = /(?:date|day|week|month|quarter|year|time|period)s?$|(?:^|_)at$|[a-z]At$/;
+const WHEN_VALUE = /^\d{4}-\d{2}(?:-\d{2})?(?:[T ].*)?$|^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+\d{1,4})?$|^(?:w|wk|week)\s*\d+$|^q[1-4](?:\s+\d{2,4})?$/i;
+
+/** How each row is named: by a text field, by a code ("Ticket 8800"), or null for "Row 3". */
+type Namer = { field: string; code?: string } | null;
+
+/**
+ * The field that best names rows, chosen from the whole list (all, not only
+ * the rows a filter kept, so a bar of one rep is named like the rest): a text
+ * field that tells most rows apart, preferring NAME_FIELDS, never dates,
+ * months or weeks; else a column of codes (isCodeColumn); else null.
+ */
+function nameField(all: readonly Value[], skip: ReadonlySet<string>): Namer {
+  const seen = new Map<string, { values: Set<string>; count: number; when: boolean }>();
   const order: string[] = [];
-  for (const r of rows) {
+  for (const r of all) {
     if (!isRecord(r)) continue;
     for (const k of Object.keys(r)) {
       if (skip.has(k)) continue;
       const v = r[k];
       if (typeof v !== "string" || v.trim() === "") continue;
       let s = seen.get(k);
-      if (!s) { seen.set(k, (s = new Set())); order.push(k); }
-      s.add(v.trim());
+      if (!s) { seen.set(k, (s = { values: new Set(), count: 0, when: WHEN_FIELD.test(k.toLowerCase()) || k.endsWith("At") })); order.push(k); }
+      s.values.add(v.trim());
+      s.count++;
+      if (WHEN_VALUE.test(v.trim())) s.when = true;
     }
   }
-  let best: string | null = null, most = 1;
-  for (const k of order) {
-    const n = seen.get(k)!.size;
+  // Mostly repeated values (a region, a status) don't tell rows apart.
+  const names = order.filter((k) => { const s = seen.get(k)!; return !s.when && s.values.size > 1 && s.values.size * 2 > s.count; });
+  const named = NAME_FIELDS.map((n) => names.find((k) => k.toLowerCase() === n)).find((k) => k !== undefined);
+  if (named) return { field: named };
+  let best: string | null = null, most = 0;
+  for (const k of names) {
+    const n = seen.get(k)!.values.size;
     if (n > most) { best = k; most = n; }
   }
-  return best;
+  if (best) return { field: best };
+  const first = all.find(isRecord);
+  const code = first ? Object.keys(first).find((k) => !skip.has(k) && isCodeColumn(k, all)) : undefined;
+  if (!code) return null;
+  const word = code.replace(/(?:_?id|Id|ID|_?no|_?num|_?number|Number)$/, "").replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim().toLowerCase();
+  return { field: code, code: word ? `${word.charAt(0).toUpperCase()}${word.slice(1)} ` : "#" };
+}
+
+/** A row's name by the namer, or "Row 3". */
+function rowName(r: Value, index: number, namer: Namer): string {
+  const v = namer ? fieldOf(r, namer.field) : undefined;
+  if (namer?.code !== undefined && typeof v === "number") return `${namer.code}${v}`;
+  return typeof v === "string" && v.trim() ? v.trim() : `Row ${index + 1}`;
 }
 
 /**
@@ -135,14 +168,14 @@ export function blocksSource(
   if (!traced || traced.by !== x || (traced.field ?? "count") !== fields[0]) return null;
   const rows = traced.rows;
   if (!isList(rows) || rows.length > MAX_BLOCK_ROWS || !rows.every(isRecord)) return null;
-  const names = nameField(rows, new Set([x, ...(traced.field ? [traced.field] : [])]));
+  const whole = traced.list ? ctx.scope(traced.list) : undefined;
+  const namer = nameField(isList(whole) ? whole : rows, new Set([x, ...(traced.field ? [traced.field] : [])]));
   const byKey = new Map<Value, BlockRow[]>();
   rows.forEach((r, index) => {
     const k = groupKey(fieldOf(r, x));
     const raw = traced.field ? fieldOf(r, traced.field) : 1;
     const value = typeof raw === "number" ? raw : NaN;
-    const name = names ? fieldOf(r, names) : undefined;
-    const row: BlockRow = { index, name: typeof name === "string" && name.trim() ? name.trim() : `Row ${index + 1}`, value };
+    const row: BlockRow = { index, name: rowName(r, index, namer), value };
     const list = byKey.get(k);
     if (list) list.push(row);
     else byKey.set(k, [row]);

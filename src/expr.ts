@@ -988,8 +988,13 @@ export interface GroupSource { rows: Value; by: string; field: string | null; li
 const KEEPS_RECORDS = new Set(["filter", "sort", "take", "search", "slice"]);
 
 /** The name whose records a list expression holds: through derive lines and KEEPS_RECORDS calls, or null. */
-function listName(n: Node, derived: (name: string) => string | undefined): string | null {
-  for (let depth = 0; depth < 64; depth++) {
+function listName(n: Node, derived: (name: string) => string | undefined, depth = 0): string | null {
+  for (; depth < 64; depth++) {
+    if (n.k === "cond") {
+      // rep == 'All' ? deals : filter(deals, 'rep', rep): both branches hold the same list's records.
+      const a = listName(n.a, derived, depth + 1);
+      return a !== null && a === listName(n.b, derived, depth + 1) ? a : null;
+    }
     if (n.k === "id") {
       const d = derived(n.name);
       if (d === undefined) return n.name;

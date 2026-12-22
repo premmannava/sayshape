@@ -177,6 +177,17 @@ state siteVisits=[{week: "W1", sessions: 120}, {week: "W2", sessions: 150}, {wee
     expect(ui.findAll("table-column").map((f) => f.node.props.field)).toEqual(["week", "sessions"]);
   });
 
+  it("leaves the format off table columns that hold codes, so the table writes them as they are", () => {
+    const ui = render("", { presets: true });
+    ui.set("tickets", [{ ticket: 8800, year: 2025, hours: 1200 }, { ticket: 8801, year: 2025, hours: 30 }, { ticket: 8802, year: 2026, hours: 5 }] as unknown as Value);
+    ui.setSpec(`report "Tickets" data=tickets\n  table\n`);
+    ui.sayshape.renderNow();
+    const format = (f: string) => ui.findAll("table-column").find((c) => c.node.props.field === f)!.node.props.format;
+    expect([format("ticket"), format("year"), format("hours")]).toEqual([undefined, undefined, "number"]);
+    expect(ui.copyText()).toContain("8800");
+    ui.destroy();
+  });
+
   it("still reads a lone word as a field while the rows aren't known yet", () => {
     // bar sales on data=sales: sales may be a field of the rows (a count per value), so it isn't taken as the list.
     const r = parse(`report "X" data=sales\n  bar sales\n`, registry, { presets: true, knownNames: ["sales"] });
