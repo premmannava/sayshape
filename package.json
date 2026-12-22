@@ -1,7 +1,7 @@
 {
   "name": "sayshape",
   "version": "1.2.0",
-  "description": "Open-source generative UI: AI models draw working interfaces right inside the chat, line by line as they write. Zero dependencies, MIT.",
+  "description": "Free, open-source generative UI library: your AI draws charts, dashboards, forms and tables inside your chatbot, line by line as it writes. React, Vue, Svelte, Angular or plain JavaScript. Zero dependencies.",
   "type": "module",
   "license": "MIT",
   "author": "premmannava",
@@ -26,7 +26,16 @@
     "llm-ui",
     "streaming-ui",
     "agent-ui",
-    "open-source"
+    "open-source",
+    "charts",
+    "dashboard",
+    "chatbot",
+    "ai-chat",
+    "data-visualization",
+    "react",
+    "vue",
+    "svelte",
+    "angular"
   ],
   "engines": {
     "node": ">=18"
