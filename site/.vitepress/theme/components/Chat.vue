@@ -282,7 +282,7 @@ const GROUPS: ReadonlyArray<{ id: Exclude<SuggestionGroup, "drawing">; name: str
 const shownGroup = ref<Exclude<SuggestionGroup, "drawing">>("personal");
 const shownName = computed(() => GROUPS.find((g) => g.id === shownGroup.value)!.name);
 
-const privacy = withBase("/privacy#the-chat-page");
+const privacy = withBase("/privacy.html#the-chat-page");
 const examples = withBase("/examples/");
 </script>
 

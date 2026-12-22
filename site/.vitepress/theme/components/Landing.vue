@@ -81,9 +81,9 @@ onBeforeUnmount(() => revealer?.disconnect());
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
         <h1 id="hero-title">Let your AI <em>show</em>, not&nbsp;tell.</h1>
-        <p class="lede">Some answers are easier to see than to read. SayShape lets the AI you already use answer with a live interface right inside the chat, drawn as the model writes it.</p>
+        <p class="lede">SayShape is an open-source generative UI library. The AI you already use answers with live charts, forms and dashboards right inside the chat, drawn as it writes them.</p>
         <div class="actions">
-          <a class="btn primary" :href="href('/chat')">Try it live <span aria-hidden="true">→</span></a>
+          <a class="btn primary" :href="href('/chat.html')">Try it live <span aria-hidden="true">→</span></a>
           <a class="btn secondary" href="#install">Install</a>
         </div>
         <div class="cmd small" role="group" aria-label="Install command">
@@ -157,7 +157,7 @@ onBeforeUnmount(() => revealer?.disconnect());
         </li>
         <li class="feature reveal" style="--i: 3">
           <h3>Nothing stored</h3>
-          <p>No accounts, no cookies, no tracking. SayShape keeps nothing you send. <a :href="href('/privacy')">Privacy</a></p>
+          <p>No accounts, no cookies, no tracking. SayShape keeps nothing you send. <a :href="href('/privacy.html')">Privacy</a></p>
         </li>
       </ul>
     </section>
@@ -189,7 +189,7 @@ onBeforeUnmount(() => revealer?.disconnect());
         </div>
         <div class="panel reveal" style="--i: 1">
           <h3>On Claude on the web or ChatGPT</h3>
-          <p>Add this address as a custom connector. <a :href="href('/docs/integration/mcp')">Setup for every app</a></p>
+          <p>Add this address as a custom connector. <a :href="href('/docs/integration/mcp.html')">Setup for every app</a></p>
           <div class="cmd" role="group" aria-label="Connector address">
             <code>{{ PUBLIC_MCP }}</code>
             <button type="button" class="cmd-copy" :aria-label="copied === 'mcp' ? 'Copied' : 'Copy the connector address'" @click="copy('mcp', PUBLIC_MCP)">{{ copied === "mcp" ? "Copied" : "Copy" }}</button>
@@ -204,7 +204,7 @@ onBeforeUnmount(() => revealer?.disconnect());
         <p class="eyebrow">For developers</p>
         <h2 id="dev-title">Build it into your own app.</h2>
         <p>The engine is one npm package with no dependencies. Pass it your model’s stream and it draws each line as it arrives, then hands your code the actions people take. A spec can’t run code, so a model can’t either.</p>
-        <p><a class="more" :href="href('/docs/integration/embedding')">Read the embedding guide →</a></p>
+        <p><a class="more" :href="href('/docs/integration/embedding.html')">Read the embedding guide →</a></p>
       </div>
       <div class="code reveal" style="--i: 1">
         <div class="code-bar">
@@ -238,7 +238,7 @@ onBeforeUnmount(() => revealer?.disconnect());
         <h2 id="close-title">Give your AI a way to <em>show</em> you.</h2>
         <p>Free, open source, and set up in one command.</p>
         <div class="actions center">
-          <a class="btn light" :href="href('/chat')">Try it live <span aria-hidden="true">→</span></a>
+          <a class="btn light" :href="href('/chat.html')">Try it live <span aria-hidden="true">→</span></a>
           <a class="btn ghost" :href="REPO">View on GitHub</a>
         </div>
         <div class="cmd on-dark" role="group" aria-label="Install command">
@@ -257,21 +257,21 @@ onBeforeUnmount(() => revealer?.disconnect());
       <nav class="foot-cols" aria-label="Footer">
         <div>
           <h3>Product</h3>
-          <a :href="href('/chat')">Try it live</a>
+          <a :href="href('/chat.html')">Try it live</a>
           <a :href="href('/examples/')">Examples</a>
           <a href="#install">Install</a>
         </div>
         <div>
           <h3>Docs</h3>
           <a :href="href('/docs/')">Overview</a>
-          <a :href="href('/docs/integration/mcp')">Setup</a>
-          <a :href="href('/docs/integration/embedding')">Embedding</a>
+          <a :href="href('/docs/integration/mcp.html')">Setup</a>
+          <a :href="href('/docs/integration/embedding.html')">Embedding</a>
         </div>
         <div>
           <h3>Project</h3>
           <a :href="REPO">GitHub</a>
-          <a :href="href('/docs/architecture/limitations')">Status</a>
-          <a :href="href('/privacy')">Privacy</a>
+          <a :href="href('/docs/architecture/limitations.html')">Status</a>
+          <a :href="href('/privacy.html')">Privacy</a>
         </div>
       </nav>
     </footer>
