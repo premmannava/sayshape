@@ -1126,6 +1126,23 @@ export function fitText(g: CanvasRenderingContext2D, text: string, width: number
   return text.slice(0, lo) + "…";
 }
 
+/**
+ * Where a one-line field's text sits, set so the native <input> that opens over it (dom-editor.ts) draws its text
+ * on the same baseline: the input centres the font's ascent and descent in the field, whatever the font.
+ * Without those metrics (an old browser, a test canvas) the text is centred on its em box, as before.
+ */
+function fieldBaseline(g: CanvasRenderingContext2D, field: { y: number; h: number }): number {
+  // The metrics are measured from the baseline set now, so set it first.
+  g.textBaseline = "alphabetic";
+  const m = g.measureText("Hg");
+  const middle = field.y + field.h / 2;
+  if (typeof m.fontBoundingBoxAscent === "number" && typeof m.fontBoundingBoxDescent === "number") {
+    return middle + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+  }
+  g.textBaseline = "middle";
+  return middle + 1;
+}
+
 export const input: ComponentDef = {
   type: "input",
   category: "input",
@@ -1248,8 +1265,7 @@ text "{plural(len(todos), 'item')}" tone=muted`,
         if (wrapped.length > rows) shownRows[rows - 1] = fitText(g, shownRows[rows - 1]! + " …", field.w - pad * 2 - lead);
         shownRows.forEach((l, i) => g.fillText(l, field.x + pad + lead, field.y + MULTI_PAD + i * lh + lh / 2));
       } else {
-        g.textBaseline = "middle";
-        g.fillText(fitText(g, shown, field.w - pad * 2 - lead), field.x + pad + lead, field.y + field.h / 2 + 1);
+        g.fillText(fitText(g, shown, field.w - pad * 2 - lead), field.x + pad + lead, fieldBaseline(g, field));
       }
     }
     g.restore();

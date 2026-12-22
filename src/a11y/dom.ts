@@ -230,8 +230,12 @@ export function domAccessibilityHost(canvas: HTMLCanvasElement): AccessibilityHo
     const s = container.style;
     s.left = `${canvas.offsetLeft}px`;
     s.top = `${canvas.offsetTop}px`;
-    s.width = `${canvas.offsetWidth}px`;
-    s.height = `${canvas.offsetHeight}px`;
+    // offsetWidth/offsetHeight round to whole pixels, and the canvas is often a fraction of one taller (line heights):
+    // take the measured size, unless a transform scales it, as the nodes inside are placed in unscaled pixels.
+    const r = canvas.getBoundingClientRect();
+    const exact = (measured: number, whole: number) => (Math.abs(measured - whole) < 1 ? measured : whole);
+    s.width = `${exact(r.width, canvas.offsetWidth)}px`;
+    s.height = `${exact(r.height, canvas.offsetHeight)}px`;
   };
 
   return {
