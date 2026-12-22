@@ -19,6 +19,7 @@
  *                                follow as chart series, and series not covered are worked out from the first
  *   sayshape-mcp --no-model-colors  no colors argument on show_interface, so the conversation can't change
  *                                the colors (the operator's --colors, the theme or the chat app's stay)
+ *   sayshape-mcp --no-continue-interface  no continue_interface tool: changes are sent as whole specs
  *   sayshape-mcp --no-save-image hide the Save image button
  *   sayshape-mcp --no-copy-text  hide the Copy text button
  *   sayshape-mcp --no-select-text  no invisible text layer: words can't be selected or found with Ctrl+F
@@ -68,6 +69,7 @@ import { basename, resolve } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { cannotDrawViews, createServer, setBehavior, setImageHosts, setLayoutFirst, setScenes } from "./server";
+import { InterfaceStore } from "./continue";
 import { accentNotes, parseViewArgs, type ViewOptions } from "./ui/view-options";
 import { DataSource } from "./data";
 import { McpResultStore } from "./mcp-results";
@@ -141,7 +143,7 @@ async function main(): Promise<void> {
       "Usage: sayshape-mcp [--data database.db] [--mcp-result result.json ...]",
       "                    [--http [port] [--host address] [--rate-limit n] [--trust-proxy [hops]] [--allow-public-data]]",
       "                    [--theme-picker] [--theme teal|purple|blue|neutral|studio|system] [--accent color | --colors list]",
-      "                    [--no-model-colors] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--scene] [--behavior] [--layout-first] [--logo <https url>]",
+      "                    [--no-model-colors] [--no-continue-interface] [--no-save-image] [--no-copy-text] [--no-select-text] [--no-chat-look] [--select-touch] [--scene] [--behavior] [--layout-first] [--logo <https url>]",
       "                    [--image-hosts host1,host2,... | --no-image-hosts] [--widget-dir folder [--widget-inline] [--widget-host name]]",
       "",
       "  --widget-dir <folder>  for chat apps that can't draw interfaces but can show a widget made from a file:",
@@ -171,6 +173,8 @@ async function main(): Promise<void> {
       "  --no-model-colors  take away show_interface's colors argument, which a model sends when the person",
       "                   (or its instructions) named colors to use; without it, only the server's colors,",
       "                   the theme and the chat app's own color apply",
+      "  --no-continue-interface  no continue_interface tool and no interface ids: a change to an interface is",
+      "                   sent as a whole new spec (local server only; the HTTP server never offers it)",
       "  --no-save-image  hide the Save image button (shown where the chat app can download files)",
       "  --no-copy-text   hide the Copy text button",
       "  --no-select-text  turn off the invisible text layer that lets people select, copy and find (Ctrl+F) the words",
@@ -280,7 +284,9 @@ async function main(): Promise<void> {
     return;
   }
   // stdout carries the protocol, so anything for people goes to stderr.
-  await logClient(createServer({ uiHtml, data, mcpResults, view, ...(widgetDir ? { widgetDir, widgetInline } : {}), ...(widgetHost ? { widgetHost: { name: widgetHost, ignoreAppColors: args.includes("--theme") || args.includes("--accent") || args.includes("--colors") } } : {}) })).connect(new StdioServerTransport());
+  // Over stdio one process serves the app's chats for as long as it runs, so it can remember interfaces to continue.
+  const interfaces = args.includes("--no-continue-interface") ? undefined : new InterfaceStore();
+  await logClient(createServer({ uiHtml, data, mcpResults, view, ...(interfaces ? { interfaces } : {}), ...(widgetDir ? { widgetDir, widgetInline } : {}), ...(widgetHost ? { widgetHost: { name: widgetHost, ignoreAppColors: args.includes("--theme") || args.includes("--accent") || args.includes("--colors") } } : {}) })).connect(new StdioServerTransport());
 }
 
 main().catch((e) => {

@@ -50,6 +50,11 @@ export interface ViewOptions {
    * tool call's arguments even if a chat app passes them on. Absent means on.
    */
   modelColors?: boolean;
+  /**
+   * True when the server offers continue_interface (the local server, unless --no-continue-interface): the view
+   * then offers read_interface and draws continued interfaces. Absent means off, so the view is as it was.
+   */
+  continueInterface?: boolean;
   saveImage: boolean;
   /** The "Copy text" button: this copies the screen's words as plain text (selected text copies as it is). */
   copyText: boolean;
@@ -256,7 +261,7 @@ export function encodeViewOptions(o: ViewOptions): string {
   // so a tag written before lists existed reads the same way; several are colors=rrggbb,rrggbb.
   const list = colorList(o.colors).map((c) => c.slice(1));
   const accent = list.length === 1 ? `&accent=${list[0]}` : list.length ? `&colors=${list.join(",")}` : "";
-  return `picker=${o.themePicker ? 1 : 0}&theme=${o.theme}${accent}&save=${o.saveImage ? 1 : 0}&copy=${o.copyText ? 1 : 0}${o.modelColors === false ? "&model=0" : ""}${o.selectText === false ? "&select=0" : ""}${o.chatLook === false ? "&chat=0" : ""}${o.selectTouch === undefined ? "" : `&touch=${o.selectTouch ? 1 : 0}`}${o.scene ? "&scene=1" : ""}${o.behavior ? "&behavior=1" : ""}${o.presets ? "&presets=1" : ""}${o.logo ? `&logo=${encodeURIComponent(o.logo)}` : ""}${images}`;
+  return `picker=${o.themePicker ? 1 : 0}&theme=${o.theme}${accent}&save=${o.saveImage ? 1 : 0}&copy=${o.copyText ? 1 : 0}${o.modelColors === false ? "&model=0" : ""}${o.continueInterface ? "&cont=1" : ""}${o.selectText === false ? "&select=0" : ""}${o.chatLook === false ? "&chat=0" : ""}${o.selectTouch === undefined ? "" : `&touch=${o.selectTouch ? 1 : 0}`}${o.scene ? "&scene=1" : ""}${o.behavior ? "&behavior=1" : ""}${o.presets ? "&presets=1" : ""}${o.logo ? `&logo=${encodeURIComponent(o.logo)}` : ""}${images}`;
 }
 
 /** The settings from encodeViewOptions; anything missing or unknown keeps its default. */
@@ -272,6 +277,7 @@ export function decodeViewOptions(raw: string | null | undefined): ViewOptions {
   if (p.get("touch") === "0") out.selectTouch = false;
   if (p.get("touch") === "1") out.selectTouch = true;
   if (p.get("model") === "0") out.modelColors = false;
+  if (p.get("cont") === "1") out.continueInterface = true;
   if (p.get("scene") === "1") out.scene = true;
   if (p.get("behavior") === "1") out.behavior = true;
   if (p.get("presets") === "1") out.presets = true;

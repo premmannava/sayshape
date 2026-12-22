@@ -33,9 +33,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { getUiCapability, registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { MAX_SPEC_CHARS } from "./limits";
+import { CONTINUE_META, carriedText, carryValues, MAX_INTERFACES, MAX_STATE_CHARS, type InterfaceStore } from "./continue";
+import { MAX_EDITS, planEdit } from "./ui/edit-spec";
 import { colorEntries, DEFAULT_VIEW_OPTIONS, withViewOptions, type ViewOptions } from "./ui/view-options";
 import { colorList } from "../../playground/appearance/color";
-import { needsFix, parse } from "../../src/parser";
+import { needsFix, parse, type ParseResult } from "../../src/parser";
 import { Registry } from "../../src/registry";
 import { coreComponents } from "../../src/components";
 import { sceneComponents, reviewScenes } from "../../src/components/scene";
@@ -70,7 +73,7 @@ export const ICONS = [
 ];
 export const UI_URI = "ui://sayshape/interface.html";
 /** Longer specs are refused: they're slow to stream and nobody reads them in a chat. */
-export const MAX_SPEC_CHARS = 20_000;
+export { MAX_SPEC_CHARS };
 /** How many problems go back to the model; the first few are what it needs to fix. */
 const MAX_REPORTED = 12;
 
@@ -457,11 +460,17 @@ export function dataProblems(spec: string, rows: Record<string, unknown> = {}, t
   }
 }
 
+/** Parse a spec as the client's way of drawing it reads it (behavior, reports). Never throws. hostNames: state the interface fills in (datasets). */
+export function parseFor(spec: string, hostNames: readonly string[] = [], textOnly = false, fileMode = false): ParseResult {
+  const behavior = behaviorFor(textOnly, fileMode);
+  const presets = reportsFor(textOnly, fileMode);
+  return parse(spec, registry, { knownNames: hostNames, ...(behavior ? { behavior } : {}), ...(presets ? { presets } : {}) });
+}
+
 /** Parse a spec with the engine's own parser and components. Never throws. hostNames: state the interface fills in (datasets). */
 export function checkSpec(spec: string, hostNames: readonly string[] = [], textOnly = false, fileMode = false): SpecCheck {
   const behavior = behaviorFor(textOnly, fileMode);
-  const presets = reportsFor(textOnly, fileMode);
-  const parsed = parse(spec, registry, { knownNames: hostNames, ...(behavior ? { behavior } : {}), ...(presets ? { presets } : {}) });
+  const parsed = parseFor(spec, hostNames, textOnly, fileMode);
   const { diagnostics } = parsed;
   return {
     errors: diagnostics.filter((d) => d.severity === "error"),
@@ -550,6 +559,12 @@ export interface ServerOptions {
    * Without it, emit: is handled as before.
    */
   widgetHost?: { name: WidgetHostName; ignoreAppColors?: boolean };
+  /**
+   * The local server's memory of shown interfaces (main.ts gives one over stdio, unless
+   * --no-continue-interface). With it, show_interface gives each good interface an id and
+   * continue_interface is offered; without it (HTTP), neither, exactly as before.
+   */
+  interfaces?: InterfaceStore;
 }
 
 /**
@@ -617,6 +632,68 @@ export function cannotDrawViews(server: McpServer): boolean {
 const DATA_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/;
 
 const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], ...(isError ? { isError: true } : {}) });
+
+/** What the model is told about continue_interface: what it does, never how to behave. */
+export const CONTINUE_DESCRIPTION =
+  "Shows an interface again, below the latest message, with edits made to the spec of one already shown: its id comes from show_interface's or continue_interface's result, so only the changes are sent. " +
+  "The person's values carry over when state (from the interface's read_interface tool) is sent; otherwise it starts from its starting values. Returns the new interface's id.";
+
+/** A refusal the view folds away (continued: false), so no empty interface is left in the chat. */
+const continueRefusal = (message: string) => ({ content: [{ type: "text" as const, text: message }], isError: true, structuredContent: { continued: false, toFix: 1 } });
+
+function registerContinue(server: McpServer, interfaces: InterfaceStore) {
+  return registerAppTool(
+    server,
+    "continue_interface",
+    {
+      title: "Continue an interface",
+      description: CONTINUE_DESCRIPTION,
+      inputSchema: {
+        id: z.string().max(40).describe("The id of the interface to continue, from show_interface's or continue_interface's result."),
+        edits: z
+          .array(z.object({ old_text: z.string().describe("Exact text in that interface's spec, found once."), new_text: z.string().describe("Its replacement; empty deletes it.") }))
+          .min(1)
+          .max(MAX_EDITS)
+          .describe("Applied in order."),
+        state: z.record(z.string(), z.unknown()).optional().describe("The person's current values, as read_interface returns them."),
+      },
+      annotations: { title: "Continue an interface", readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: UI_URI } },
+    },
+    async ({ id, edits, state }) => {
+      if (cannotDrawViews(server)) return continueRefusal("This chat app can't show interfaces in the conversation, so there's nothing to continue. Send the whole spec with show_interface.");
+      const shown = interfaces.get(id);
+      if (!shown) {
+        return continueRefusal(`There's no interface "${id}" to continue: this server keeps the latest ${MAX_INTERFACES} it showed, only while it runs. Nothing was shown. Send the whole spec with show_interface.`);
+      }
+      const size = state === undefined ? 0 : JSON.stringify(state).length;
+      if (size > MAX_STATE_CHARS) {
+        return continueRefusal(`The values sent take ${size.toLocaleString("en")} characters as JSON; the most is ${MAX_STATE_CHARS.toLocaleString("en")}. Nothing was shown. Send fewer values, or none: the interface then starts from its starting values.`);
+      }
+      const names = Object.keys(shown.data);
+      const read = (src: string) => parseFor(src, names);
+      const plan = planEdit(shown.spec, edits, read);
+      if (!plan.ok) return continueRefusal(plan.error.replace("Nothing was changed.", "Nothing was shown."));
+      const next = plan.steps.at(-1) ?? shown.spec;
+      const carried = carryValues(read(shown.spec), read(next), state ?? {});
+      const newId = interfaces.add({ ...shown, spec: next });
+      const n = plan.steps.length;
+      const lines = [
+        `Shown below as interface ${newId}, continued from ${id} with ${n} edit${n === 1 ? "" : "s"}.`,
+        carriedText(state !== undefined, carried),
+        ...(plan.warnings.length ? [`Warnings (lines of the new spec):\n${plan.warnings.join("\n")}`] : []),
+        ...(shown.colors.length ? [colorsNote(shown.colors)] : []),
+      ];
+      return {
+        content: [{ type: "text" as const, text: lines.join("\n") }],
+        // For the view: no spec here, so nothing big reaches the model if a host shows it this part.
+        structuredContent: { id: newId, from: id, continued: true, title: shown.title ?? null, errors: 0, warnings: plan.warnings.length, toFix: 0, repeat: false, kept: carried.kept, restarted: [...carried.restarted, ...carried.unfit] },
+        // The spec and values travel to the new view here, never in the text.
+        _meta: { [CONTINUE_META]: { spec: next, values: carried.values, data: shown.data, colors: shown.colors, title: shown.title ?? null } },
+      };
+    },
+  );
+}
 
 export function createServer(opts: ServerOptions): McpServer {
   const data = opts.data;
@@ -817,9 +894,12 @@ export function createServer(opts: ServerOptions): McpServer {
       }
       const said = [describeCheck(check, textOnly, fileMode, widget), ...notes].join("\n");
       if (textOnly) return text(said + colorLine);
+      // An id for continue_interface, for an interface drawn with nothing to fix (one with problems is folded away).
+      const id = opts.interfaces && toFix === 0 ? opts.interfaces.add({ spec, ...(title ? { title } : {}), data: wanted, colors }) : undefined;
       return {
-        content: [{ type: "text", text: said + colorLine }],
+        content: [{ type: "text", text: said + colorLine + (id ? `\nInterface id: ${id}.` : "") }],
         structuredContent: {
+          ...(id ? { id } : {}),
           datasets,
           title: title ?? null,
           errors: check.errors.length,
@@ -832,11 +912,15 @@ export function createServer(opts: ServerOptions): McpServer {
     },
   );
 
+  const continueTool = opts.interfaces ? registerContinue(server, opts.interfaces) : undefined;
+
   // Clients ask for the tool list after they connect, so one that can't draw views gets the text-only description.
   const connected = server.server.oninitialized;
   server.server.oninitialized = () => {
     connected?.();
     if (cannotDrawViews(server)) {
+      // Nothing is showing in such a chat, so there's nothing to continue.
+      continueTool?.disable();
       showTool.description = showDescription(true);
       docsTool.inputSchema = z.object(docsShape(true));
     }
@@ -911,7 +995,7 @@ export function createServer(opts: ServerOptions): McpServer {
 
   const csp = imageCsp(opts.view?.imageHosts ?? []);
   // With adaptive guides the view draws reports: the model is told it may write them.
-  const viewOpts: ViewOptions = { ...(opts.view ?? DEFAULT_VIEW_OPTIONS), ...(adaptiveOn ? { presets: true } : {}) };
+  const viewOpts: ViewOptions = { ...(opts.view ?? DEFAULT_VIEW_OPTIONS), ...(adaptiveOn ? { presets: true } : {}), ...(opts.interfaces ? { continueInterface: true } : {}) };
   registerAppResource(server, "SayShape interface", UI_URI, { mimeType: RESOURCE_MIME_TYPE, description: "Draws a SayShape spec with the SayShape engine." }, async () => ({
     contents: [
       {
