@@ -22,7 +22,7 @@ import { isList, makeList } from "./data";
 import { findItem, getIn, PATH, placeOf, setIn, type Locate, type Place } from "./paths";
 import { applyTransform, composeTransform, createLayoutContext, isVisible, screenBoxes, walkBoxes } from "./layout";
 import { Loading, type LoadingView } from "./loading";
-import { APPEAR_MS, ENTER_MS, ENTER_ROLES, enterPose, lineShift, MAX_STAGGER_STEPS, MotionStarts, MotionValues, SIGHT_PX, STAGGER_MS, type EnterPose, type EnterRole } from "./motion";
+import { APPEAR_MS, ENTER_MS, ENTER_ROLES, enterPose, lineShift, MAX_STAGGER_STEPS, movedId, MotionStarts, MotionValues, SIGHT_PX, STAGGER_MS, type EnterPose, type EnterRole } from "./motion";
 import { easeInOut, easeOut, paintGenericGhost } from "./ghost";
 import { placePopup, POPUP_MARGIN, type PopupState, type Viewport } from "./popup";
 import { localToday, parseDate } from "./dates";
@@ -430,7 +430,7 @@ export class SayShape {
   setSpec(src: string, opts: { resetState?: boolean } = {}): void {
     if (opts.resetState) this.resetState();
     // An edit moves lines: what was already shown keeps its place in motion and doesn't play again.
-    else if (src !== this.source) this.starts.remap(lineShift(this.source, src));
+    else if (src !== this.source) this.followLines(lineShift(this.source, src));
     this.closePopup(false);
     // A new spec starts with no tip pinned or hidden (its elements may share ids with the old one's).
     this.tipPinned = null;
@@ -1887,6 +1887,48 @@ export class SayShape {
     if (!v) this.views.set(node.id, (v = Object.create(null) as ElementView));
     return v;
   };
+
+  /**
+   * After a spec edit, move what is kept by element id (ids carry the line) along with its
+   * element: entrances already played, view state, focus, hover, the field being typed in and
+   * the dialogs. What was on a changed line is dropped, as for a new element.
+   */
+  private followLines(line: (old: number) => number | null): void {
+    this.starts.remap(line);
+    const views = new Map<string, ElementView>();
+    for (const [id, v] of this.views) {
+      const to = movedId(id, line);
+      if (to !== null) views.set(to, v);
+    }
+    this.views = views;
+    const move = (t: HitTarget | null): HitTarget | null => {
+      if (!t) return null;
+      const to = movedId(t.node.id, line);
+      return to === null ? null : to === t.node.id ? t : { ...t, node: { ...t.node, id: to } };
+    };
+    const shownKey = this.focus ? accessibleKey(this.focus.node, this.focus.detail) : "";
+    this.focus = move(this.focus);
+    // Focus already brought into sight stays so: moving it isn't a move of the keyboard's.
+    if (this.revealed && this.revealed === shownKey) this.revealed = this.focus ? accessibleKey(this.focus.node, this.focus.detail) : "";
+    this.hover = move(this.hover);
+    this.beforeModal = move(this.beforeModal);
+    if (this.modalKey) this.modalKey = movedId(this.modalKey, line) ?? "";
+    const dismissed = new Set<string>();
+    for (const id of this.dismissed) {
+      const to = movedId(id, line);
+      if (to !== null) dismissed.add(to);
+    }
+    this.dismissed = dismissed;
+    if (this.editing) {
+      const t = move(this.editing);
+      if (t) this.editing = t;
+      else {
+        // Its line changed: it is a new element now, with no message about what was typed into the old one.
+        this.edited = false;
+        this.endEdit();
+      }
+    }
+  }
 
   private resetState(): void {
     this.state.clear();
