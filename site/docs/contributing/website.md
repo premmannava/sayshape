@@ -75,7 +75,8 @@ The landing page's demos are saved specs in `site/examples/home.ts`, all drawn b
 `/markdown` (`MarkdownPreview.vue`) shows a Markdown file with its `sayshape` blocks working. Everything runs in the browser, and nothing is sent or saved.
 
 - `theme/sayshape/markdown.ts` turns the text into a document with markdown-it, then cleans it with DOMPurify before it reaches the page, because a pasted file isn't trusted. Both are the site's own dependencies, loaded by this page only.
-- `theme/sayshape/blocks.ts` draws the blocks. The document is rendered again after every edit, so the engines are kept outside it and put back (`matchBlocks.ts`, tested in `test/markdown-page.test.ts`): typing elsewhere doesn't undo what someone changed in a block.
+- `theme/sayshape/blocks.ts` draws the blocks. The document is rendered again after every edit, so the engines are kept outside it and put back (`matchBlocks.ts`, tested in `test/markdown-page.test.ts`): typing elsewhere doesn't undo what someone changed in a block. A line that needs a fix is named by its number in the whole document, and pressing it selects that line.
+- The line numbers are the text laid out a second time, unseen, behind the editor, so each number sits by the start of its line however it wraps. Documents over 5,000 lines have none, to keep typing quick.
 - Blocks may use `report`, scenes and `every` rules, as in the chat apps. `emit:` actions have nothing listening.
 - The example documents are in `site/examples/documents/`, and `test/site.test.ts` checks their blocks.
 

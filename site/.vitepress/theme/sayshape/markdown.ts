@@ -16,7 +16,9 @@ const fence = md.renderer.rules.fence!;
 md.renderer.rules.fence = (tokens, i, options, env, self) => {
   const token = tokens[i]!;
   if (token.info.trim().split(/\s+/)[0]!.toLowerCase() !== "sayshape") return fence(tokens, i, options, env, self);
-  return `<div class="${BLOCK_CLASS}"><pre><code>${md.utils.escapeHtml(token.content)}</code></pre></div>\n`;
+  // Where the block opens in the text, so a problem inside it can name its line.
+  const line = (token.map?.[0] ?? 0) + 1 + ((env as { skipped?: number }).skipped ?? 0);
+  return `<div class="${BLOCK_CLASS}" data-line="${line}"><pre><code>${md.utils.escapeHtml(token.content)}</code></pre></div>\n`;
 };
 
 // GitHub's task lists: "- [x] Done" as a box that shows its state.
@@ -39,7 +41,8 @@ const slug = (text: string) => text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s
 export function renderMarkdown(source: string): DocumentFragment {
   // Settings some tools keep at the top of a file, between --- lines, aren't part of the document.
   const body = source.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, "");
-  const doc: DocumentFragment | null = DOMPurify.sanitize(md.render(body), {
+  const skipped = source.slice(0, source.length - body.length).split(/\r\n?|\n/).length - 1;
+  const doc: DocumentFragment | null = DOMPurify.sanitize(md.render(body, { skipped }), {
     RETURN_DOM_FRAGMENT: true,
     // Ids and styles could reach the page around the document; forms have nowhere to go.
     FORBID_ATTR: ["id", "name", "style"],

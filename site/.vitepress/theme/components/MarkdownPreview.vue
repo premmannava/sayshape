@@ -6,7 +6,7 @@
  * browser: the text isn't sent or saved anywhere. Rendering and cleaning are in
  * ../sayshape/markdown.ts, the live blocks in ../sayshape/blocks.ts.
  */
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import trip from "../../../examples/documents/trip.md?raw";
 import launch from "../../../examples/documents/launch.md?raw";
 import report from "../../../examples/documents/report.md?raw";
@@ -20,6 +20,8 @@ const EXAMPLES = [
 /** Waits for a short pause in typing, so a long document isn't rendered on every key. */
 const PAUSE = 120;
 const MAX_FILE = 2_000_000;
+/** Longer documents have no line numbers: each one is an element, and typing has to stay quick. */
+const MAX_NUMBERED = 5000;
 
 const text = ref(trip);
 const editor = ref<HTMLTextAreaElement | null>(null);
@@ -34,7 +36,35 @@ const ready = ref(false);
 const problem = ref("");
 const copied = ref(false);
 
-const blocks = new Blocks();
+/** The text's lines, each laid out unseen beside its number, so a number sits by the start of its line however it wraps. */
+const lines = computed(() => {
+  const all = text.value.split(/\r\n?|\n/);
+  return all.length > MAX_NUMBERED ? [] : all;
+});
+const numbers = ref<HTMLElement | null>(null);
+/** The editor's width without its scrollbar, which the numbers' lines have to wrap at too. */
+const textWidth = ref(0);
+const measure = () => { textWidth.value = editor.value?.clientWidth ?? 0; };
+const followEditor = () => { if (numbers.value) numbers.value.style.transform = `translateY(${-(editor.value?.scrollTop ?? 0)}px)`; };
+let resized: ResizeObserver | null = null;
+
+/** Select a line of the text and bring it into view. */
+async function goToLine(line: number) {
+  view.value = "write"; // On a phone, one of the two shows at a time.
+  await nextTick();
+  measure();
+  await nextTick();
+  const box = editor.value;
+  if (!box) return;
+  const all = box.value.split("\n");
+  const start = all.slice(0, line - 1).reduce((at, l) => at + l.length + 1, 0);
+  box.focus({ preventScroll: true });
+  box.setSelectionRange(start, start + (all[line - 1]?.length ?? 0));
+  const row = numbers.value?.children[line - 1] as HTMLElement | undefined;
+  if (row) box.scrollTop = row.offsetTop - box.clientHeight / 3;
+}
+
+const blocks = new Blocks((line) => void goToLine(line));
 let render: typeof import("../sayshape/markdown").renderMarkdown | null = null;
 let timer = 0;
 let copiedTimer = 0;
@@ -47,6 +77,8 @@ function draw() {
 }
 
 onMounted(async () => {
+  resized = new ResizeObserver(measure);
+  resized.observe(editor.value!);
   try {
     render = (await import("../sayshape/markdown")).renderMarkdown;
     if (!alive) return;
@@ -56,6 +88,7 @@ onMounted(async () => {
     problem.value = "The preview couldn't start. Reload the page to try again.";
   }
 });
+watch(lines, () => { measure(); followEditor(); }, { flush: "post" }); // A scrollbar can come or go.
 watch(text, () => {
   clearTimeout(timer);
   timer = window.setTimeout(draw, PAUSE);
@@ -64,6 +97,7 @@ onBeforeUnmount(() => {
   alive = false;
   clearTimeout(timer);
   clearTimeout(copiedTimer);
+  resized?.disconnect();
   blocks.destroy();
 });
 
@@ -140,11 +174,17 @@ function follow(event: MouseEvent) {
       <button type="button" class="md-action md-copy" :disabled="!text" @click="copy">{{ copied ? "Copied" : "Copy" }}</button>
       <button type="button" class="md-action" :disabled="!text" @click="open('')">Clear</button>
       <p v-if="problem" class="md-problem" role="alert">{{ problem }}</p>
+      <a class="md-action md-vscode" href="https://marketplace.visualstudio.com/items?itemName=premmannava.sayshape-markdown" target="_blank" rel="noopener">Use in VS Code</a>
       <input ref="file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden @change="openFile" />
     </div>
 
     <div ref="panes" class="md-panes" :class="view" :style="{ '--split': split + '%' }">
-      <textarea ref="editor" v-model="text" class="md-text" aria-label="Markdown" placeholder="Paste or write Markdown here. It stays in your browser." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="md-source" :style="{ '--digits': lines.length ? Math.max(2, String(lines.length).length) : 0 }">
+        <div v-if="lines.length" ref="numbers" class="md-numbers" aria-hidden="true" :style="{ width: textWidth + 'px' }">
+          <div v-for="(line, i) in lines" :key="i" :data-n="i + 1">{{ line }}</div>
+        </div>
+        <textarea ref="editor" v-model="text" class="md-text" aria-label="Markdown" placeholder="Paste or write Markdown here. It stays in your browser." @scroll="followEditor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </div>
       <div
         class="md-divider" role="separator" aria-orientation="vertical" aria-label="Width of the editor" tabindex="0"
         :aria-valuenow="split" aria-valuemin="20" aria-valuemax="80"
@@ -180,10 +220,17 @@ select.md-action { appearance: none; width: 80px; padding-right: 16px; backgroun
 select.md-action option { background: var(--vp-c-bg-elv); color: var(--vp-c-text-1) }
 .md-action:focus-visible, .md-switch button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px; border-radius: 3px }
 .md-problem { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--sayshape-bad) }
+.md-vscode { margin-left: auto; line-height: 30px; text-decoration: none }
 .md-switch { display: none }
 
 .md-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--split) 1px minmax(0, 1fr) }
-.md-text { min-width: 0; width: 100%; height: 100%; padding: 24px var(--md-edge); border: 0; outline: none; resize: none; background: var(--vp-c-bg); font: 400 13.5px/1.7 var(--vp-font-family-mono); color: var(--vp-c-text-1); tab-size: 2 }
+/* The numbers' lines and the editor's must wrap alike: everything that decides it is set on both. */
+.md-source { --md-gutter: calc(var(--digits) * 1ch + 32px); position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--vp-c-bg); font: 400 13.5px/1.7 var(--vp-font-family-mono) }
+.md-text, .md-numbers { box-sizing: border-box; margin: 0; padding: 24px var(--md-edge) 24px var(--md-gutter); font: inherit; letter-spacing: normal; tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word }
+.md-text { position: relative; display: block; width: 100%; height: 100%; border: 0; outline: none; resize: none; background: none; color: var(--vp-c-text-1) }
+.md-numbers { position: absolute; top: 0; left: 0; color: transparent; pointer-events: none; user-select: none }
+.md-numbers > div { position: relative; min-height: 1.7em }
+.md-numbers > div::before { content: attr(data-n); position: absolute; right: 100%; margin-right: 16px; color: var(--vp-c-text-3); opacity: 0.75 }
 .md-text::placeholder { color: var(--vp-c-text-3) }
 /* A hairline to look at, wide enough to grab. */
 .md-divider { position: relative; z-index: 1; background: var(--vp-c-divider); cursor: col-resize; touch-action: none }
@@ -209,18 +256,21 @@ select.md-action option { background: var(--vp-c-bg-elv); color: var(--vp-c-text
 .md-doc :deep(.md-sayshape.drawn > pre) { display: none }
 .md-doc :deep(.md-problems) { margin-top: 6px; font-size: 13.5px; color: var(--sayshape-warn) }
 .md-doc :deep(.md-problems summary) { cursor: pointer }
+.md-doc :deep(.md-problems button) { padding: 0; border: 0; background: none; font: 600 13.5px var(--vp-font-family-base); color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 
 @media (max-width: 860px) {
   .md { --md-edge: 16px }
   .md-bar { gap: 16px }
-  .md-copy { display: none } /* No room, and a phone copies from the editor itself. */
+  .md-copy, .md-vscode { display: none } /* No room, and a phone copies from the editor itself. */
   .md-switch { display: flex; gap: 14px }
   .md-switch button { height: 34px; padding: 0; border: 0; background: none; font: 600 13.5px var(--vp-font-family-base); color: var(--vp-c-text-3); cursor: pointer }
   .md-switch button[aria-pressed="true"] { color: var(--vp-c-text-1); box-shadow: inset 0 -2px var(--ss-coral) }
   .md-panes { grid-template-columns: minmax(0, 1fr) }
-  .md-divider, .md-panes.preview .md-text, .md-panes.write .md-preview { display: none }
+  .md-divider, .md-panes.preview .md-source, .md-panes.write .md-preview { display: none }
   /* 16px keeps phones from zooming the page in when the editor is tapped. */
-  .md-text { padding: 16px; font-size: 16px }
+  .md-source { --md-gutter: calc(var(--digits) * 1ch + 18px); font-size: 16px }
+  .md-text, .md-numbers { padding: 16px 16px 16px var(--md-gutter) }
+  .md-numbers > div::before { margin-right: 10px }
   .md-doc { padding: 16px 16px 32px }
 }
 </style>

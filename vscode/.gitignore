@@ -1,0 +1,5 @@
+dist/
+node_modules/
+*.vsix
+# Written by npm run build, from the engine the extension ships.
+skills/sayshape-markdown/reference.md

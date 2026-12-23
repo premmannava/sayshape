@@ -1,0 +1,85 @@
+{
+  "name": "sayshape-markdown",
+  "displayName": "SayShape for Markdown",
+  "description": "Charts, calculators, checklists and boards that work inside your Markdown preview, written by you or your AI.",
+  "version": "0.2.2",
+  "private": true,
+  "publisher": "premmannava",
+  "preview": true,
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#11131c",
+    "theme": "dark"
+  },
+  "homepage": "https://sayshape.dev/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/premmannava/sayshape.git",
+    "directory": "vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/premmannava/sayshape/issues"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Visualization",
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "preview",
+    "chart",
+    "dashboard",
+    "ai"
+  ],
+  "activationEvents": [],
+  "main": "./dist/node.js",
+  "browser": "./dist/web.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "markdown.markdownItPlugins": true,
+    "markdown.previewScripts": [
+      "./dist/preview.js"
+    ],
+    "markdown.previewStyles": [
+      "./media/preview.css"
+    ],
+    "snippets": [
+      {
+        "language": "markdown",
+        "path": "./media/snippets.json"
+      }
+    ],
+    "chatSkills": [
+      {
+        "path": "./skills/sayshape-markdown/SKILL.md"
+      }
+    ],
+    "commands": [
+      {
+        "command": "sayshape.teachAI",
+        "title": "Teach AI Tools to Write SayShape Blocks",
+        "category": "SayShape"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "npm run build && npm run check && vsce package --no-dependencies",
+    "check": "node check-skill.mjs"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "sayshape": "^1.2.0"
+  }
+}

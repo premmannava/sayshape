@@ -60,6 +60,17 @@ Ask for a change and the updated interface appears below, with the values you se
 <br><sub>One request in GitHub Copilot's chat in VS Code, answered with a working chart inside the conversation.</sub>
 </p>
 
+## Working charts and calculators in your Markdown files
+
+Put a `sayshape` block in any Markdown file, and it draws itself in the preview: sliders move, boxes tick and charts update. Anywhere else, it stays readable text.
+
+- **In VS Code:** install [SayShape for Markdown](https://marketplace.visualstudio.com/items?itemName=premmannava.sayshape-markdown). It can also teach Claude Code, Copilot, Codex and other AI tools to write the blocks for you.
+- **In your browser:** paste a file into the [Markdown preview](https://sayshape.dev/markdown.html), with nothing to install.
+
+<p align="center">
+  <img src="docs/images/vscode-markdown.png" width="880" alt="A Markdown file open in VS Code, with its preview beside it. In the preview, the sayshape blocks are a trip cost calculator with sliders, a bar chart and a board of jobs.">
+</p>
+
 ## Add generative UI to your own chatbot or app
 
 ```bash
@@ -133,6 +144,7 @@ The [website](https://sayshape.dev/docs/) is the best place to read, because eve
 | [React](docs/integration/react.md), [web component](docs/integration/web-component.md), [Vue](docs/integration/vue.md) and [Svelte](docs/integration/svelte.md) | `sayshape/react`, `sayshape/element`, `sayshape/vue` and `sayshape/svelte`: SayShape in your framework |
 | [Connecting a model](docs/model.md) | `sayshape/model`, the guide and its sizes, and scoring a model yourself |
 | [The MCP server](mcp/README.md) | SayShape inside chat apps, and hosting it for a team |
+| [The VS Code extension](vscode/README.md) | `sayshape` blocks in the Markdown preview |
 | [Working on SayShape](docs/development.md) | Commands, tests, writing a component and the project's layout |
 | [Limitations](docs/limitations.md) and [the plan](docs/PLAN.md) | What's missing today and what comes next |
 
