@@ -8,7 +8,7 @@
  *   that run one after another (deal 3100, 3101, 3102): those are codes too,
  *   whatever the field is called, so they're never money, bars or totals.
  * - YYYY-MM-DD text: the date format.
- * - Money: only when the dollar shows (the money format's one currency): in
+ * - Money: only when a currency shows (the dollar, or one other): in
  *   the column's own header, or in the table's title for the columns that
  *   hold amounts. Quantities, hours and other counts under a "$" title stay numbers.
  * - A status column (named status or stage, or holding only the clear
@@ -21,6 +21,7 @@
 import { fieldOf, isRecord } from "../data";
 import type { Value } from "../types";
 import { holdsNameNumbers } from "./chart-kit";
+import { currencyIn, isMoney } from "../currency";
 import { dateText, type FormatName } from "./formats";
 import type { Tone } from "./util";
 
@@ -115,8 +116,11 @@ const nameOf = (s: string) => s.toLowerCase().replace(/[^a-z]/g, " ").trim().spl
 const namesMoney = (c: DressColumn) => MONEY_NAME.test(nameOf(c.field)) || MONEY_NAME.test(nameOf(c.label));
 const namesMeasure = (c: DressColumn) => MEASURE_NAME.test(nameOf(c.field)) || MEASURE_NAME.test(nameOf(c.label));
 
-/** Whether a text names the dollar, the money format's currency. */
-const showsDollars = (s: string) => /\$|\bUSD\b|\bdollars?\b/i.test(s);
+/** The money format a text's currency calls for ("Amount ($)", "Deals, EUR"), or null when it names none. */
+const moneyNamed = (s: string): FormatName | null => {
+  if (/\$|\bUSD\b|\bdollars?\b/i.test(s)) return "money";
+  return currencyIn(s) ?? null;
+};
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Text amounts: a number with a currency mark, percent or unit around it. */
@@ -135,10 +139,10 @@ function valuesOf(items: readonly Value[], field: string): Value[] {
 
 /** Dresses columns in place (a copy of each), from their values and the table's title. */
 export function dressColumns<C extends DressColumn>(columns: readonly C[], items: readonly Value[], title: string): C[] {
-  // The title's "$" is for the amount columns: those named for money, or, when none is, any that isn't a count or measure.
-  const titleDollars = showsDollars(title);
+  // The title's "$" or "€" is for the amount columns: those named for money, or, when none is, any that isn't a count or measure.
+  const titleMoney = moneyNamed(title);
   const anyNamedMoney = columns.some(namesMoney);
-  const takesTitleDollars = (c: C) => titleDollars && !namesMeasure(c) && (namesMoney(c) || !anyNamedMoney);
+  const fromTitle = (c: C) => (!namesMeasure(c) && (namesMoney(c) || !anyNamedMoney) ? titleMoney : null);
   const dressed = columns.map((c) => {
     const vals = valuesOf(items, c.field);
     if (!vals.length) return c;
@@ -146,7 +150,7 @@ export function dressColumns<C extends DressColumn>(columns: readonly C[], items
     if (!c.written.format && c.format === "text") {
       if (vals.every((v) => typeof v === "number" && isFinite(v))) {
         if (!codesIn(c.field, vals)) {
-          d.format = showsDollars(c.label) || takesTitleDollars(c) ? "money" : "number";
+          d.format = moneyNamed(c.label) ?? fromTitle(c) ?? "number";
           d.dressed = true;
           if (!c.written.align) d.align = "right";
         } else d.asWritten = true;
@@ -164,8 +168,8 @@ export function dressColumns<C extends DressColumn>(columns: readonly C[], items
   });
   // Bars: one main amount column at most, and none if the spec writes bar= anywhere.
   if (columns.some((c) => c.written.bar) || items.length < BAR_ROWS) return dressed;
-  const amount = (c: C) => (c.format === "money" || c.format === "number" || c.format === "compact") && !holdsCodes(c.field) && !c.asWritten;
-  const money = dressed.filter((c) => c.format === "money");
+  const amount = (c: C) => (isMoney(c.format) || c.format === "number" || c.format === "compact") && !holdsCodes(c.field) && !c.asWritten;
+  const money = dressed.filter((c) => isMoney(c.format));
   const candidates = money.length ? money : dressed.filter(amount);
   if (candidates.length !== 1) return dressed;
   const main = candidates[0]!;

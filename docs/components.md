@@ -479,7 +479,7 @@ A chart of a list of records: bar or line for one or more numbers per item, such
 | `values` | boolean | bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits. |
 | `highlight` | string | bar, hbar, stacked: one item's x value, e.g. highlight="Mar"; its bar keeps full color, the others fade. |
 | `curve` | `straight` / `smooth` | line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only. |
-| `format` | `number` / `money` / `percent` | How values read: number (37,000), money ($37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number. |
+| `format` | `number` / `money` / `percent` | How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number. |
 
 Children: `chart-line`, `chart-rule`, `chart-band`, `chart-note`.
 
@@ -563,7 +563,7 @@ One number against its range, as a ring or a gauge: progress toward a goal, a sc
 | `max` | number | The high end of the range (default 100), e.g. max=500 or max={budget}. |
 | `bands` | string | One or two values that split the range into bad, warn and good, low to high, e.g. bands="60,85": below 60 is bad, 60 to 85 warn, 85 and above good. One value splits it into bad and good. |
 | `good` | `up` / `down` | Which end of bands is good: up (default), or down for costs, risk or load, where low is good. |
-| `format` | `number` / `money` / `percent` | How the number reads: number (1,200), money ($1,200) or percent, the value's share of the range (82%). |
+| `format` | `number` / `money` / `percent` | How the number reads: number (1,200), money ($1,200), a currency's code (EUR: €1,200) or percent, the value's share of the range (82%). |
 
 ```
 state score=72
@@ -604,7 +604,7 @@ One column of a table: its header and the field it shows.
 |---|---|---|
 | `"text"` | text | The header. Defaults to the field name. |
 | `field` | name, required | The field of each record to show, e.g. field=price. |
-| `format` | `text` / `number` / `money` / `percent` / `date` / `compact` | text, number (1,200.5), money ($1,200, with cents when an amount has them), percent (42 reads 42%), compact (1.25M) or date (YYYY-MM-DD reads Mar 3, 2026). Number formats show only numbers; other values show —. |
+| `format` | `text` / `number` / `money` / `percent` / `date` / `compact` | text, number (1,200.5), money ($1,200, with cents when an amount has them), a currency's code (EUR: €1,200), percent (42 reads 42%), compact (1.25M) or date (YYYY-MM-DD reads Mar 3, 2026). Number formats show only numbers; other values show —. |
 | `align` | `left` / `right` | left or right. Default: right for numbers, left for text and date. |
 | `tone` | name | sign (negative bad, positive good) or a row field holding good, warn, bad, accent or muted to draw a badge. |
 | `bar` | boolean | A bar behind each number, sized to the column's largest. |
@@ -644,7 +644,7 @@ One row of a comparison: an attribute and the field each option's value comes fr
 |---|---|---|
 | `"text"` | text | The attribute's name. Defaults to the field name. |
 | `field` | name, required | The field of each option to show, e.g. field=price. true and false show as a check and a dash. |
-| `format` | `text` / `number` / `money` | text, number (1,200.5) or money ($1,200.00). |
+| `format` | `text` / `number` / `money` | text, number (1,200.5) or money ($1,200.00), or a currency's code (EUR: €1,200.00). |
 | `best` | `low` / `high` | low or high: mark the lowest or highest number in the row as the best. Leave out when neither is better. |
 
 Only inside: `compare`.
@@ -1074,7 +1074,7 @@ Columns of cards by stage, from a list: a sales pipeline, a task board, hiring s
 | `title` | name | Field with each card's title, e.g. title=name. |
 | `detail` | name | Field with a quieter line under the title, e.g. detail=company. |
 | `value` | name | Field with a short value on the card's right, e.g. value=amount. |
-| `format` | `text` / `number` / `money` | How value= and sum= read: text as is, number (1,200) or money ($1,200, US dollars). |
+| `format` | `text` / `number` / `money` | How value= and sum= read: text as is, number (1,200) or money ($1,200), or a currency's code (EUR: €1,200). |
 | `sum` | name | Field to total in each column's header, e.g. sum=amount, written with format=. |
 | `tone` | name | Field that colors each card's edge: a value good, warn, bad, accent or muted uses that tone; other values each get their own color. |
 | `key` | name | The field that identifies each record, e.g. key=id. Needed for bind=. |
@@ -1100,7 +1100,7 @@ A hierarchy from a flat list where each record names its parent: an org chart, f
 | `label` | name | The field with what each item says, e.g. label=name. |
 | `detail` | name | The field with a quieter line, e.g. detail=role. |
 | `value` | name | The field with a number on the right, e.g. value=headcount. |
-| `format` | `text` / `number` / `money` | How value= reads: text as is, number (1,200) or money ($1,200, US dollars). |
+| `format` | `text` / `number` / `money` | How value= reads: text as is, number (1,200) or money ($1,200), or a currency's code (EUR: €1,200). |
 | `kind` | `list` / `org` | list: indented rows that open and close. org: a top-down chart with boxes and lines, which scrolls sideways when wide. |
 | `open` | number | How many levels of a list start open; 0 shows only the top. |
 | `bind` | state | State that holds the selected item's id. Pressing an item sets it. |

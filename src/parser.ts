@@ -18,7 +18,8 @@ import { MAX_RULES, MAX_RULE_ACTIONS, MAX_RULE_INTERVAL, MIN_RULE_INTERVAL, RULE
 import { RULE_FUNCTIONS } from "./math";
 import { dragAxis, readPaths } from "./drag-axis";
 import { looksLikeData, parseData } from "./data";
-import { bareExpression, checkSyntax, identifiers, namedItems, quotedTemplate, splitTemplate, wholeExpression, type ExpressionFunctions } from "./expr";
+import { currencyIn, isCurrency, type CurrencyCode } from "./currency";
+import { bareExpression, checkSyntax, identifiers, moneyIn, namedItems, quotedTemplate, splitTemplate, wholeExpression, type ExpressionFunctions } from "./expr";
 import { actionTargets } from "./actions";
 import { loopNames } from "./each";
 import { checkLets, MAX_LETS, readLet, visibleLets, type LetLine } from "./lets";
@@ -578,7 +579,8 @@ function checkProp(name: string, raw: string, def: PropDef, line: number, diags:
       if (raw !== "true" && raw !== "false") warn(`${name} should be true or false, got "${raw}"`);
       break;
     case "enum":
-      if (def.values && !def.values.includes(raw)) warn(`${name} should be one of ${def.values.join(", ")}; got "${raw}"`);
+      if (def.currency && isCurrency(raw.toUpperCase())) break;
+      if (def.values && !def.values.includes(raw)) warn(`${name} should be one of ${def.values.join(", ")}${def.currency ? ", or a currency's code like EUR" : ""}; got "${raw}"`);
       break;
     case "condition":
     case "expression": {
@@ -1109,7 +1111,24 @@ function parseSpec(src: string, registry: Registry, opts: ParseOptions = {}): Pa
   // Stable sort keeps each line's diagnostics in the order they were found.
   const kept = opts.behavior ? checkRules(rules, controls, dialogs, diagnostics) : undefined;
   diagnostics.sort((a, b) => a.line - b.line);
+  const currency = currencyIn(src);
+  if (currency && currency !== "USD") {
+    useCurrency(root, currency, registry);
+    for (const d of derived) d.expr = moneyIn(d.expr, currency);
+  }
   return { root, state, derived, diagnostics, nodeCount, lines: lines.length, ...(kept ? { rules: kept } : {}), ...(look ? { look } : {}) };
+}
+
+/** A spec that shows one currency, and not the dollar: its format=money and money(n) are in that one. */
+function useCurrency(node: SayShapeNode, currency: CurrencyCode, registry: Registry): void {
+  const inText = (raw: string) => (!raw.includes("money(") || !raw.includes("{") ? raw
+    : splitTemplate(raw).map((part) => ("text" in part ? part.text : `{${moneyIn(part.expr, currency)}}`)).join(""));
+  const def = registry.get(node.type);
+  if (node.text !== undefined && !def?.text?.code) node.text = inText(node.text);
+  for (const [name, raw] of Object.entries(node.props)) {
+    node.props[name] = raw === "money" && def?.props[name]?.currency ? currency : inText(raw);
+  }
+  for (const c of node.children) useCurrency(c, currency, registry);
 }
 
 /** Words for what a look never sets, so a model reaching for one hears why. */

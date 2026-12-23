@@ -57,7 +57,7 @@ DATA AND LISTS
 - A value worked out for every item: derive rows={extend(orders, 'o', {total: o.price * o.qty})} gives each order a total (o is the item, only inside the braces, and can't be a state name), then derive ranked={rank(rows, 'total', 'desc')} adds rank (1 is best, ties share it) in the list's order. New fields can't read each other: chain a second extend. A list from a formula: derive plan={map(range(1, years + 1), 'y', {year: y, total: save * y})} (range's end is left out; y only inside map's last argument). Never write one numbered copy per row
 - Data the app passes in can be large (thousands of rows). Never copy its rows into the spec: read it by name, and put totals, groups and filters over it in derive lines, so they're worked out once
 - To compare two fields of an item (an answer and its correct answer), set a field when choosing, then count it: radio "{o}" bind=q.pick value={o} on="set:q.ok:{o == q.answer}" and later count(qs, 'ok')
-- Format for people: money(2400) shows $2,400.00 and money(2400, 0) shows $2,400, number(37000) shows 37,000, compact(12345678) shows 12.3M and compact(n, 'USD') shows $12.3M (use it for big figures in stats), plural(n, 'item') shows 1 item or 3 items, lower(), upper(), trim()
+- Format for people: money(2400) shows $2,400.00 and money(2400, 0) shows $2,400, money(n, 'EUR') shows euros, number(37000) shows 37,000, compact(12345678) shows 12.3M and compact(n, 'USD') shows $12.3M (use it for big figures in stats), plural(n, 'item') shows 1 item or 3 items, lower(), upper(), trim()
 - Change an item through its fields: bind=t.done, on=toggle:t.done, on=inc:item.qty, on="set:t.text:'Done'"
 - Change the list: on="add:todos:{text: 'Map', done: false}", on=remove:t (inside each), on=clear:todos
 - Show only some items with if= on the repeated element: check "{t.text}" bind=t.done if={!t.done}
@@ -294,7 +294,7 @@ ELEMENTS
     values=<boolean>  bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits.
     highlight=<string>  bar, hbar, stacked: one item's x value, e.g. highlight="Mar"; its bar keeps full color, the others fade.
     curve=<straight|smooth>  line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only.
-    format=<number|money|percent>  How values read: number (37,000), money ($37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number.
+    format=<number|money|percent>  How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number.
     children: chart-line, chart-rule, chart-band, chart-note
 
   chart-line "<text>"  — Under a bar or line chart: another field of the same items drawn as a line on top, on the same scale, such as a forecast or last year over this year's bars. Name the chart's own bars in the legend with its labels=, like labels="This year".
@@ -327,7 +327,7 @@ ELEMENTS
     max=<number>  The high end of the range (default 100), e.g. max=500 or max={budget}.
     bands=<string>  One or two values that split the range into bad, warn and good, low to high, e.g. bands="60,85": below 60 is bad, 60 to 85 warn, 85 and above good. One value splits it into bad and good.
     good=<up|down>  Which end of bands is good: up (default), or down for costs, risk or load, where low is good.
-    format=<number|money|percent>  How the number reads: number (1,200), money ($1,200) or percent, the value's share of the range (82%).
+    format=<number|money|percent>  How the number reads: number (1,200), money ($1,200), a currency's code (EUR: €1,200) or percent, the value's share of the range (82%).
 
   table "<text>"  — Rows of a list of records, one table-column per field, for things like inventory, orders or expenses. Pressing a header sorts by it (again reverses, a third time restores the order); with bind= and key=, pressing a row selects it; columns too wide for the space scroll sideways, the first one staying in view.
     "<text>"  A title above the table.
@@ -345,7 +345,7 @@ ELEMENTS
   table-column "<text>"  — One column of a table: its header and the field it shows.
     "<text>"  The header. Defaults to the field name.
     field=<name, required>  The field of each record to show, e.g. field=price.
-    format=<text|number|money|percent|date|compact>  text, number (1,200.5), money ($1,200, with cents when an amount has them), percent (42 reads 42%), compact (1.25M) or date (YYYY-MM-DD reads Mar 3, 2026). Number formats show only numbers; other values show —.
+    format=<text|number|money|percent|date|compact>  text, number (1,200.5), money ($1,200, with cents when an amount has them), a currency's code (EUR: €1,200), percent (42 reads 42%), compact (1.25M) or date (YYYY-MM-DD reads Mar 3, 2026). Number formats show only numbers; other values show —.
     align=<left|right>  left or right. Default: right for numbers, left for text and date.
     tone=<name>  sign (negative bad, positive good) or a row field holding good, warn, bad, accent or muted to draw a badge.
     bar=<boolean>  A bar behind each number, sized to the column's largest.
@@ -361,7 +361,7 @@ ELEMENTS
   compare-row "<text>"  — One row of a comparison: an attribute and the field each option's value comes from.
     "<text>"  The attribute's name. Defaults to the field name.
     field=<name, required>  The field of each option to show, e.g. field=price. true and false show as a check and a dash.
-    format=<text|number|money>  text, number (1,200.5) or money ($1,200.00).
+    format=<text|number|money>  text, number (1,200.5) or money ($1,200.00), or a currency's code (EUR: €1,200.00).
     best=<low|high>  low or high: mark the lowest or highest number in the row as the best. Leave out when neither is better.
     only inside: compare
 
@@ -541,7 +541,7 @@ ELEMENTS
     title=<name>  Field with each card's title, e.g. title=name.
     detail=<name>  Field with a quieter line under the title, e.g. detail=company.
     value=<name>  Field with a short value on the card's right, e.g. value=amount.
-    format=<text|number|money>  How value= and sum= read: text as is, number (1,200) or money ($1,200, US dollars).
+    format=<text|number|money>  How value= and sum= read: text as is, number (1,200) or money ($1,200), or a currency's code (EUR: €1,200).
     sum=<name>  Field to total in each column's header, e.g. sum=amount, written with format=.
     tone=<name>  Field that colors each card's edge: a value good, warn, bad, accent or muted uses that tone; other values each get their own color.
     key=<name>  The field that identifies each record, e.g. key=id. Needed for bind=.
@@ -557,7 +557,7 @@ ELEMENTS
     label=<name>  The field with what each item says, e.g. label=name.
     detail=<name>  The field with a quieter line, e.g. detail=role.
     value=<name>  The field with a number on the right, e.g. value=headcount.
-    format=<text|number|money>  How value= reads: text as is, number (1,200) or money ($1,200, US dollars).
+    format=<text|number|money>  How value= reads: text as is, number (1,200) or money ($1,200), or a currency's code (EUR: €1,200).
     kind=<list|org>  list: indented rows that open and close. org: a top-down chart with boxes and lines, which scrolls sideways when wide.
     open=<number>  How many levels of a list start open; 0 shows only the top.
     bind=<state>  State that holds the selected item's id. Pressing an item sets it.

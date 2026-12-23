@@ -17,7 +17,8 @@
  * - Cells: text columns show text as is, numbers as 1,200.5 and true/false
  *   as Yes/No. number and money columns show only numbers; anything else is
  *   the placeholder "—", as are missing fields, null and lists or records.
- *   0 and false are values, not missing. Money is US dollars, like money().
+ *   0 and false are values, not missing. Money is US dollars, like money(), or the
+ *   currency format= names.
  * - Sorting: ascending puts numbers (by value), then text (by en-US
  *   collation, numbers inside text compared as numbers), then true/false;
  *   descending reverses that. Missing values always go last. Equal values
@@ -42,6 +43,7 @@
  * - At most MAX_TABLE_ROWS rows (the first ones of a longer list, saying so) and MAX_TABLE_COLUMNS columns; otherwise a
  *   message replaces the table.
  */
+import { isMoney, readFormat } from "../currency";
 import type { PartSemantics } from "../a11y/semantics";
 import { PropReader, type ComponentDef, type ElementView, type LayoutContext, type PaintContext, type PressContext } from "../component";
 import { actualScope } from "../state";
@@ -453,7 +455,7 @@ function readColumns(node: SayShapeNode, ctx: Pick<LayoutContext, "visibleChildr
   return ctx.visibleChildren(node).filter((c) => c.type === "table-column").map((c) => {
     const p = ctx.props(c);
     const field = p.str("field");
-    const format = p.oneOf("format", FORMATS, "text");
+    const format = readFormat(p, FORMATS, "text");
     const tip = p.str("tip", "").trim();
     const tone = p.str("tone", "").trim();
     const leftAligned = format === "text" || format === "date";
@@ -534,7 +536,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   // Cell text, in the order shown.
   let malformed = 0, incompatible = 0;
   const valueAt = (item: Value | undefined, field: string) => (isRecord(item) ? fieldOf(item, field) : undefined);
-  const cents = specs.map((c) => c.format === "money" && needsCents(order.map((i) => valueAt(items[i], c.field))));
+  const cents = specs.map((c) => isMoney(c.format) && needsCents(order.map((i) => valueAt(items[i], c.field))));
   const numbers: Array<Array<number | undefined>> = [];
   const badges: Array<Array<Tone | undefined>> = [];
   const texts = order.map((i) => {
@@ -1550,7 +1552,7 @@ export const tableColumn: ComponentDef = {
   text: { description: "The header. Defaults to the field name." },
   props: {
     field: { type: "name", required: true, description: "The field of each record to show, e.g. field=price." },
-    format: { type: "enum", values: FORMATS, default: "text", description: "text, number (1,200.5), money ($1,200, with cents when an amount has them), percent (42 reads 42%), compact (1.25M) or date (YYYY-MM-DD reads Mar 3, 2026). Number formats show only numbers; other values show —." },
+    format: { type: "enum", values: FORMATS, currency: true, default: "text", description: "text, number (1,200.5), money ($1,200, with cents when an amount has them), a currency's code (EUR: €1,200), percent (42 reads 42%), compact (1.25M) or date (YYYY-MM-DD reads Mar 3, 2026). Number formats show only numbers; other values show —." },
     align: { type: "enum", values: ALIGNS, description: "left or right. Default: right for numbers, left for text and date." },
     tone: { type: "name", description: "sign (negative bad, positive good) or a row field holding good, warn, bad, accent or muted to draw a badge." },
     bar: { type: "boolean", default: false, description: "A bar behind each number, sized to the column's largest." },

@@ -28,6 +28,8 @@
  * Off unless a host turns presets on (parse's `presets`, the engine's
  * `presets`). expandPresets() is exported, so the expansion can be read.
  */
+import { currencyIn, isCurrency, type CurrencyCode } from "../currency";
+import { readNumber } from "../read-values";
 import { isCodeColumn } from "../components/table-dress";
 import type { Diagnostic } from "../types";
 
@@ -73,8 +75,8 @@ const ACRONYMS: Record<string, string> = { id: "ID", yoy: "YoY", mrr: "MRR", arr
  * A money figure: under 1,000 it keeps its cents ($103.45; $103 when there are none), where compact() would
  * keep three digits ($103.5). From 1,000 it's shortened to K or M as before ($2.4K).
  */
-function moneyFigure(calc: string): string {
-  return `{abs(${calc}) >= 1000 || round(${calc}, 2) == round(${calc}) ? compact(${calc}, 'USD') : money(${calc})}`;
+function moneyFigure(calc: string, currency: CurrencyCode): string {
+  return `{abs(${calc}) >= 1000 || round(${calc}, 2) == round(${calc}) ? compact(${calc}, '${currency}') : money(${calc}${currency === "USD" ? "" : `, '${currency}'`})}`;
 }
 
 /** A field or list name as words people read: incurred → Incurred, byLine → By line, yoy → YoY. */
@@ -106,11 +108,17 @@ function tokens(body: string): Token[] {
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const firstRow = (v: unknown): Record<string, unknown> | undefined => (Array.isArray(v) ? v.find(isRecord) : undefined);
 
+/** How a spec writes money in a currency: the usual word for dollars, else its code. */
+const moneyFormat = (c: CurrencyCode) => (c === "USD" ? "money" : c);
+
 type FieldKind = "money" | "number" | "text";
 function fieldKind(field: string, rows: unknown): FieldKind {
   const row = firstRow(rows);
   if (row && field in row) {
-    if (typeof row[field] !== "number") return "text";
+    // An amount written with its currency ("€1,200") is money too.
+    const v = row[field];
+    if (typeof v === "string" && readNumber(v) !== null && currencyIn(v)) return "money";
+    if (typeof v !== "number") return "text";
     return MONEY.test(field) ? "money" : "number";
   }
   return MONEY.test(field) ? "money" : NUMBERISH.test(field) ? "number" : "text";
@@ -136,6 +144,7 @@ export function expandPresets(src: string, data: PresetData): Expansion {
   const diagnostics: Diagnostic[] = [];
   const reads = new Set<string>();
   let reportNo = 0;
+  const shown = currencyIn(src);
 
   for (let i = 0; i < srcLines.length; i++) {
     const line = srcLines[i]!;
@@ -151,7 +160,7 @@ export function expandPresets(src: string, data: PresetData): Expansion {
     }
     reportNo++;
     const children = srcLines.slice(i + 1, end).map((text, k) => ({ line: i + 2 + k, text: text.trim() })).filter((c) => c.text && !c.text.startsWith("#"));
-    expandReport({ line: i + 1, body: line.slice(m[0].length), indent, children, no: reportNo }, data, head, body, diagnostics, reads);
+    expandReport({ line: i + 1, body: line.slice(m[0].length), indent, children, no: reportNo }, data, shown, head, body, diagnostics, reads);
     i = end - 1;
   }
 
@@ -184,7 +193,7 @@ function ownList(words: string[], main: string | undefined, mainRows: unknown, d
 
 interface ReportSource { line: number; body: string; indent: number; children: Array<{ line: number; text: string }>; no: number }
 
-function expandReport(r: ReportSource, data: PresetData, head: Out[], body: Out[], diags: Diagnostic[], reads: Set<string>): void {
+function expandReport(r: ReportSource, data: PresetData, shown: CurrencyCode | undefined, head: Out[], body: Out[], diags: Diagnostic[], reads: Set<string>): void {
   const pad = " ".repeat(r.indent);
   const at = (from: number, depth: number, text: string) => body.push({ from, text: pad + "  ".repeat(depth) + text });
   const top = (from: number, text: string) => head.push({ from, text });
@@ -194,7 +203,7 @@ function expandReport(r: ReportSource, data: PresetData, head: Out[], body: Out[
   const title = toks.find((t) => t.kind === "text")?.value;
   const prop = (k: string) => toks.find((t) => t.kind === "pair" && t.key === k)?.value;
   for (const t of toks) {
-    if (t.kind === "pair" && !["data", "subtitle", "filter"].includes(t.key!)) warn(r.line, `"report" has no "${t.key}". It takes a title in quotes, data=, subtitle= and filter=`);
+    if (t.kind === "pair" && !["data", "subtitle", "filter", "currency"].includes(t.key!)) warn(r.line, `"report" has no "${t.key}". It takes a title in quotes, data=, subtitle=, filter= and currency=`);
     if (t.kind === "word") warn(r.line, `"${t.value}" isn't part of the report line. Write its title in quotes and props as name=value: report "Sales" data=sales filter=region`);
   }
 
@@ -207,6 +216,14 @@ function expandReport(r: ReportSource, data: PresetData, head: Out[], body: Out[
     if (!data.known(main)) warn(r.line, `"${main}" isn't state or data from the app. Declare it, state ${main}=[…], or use the name the app gave`);
   }
   const mainRows = main !== undefined ? data.value(main) : undefined;
+  // The currency: as written, else the one its amounts are in, else the one the spec shows, else dollars.
+  const written = prop("currency")?.toUpperCase();
+  if (written !== undefined && !isCurrency(written)) warn(r.line, `currency= takes a currency's code, like currency=EUR`);
+  const currencyFor = (rows: unknown, field: string): CurrencyCode => {
+    if (written !== undefined && isCurrency(written)) return written;
+    const v = firstRow(rows)?.[field];
+    return (typeof v === "string" ? currencyIn(v) : undefined) ?? shown ?? "USD";
+  };
   const suffix = r.no > 1 ? String(r.no) : "";
   const filters = (prop("filter") ?? "").split(",").map((f) => f.trim()).filter(Boolean);
   /** Why a field can't be used: the rows are known and don't have it. Undefined when it's fine (or the rows aren't known yet). */
@@ -285,7 +302,7 @@ function expandReport(r: ReportSource, data: PresetData, head: Out[], body: Out[
       } else {
         const kind = fieldKind(field!, mainRows);
         const calc = `${op}(${list}, '${field}')`;
-        value = kind === "money" ? moneyFigure(calc) : op === "sum" ? `{compact(${calc})}` : `{number(round(${calc}, 1))}`;
+        value = kind === "money" ? moneyFigure(calc, currencyFor(mainRows, field!)) : op === "sum" ? `{compact(${calc})}` : `{number(round(${calc}, 1))}`;
         const word = { sum: "Total", avg: "Average", min: "Lowest", max: "Highest" }[op as Exclude<FigureOp, "count">];
         name = label ?? `${word} ${humanize(field!).toLowerCase()}${cond ? `, ${cond}` : ""}`;
       }
@@ -333,7 +350,7 @@ function expandReport(r: ReportSource, data: PresetData, head: Out[], body: Out[
       const name = label ?? `${what} by ${humanize(x).toLowerCase()}`;
       const kind = fieldKind(yNames[0]!, listRows);
       at(c.line, 2, "card pad=18 gap=10");
-      at(c.line, 3, `chart ${quote(name)} kind=${op as ChartKind} items=${items.startsWith("{") ? items : items} x=${x} y=${y}${kind === "money" ? " format=money" : ""}`);
+      at(c.line, 3, `chart ${quote(name)} kind=${op as ChartKind} items=${items.startsWith("{") ? items : items} x=${x} y=${y}${kind === "money" ? ` format=${moneyFormat(currencyFor(listRows, yNames[0]!))}` : ""}`);
       continue;
     }
 
@@ -361,8 +378,9 @@ function expandReport(r: ReportSource, data: PresetData, head: Out[], body: Out[
       for (const f of fields) {
         const kind = fieldKind(f, listRows);
         // Codes (IDs, years, ticket numbers) get no format: the table writes them as they are.
-        const formatted = kind !== "text" && !(Array.isArray(listRows) && isCodeColumn(f, listRows));
-        at(c.line, 3, `table-column ${quote(humanize(f))} field=${f}${formatted ? ` format=${kind}` : ""}`);
+        // Amounts already written with their currency stay as they are.
+        const formatted = kind !== "text" && typeof row?.[f] !== "string" && !(Array.isArray(listRows) && isCodeColumn(f, listRows));
+        at(c.line, 3, `table-column ${quote(humanize(f))} field=${f}${formatted ? ` format=${kind === "money" ? moneyFormat(currencyFor(listRows, f)) : kind}` : ""}`);
       }
       continue;
     }
@@ -409,6 +427,7 @@ REPORT
   - charts: ${CHART_KINDS.join(", ")}, then x, then y fields. With no y it counts rows per x (donut region). Name another list first to draw it as it is: line targets month goal actual.
   - table: every field of data=, or the fields you list: table id region amount.
 - Labels, titles, column headers and money or number formats come from field names. To name a part yourself, end its line with "Text".
+- Money is in dollars, or the currency its amounts show; for another, add currency=EUR (or its code) to the first line.
 - filter= adds a filter per field. Figures, charts and the table on data= show only the rows it leaves.
 
 DATA

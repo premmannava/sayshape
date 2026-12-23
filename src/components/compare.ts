@@ -17,6 +17,7 @@
  * headed by its option's name, so a value says whose it is however far down
  * the list it is. The recommended option's cells are tinted and outlined.
  */
+import { readFormat } from "../currency";
 import type { PartSemantics } from "../a11y/semantics";
 import type { ComponentDef, LayoutContext, PaintContext } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
@@ -162,7 +163,7 @@ compare items=plans pick="Pro"
     const rows = rowsOf(box.node, ctx).map((r) => {
       const rp = ctx.props(r);
       const field = rp.str("field");
-      const format = rp.oneOf("format", FORMATS, "text");
+      const format = readFormat(rp, FORMATS, "text");
       const best = rp.has("best") ? rp.oneOf("best", BESTS, "high") : null;
       const values: Array<Value | undefined> = options.map((o) => fieldOf(o, field));
       const nums = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
@@ -332,7 +333,7 @@ export const compareRow: ComponentDef = {
   text: { description: "The attribute's name. Defaults to the field name." },
   props: {
     field: { type: "name", required: true, description: "The field of each option to show, e.g. field=price. true and false show as a check and a dash." },
-    format: { type: "enum", values: FORMATS, default: "text", description: "text, number (1,200.5) or money ($1,200.00)." },
+    format: { type: "enum", values: FORMATS, currency: true, default: "text", description: "text, number (1,200.5) or money ($1,200.00), or a currency's code (EUR: €1,200.00)." },
     best: { type: "enum", values: BESTS, description: "low or high: mark the lowest or highest number in the row as the best. Leave out when neither is better." },
   },
   parents: ["compare"],

@@ -15,6 +15,7 @@
  * ctx.view, as table does). On a phone the columns don't stack: each is most
  * of the screen wide and the next one peeks in.
  */
+import { currencyOptions, isMoney, readFormat, type CurrencyCode } from "../currency";
 import type { ComponentDef, DragContext, LayoutContext, PaintContext, PressContext } from "../component";
 import type { PartSemantics } from "../a11y/semantics";
 import { fieldOf, isList, isRecord, toNumber } from "../data";
@@ -36,7 +37,7 @@ const NARROW = 560;
 /** The widest a column gets on a narrow screen, where one column is most of the width. */
 const PHONE_COLUMN_MAX = 300;
 const FORMATS = ["text", "number", "money"] as const;
-type Format = (typeof FORMATS)[number];
+type Format = (typeof FORMATS)[number] | CurrencyCode;
 const SCROLL_AREA = "scroll:area";
 const DRAG_SLOP = 4;
 const ARROW_STEP = 60;
@@ -111,16 +112,16 @@ function shown(v: Value | undefined, format: Format, short = false): string {
   if (!isFinite(n)) return textOf(v);
   if (short && Math.abs(n) >= 10_000) return compactText(n, format);
   try {
-    return new Intl.NumberFormat("en-US", { ...(format === "money" ? { style: "currency", currency: "USD" } : {}), maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: format === "money" && !Number.isInteger(n) ? 2 : 0 }).format(n);
+    return new Intl.NumberFormat("en-US", { ...currencyOptions(format), maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: isMoney(format) && !Number.isInteger(n) ? 2 : 0 }).format(n);
   } catch {
     return valueText(n, format);
   }
 }
 
 /** $70K, $94.5K, $1.2M. */
-function compactText(n: number, format: "number" | "money"): string {
+function compactText(n: number, format: Exclude<Format, "text">): string {
   try {
-    return new Intl.NumberFormat("en-US", { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1, ...(format === "money" ? { style: "currency", currency: "USD" } : {}) }).format(n);
+    return new Intl.NumberFormat("en-US", { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1, ...currencyOptions(format) }).format(n);
   } catch {
     return valueText(n, format);
   }
@@ -160,7 +161,7 @@ export function boardLayout(box: Box, ctx: LayoutCtx): BoardGeometry {
   const valueF = p.has("value") ? p.str("value") : "";
   const sumF = p.has("sum") ? p.str("sum") : "";
   const toneF = p.has("tone") ? p.str("tone") : "";
-  const format = p.oneOf("format", FORMATS, "text");
+  const format = readFormat(p, FORMATS, "text");
   const movable = p.bool("move", false);
   const pressable = movable || p.has("bind") || p.has("on");
   const base: BoardGeometry = {
@@ -609,7 +610,7 @@ export const board: ComponentDef = {
     title: { type: "name", default: "title", description: "Field with each card's title, e.g. title=name." },
     detail: { type: "name", description: "Field with a quieter line under the title, e.g. detail=company." },
     value: { type: "name", description: "Field with a short value on the card's right, e.g. value=amount." },
-    format: { type: "enum", values: FORMATS, default: "text", description: "How value= and sum= read: text as is, number (1,200) or money ($1,200, US dollars)." },
+    format: { type: "enum", values: FORMATS, currency: true, default: "text", description: "How value= and sum= read: text as is, number (1,200) or money ($1,200), or a currency's code (EUR: €1,200)." },
     sum: { type: "name", description: "Field to total in each column's header, e.g. sum=amount, written with format=." },
     tone: { type: "name", description: "Field that colors each card's edge: a value good, warn, bad, accent or muted uses that tone; other values each get their own color." },
     key: { type: "name", default: "id", description: "The field that identifies each record, e.g. key=id. Needed for bind=." },

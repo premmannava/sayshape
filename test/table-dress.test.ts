@@ -41,11 +41,11 @@ describe("dressing columns", () => {
     ui.destroy();
   });
 
-  it("uses money only when the header or title shows the dollar, never from a field's name", () => {
+  it("uses money only when the header or title names a currency, never from a field's name", () => {
     expect(column(table(ORDERS, [`"Client" field=client`, `"Amount ($)" field=amount`]), 1)).toEqual(["$1,200", "$48,500", "$300", "$75"]);
     expect(column(table(ORDERS, [`"Client" field=client`, `"Amount" field=amount`], "", "Orders in USD"), 1)[0]).toBe("$1,200");
-    // A price field in euros, or no currency at all: numbers, never a guessed currency.
-    expect(column(table(ORDERS, [`"Client" field=client`, `"Price (€)" field=amount`]), 1)[0]).toBe("1,200");
+    // In the currency it names; with none, numbers, never a guessed one.
+    expect(column(table(ORDERS, [`"Client" field=client`, `"Price (€)" field=amount`]), 1)[0]).toBe("€1,200");
     expect(column(table(ORDERS, [`"Client" field=client`, `"Price" field=amount`]), 1)[0]).toBe("1,200");
   });
 

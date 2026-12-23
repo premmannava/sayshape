@@ -15,6 +15,7 @@
  * Bad data never throws: an item whose parent isn't in the list, and items in
  * a loop of parents, are shown at the top with a warning.
  */
+import { currencyOptions, isMoney, readFormat, type CurrencyCode } from "../currency";
 import type { ComponentDef, LayoutContext, PaintContext, PressContext } from "../component";
 import type { PartSemantics } from "../a11y/semantics";
 import { fieldOf, isList, isRecord, toNumber } from "../data";
@@ -28,7 +29,7 @@ export const MAX_TREE_NODES = 300;
 const MAX_INDENT_LEVELS = 12;
 const KINDS = ["list", "org"] as const;
 const FORMATS = ["text", "number", "money"] as const;
-type Format = (typeof FORMATS)[number];
+type Format = (typeof FORMATS)[number] | CurrencyCode;
 const SCROLL_AREA = "scroll:area";
 const DRAG_SLOP = 4;
 const ARROW_STEP = 60;
@@ -103,7 +104,7 @@ function shownValue(v: Value | undefined, format: Format): string {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? toNumber(v) : NaN;
   if (!isFinite(n)) return textOf(v);
   try {
-    return new Intl.NumberFormat("en-US", { ...(format === "money" ? { style: "currency", currency: "USD" } : {}), maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: format === "money" && !Number.isInteger(n) ? 2 : 0 }).format(n);
+    return new Intl.NumberFormat("en-US", { ...currencyOptions(format), maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: isMoney(format) && !Number.isInteger(n) ? 2 : 0 }).format(n);
   } catch {
     return String(n);
   }
@@ -220,7 +221,7 @@ export function treeLayout(box: Box, ctx: LayoutCtx): TreeGeometry {
   const f = {
     id: field("id", "id"), parent: field("parent", "parent"), label: field("label", "name"),
     detail: p.has("detail") ? p.str("detail") : "", value: p.has("value") ? p.str("value") : "",
-    format: p.oneOf("format", FORMATS, "text"),
+    format: readFormat(p, FORMATS, "text"),
   };
   const built = buildTree(items, f);
   if (!loading) {
@@ -635,7 +636,7 @@ export const tree: ComponentDef = {
     label: { type: "name", default: "name", description: "The field with what each item says, e.g. label=name." },
     detail: { type: "name", description: "The field with a quieter line, e.g. detail=role." },
     value: { type: "name", description: "The field with a number on the right, e.g. value=headcount." },
-    format: { type: "enum", values: FORMATS, default: "text", description: "How value= reads: text as is, number (1,200) or money ($1,200, US dollars)." },
+    format: { type: "enum", values: FORMATS, currency: true, default: "text", description: "How value= reads: text as is, number (1,200) or money ($1,200), or a currency's code (EUR: €1,200)." },
     kind: { type: "enum", values: KINDS, default: "list", description: "list: indented rows that open and close. org: a top-down chart with boxes and lines, which scrolls sideways when wide." },
     open: { type: "number", default: 1, description: "How many levels of a list start open; 0 shows only the top." },
     bind: { type: "state", description: "State that holds the selected item's id. Pressing an item sets it." },

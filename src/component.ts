@@ -31,6 +31,8 @@ export interface PropDef {
   required?: boolean;
   /** A required prop that isn't needed when another prop has one of these values (chart's x= with kind=sankey). */
   unlessProp?: { name: string; values: readonly string[] };
+  /** An enum of formats that also takes a currency's code, like format=EUR (src/currency.ts). */
+  currency?: boolean;
   /**
    * An opt-in feature this prop belongs to. Without it on, the parser, the
    * guide and the docs act as if the prop weren't there (scene drag= needs behavior).
