@@ -41,7 +41,7 @@ After the next push to `main` (or running the workflow by hand from the **Action
 
 | Path | What it is |
 |---|---|
-| `site/index.md`, `site/chat.md`, `site/examples/` | The landing page, chat and gallery, as Vue components in the theme |
+| `site/index.md`, `site/chat.md`, `site/markdown.md`, `site/examples/` | The landing page, chat, Markdown preview and gallery, as Vue components in the theme |
 | `site/examples/catalog.ts` | The gallery's specs: plain data, tested in `test/site.test.ts` |
 | `site/docs/` | The documentation; `docs/components/` is generated |
 | `site/.vitepress/theme/sayshape/` | Creating SayShape instances in the browser, highlighting, events |
@@ -69,5 +69,14 @@ The landing page's demos are saved specs in `site/examples/home.ts`, all drawn b
 - The page follows a growing answer only as far as it needs to keep the newest part above the question box, never scrolling the question out of sight, and stops following when the visitor scrolls.
 - Nothing is requested while the page loads. The status check (`GET /status`) and Turnstile start when someone focuses the question box or a suggestion.
 - The page's logic (what's sent, the stream, refusals, colors) is in `site/.vitepress/theme/sayshape/chat.ts`, tested in `test/chat-page.test.ts`.
+
+## The Markdown preview page
+
+`/markdown` (`MarkdownPreview.vue`) shows a Markdown file with its `sayshape` blocks working. Everything runs in the browser, and nothing is sent or saved.
+
+- `theme/sayshape/markdown.ts` turns the text into a document with markdown-it, then cleans it with DOMPurify before it reaches the page, because a pasted file isn't trusted. Both are the site's own dependencies, loaded by this page only.
+- `theme/sayshape/blocks.ts` draws the blocks. The document is rendered again after every edit, so the engines are kept outside it and put back (`matchBlocks.ts`, tested in `test/markdown-page.test.ts`): typing elsewhere doesn't undo what someone changed in a block.
+- Blocks may use `report`, scenes and `every` rules, as in the chat apps. `emit:` actions have nothing listening.
+- The example documents are in `site/examples/documents/`, and `test/site.test.ts` checks their blocks.
 
 The site itself holds no secrets: nothing from `.env.local` is read by the site build, and `site:check` fails if a key-shaped string or a value from `.env.local` ends up in the output.

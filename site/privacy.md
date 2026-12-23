@@ -7,7 +7,7 @@ description: What SayShape's public server and website receive, and what they ke
 
 SayShape's public server and website keep nothing you send them, unless you choose to save your chat answers (below). There are no accounts, no cookies and no analytics.
 
-Last updated: November 15, 2026.
+Last updated: December 22, 2026.
 
 ## The public MCP server
 
@@ -27,9 +27,11 @@ This is the server at `https://mcp.sayshape.workers.dev/mcp` that Claude, ChatGP
 
 ## This website
 
-The website is static files on GitHub Pages. SayShape sets no cookies and runs no analytics. The only thing it stores in your browser is your choice on the chat page's "Help improve SayShape" switch, if you turn it on. GitHub keeps its own records of visits, as any host does. On the chat page, an answer can include an image from a list of well-known image sites; when it does, your browser requests it from that site, which sees your IP address. The rest of the site loads no images from other sites.
+The website is static files on GitHub Pages. SayShape sets no cookies and runs no analytics. The only thing it stores in your browser is your choice on the chat page's "Help improve SayShape" switch, if you turn it on. GitHub keeps its own records of visits, as any host does. On the chat page, an answer can include an image from a list of well-known image sites; when it does, your browser requests it from that site, which sees your IP address. On the Markdown preview page, your browser loads the images your own document links to. The rest of the site loads no images from other sites.
 
 **Examples.** These run in your browser. Nothing you do in them is sent anywhere.
+
+**The Markdown preview page.** Your document is read, cleaned and drawn in your browser. It isn't sent anywhere or saved, and closing or reloading the page clears it.
 
 **The chat page.** This is the one page that sends what you type to a model. Your question, your follow-ups and the current interface's spec go to SayShape's model proxy, which passes them to the model provider (currently DeepSeek) to write the answer. The proxy:
 

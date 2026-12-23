@@ -118,7 +118,8 @@ export default defineConfig({
   description: DESCRIPTION,
   // Pages are emitted as .html files, which GitHub Pages serves for direct visits and refreshes.
   cleanUrls: false,
-  srcExclude: ["README.md", "**/node_modules/**"],
+  // The Markdown preview's sample documents are its data, not pages.
+  srcExclude: ["README.md", "**/node_modules/**", "examples/documents/**"],
   appearance: true,
   sitemap: { hostname: SITE_URL },
   head: [
@@ -169,6 +170,7 @@ export default defineConfig({
       // The live chat is linked from the home page ("Try it now"), not the nav.
       { text: "Home", link: "/", activeMatch: "^/$" },
       { text: "Examples", link: "/examples/", activeMatch: "^/examples" },
+      { text: "Markdown", link: "/markdown", activeMatch: "^/markdown" },
       // Elements (the atlas and reference) and Status (limits) live in the docs sidebar.
       // Setting it up (docs/integration/mcp) is in the docs too, and linked from the home page.
       { text: "Docs", link: "/docs/", activeMatch: "^/docs/" },

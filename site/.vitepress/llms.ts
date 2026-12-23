@@ -92,7 +92,7 @@ export function writeLlmsFiles(outDir: string, siteUrl: string, intro: { title: 
     "",
     ...asks,
     "",
-    ...section("Site", ["/", "/chat", "/examples/"].map((l) => entry(l))),
+    ...section("Site", ["/", "/chat", "/examples/", "/markdown"].map((l) => entry(l))),
     ...docs,
     ...section("Optional", elements.map((l) => entry(l))),
   ];
