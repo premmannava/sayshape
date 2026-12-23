@@ -408,8 +408,8 @@ export function chatTheme(scheme: Scheme, accent: string | null, page: PageColor
 
 /**
  * The chat frame's colors (the visitor's bubbles, the send button, focus
- * outlines): null until a brand color is picked, when the site's own ink and
- * teal are used. Picked, the color is made readable on the paper, and the
+ * outlines): null until a brand color is picked, when the site's own ink is
+ * used. Picked, the color is made readable on the paper, and the
  * bubble's text is white or near-black, whichever reads better on it.
  */
 export function frameColors(accent: string | null, pageBg: string): { fill: string; onFill: string } | null {

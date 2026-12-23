@@ -256,15 +256,15 @@ select.md-action option { background: var(--vp-c-bg-elv); color: var(--vp-c-text
 .md-doc :deep(.md-sayshape.drawn > pre) { display: none }
 .md-doc :deep(.md-problems) { margin-top: 6px; font-size: 13.5px; color: var(--sayshape-warn) }
 .md-doc :deep(.md-problems summary) { cursor: pointer }
-.md-doc :deep(.md-problems button) { padding: 0; border: 0; background: none; font: 600 13.5px var(--vp-font-family-base); color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.md-doc :deep(.md-problems button) { padding: 0; border: 0; background: none; font: 500 13.5px var(--vp-font-family-base); color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 
 @media (max-width: 860px) {
   .md { --md-edge: 16px }
   .md-bar { gap: 16px }
   .md-copy, .md-vscode { display: none } /* No room, and a phone copies from the editor itself. */
   .md-switch { display: flex; gap: 14px }
-  .md-switch button { height: 34px; padding: 0; border: 0; background: none; font: 600 13.5px var(--vp-font-family-base); color: var(--vp-c-text-3); cursor: pointer }
-  .md-switch button[aria-pressed="true"] { color: var(--vp-c-text-1); box-shadow: inset 0 -2px var(--ss-coral) }
+  .md-switch button { height: 34px; padding: 0; border: 0; background: none; font: 500 13.5px var(--vp-font-family-base); color: var(--vp-c-text-3); cursor: pointer }
+  .md-switch button[aria-pressed="true"] { color: var(--vp-c-text-1); box-shadow: inset 0 -2px var(--ss-orange) }
   .md-panes { grid-template-columns: minmax(0, 1fr) }
   .md-divider, .md-panes.preview .md-source, .md-panes.write .md-preview { display: none }
   /* 16px keeps phones from zooming the page in when the editor is tapped. */

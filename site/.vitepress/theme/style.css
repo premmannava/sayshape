@@ -1,40 +1,52 @@
 /*
- * "Editorial meets developer studio": warm paper, deep navy ink, coral for
- * emphasis and SayShape's blue (its default theme's accent) for links and focus. The site stays quiet so
- * the interfaces the engine draws (each in its own look) are the loudest
- * things on a page. Dark mode is its own navy palette, not an inversion.
+ * The look SayShape shares with its sister app, SayShape Talk: a black room
+ * with one panel lit. Near-black ground, flat panels with a hairline and 18px
+ * corners, Inter with medium headings tracked tight, white and greys carrying
+ * everything, pill buttons, and one orange used very sparingly. Light mode is
+ * the same design on neutral white. The interfaces the engine draws (each in
+ * its own look) are the loudest things on a page.
+ *
+ * Text greys keep 4.5:1 on every ground they're used on. Orange text uses
+ * --ss-orange-ink, which is darker in light mode for the same reason.
  */
 :root {
-  --vp-font-family-base: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --vp-font-family-base: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --vp-font-family-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
-  --sayshape-display: "Fraunces", Georgia, "Times New Roman", serif;
 
-  --vp-c-bg: #f9f7f2;
-  --vp-c-bg-alt: #f1ede5;
-  --vp-c-bg-soft: #fcfbf8;
+  --vp-c-bg: #fafafa;
+  --vp-c-bg-alt: #f2f2f2;
+  --vp-c-bg-soft: #f4f4f4;
   --vp-c-bg-elv: #ffffff;
-  --vp-c-text-1: #171b32;
-  --vp-c-text-2: #474c66;
-  --vp-c-text-3: #5b6077;
-  --vp-c-divider: #e5e0d8;
-  --vp-c-border: #d6cfc3;
-  --vp-c-gutter: #ece7de;
+  --vp-c-text-1: #111111;
+  --vp-c-text-2: #444444;
+  --vp-c-text-3: #636363;
+  --vp-c-divider: #e6e6e6;
+  --vp-c-border: #d4d4d4;
+  --vp-c-gutter: #e6e6e6;
 
-  --vp-c-brand-1: #0066cc;
-  --vp-c-brand-2: #0055b3;
-  --vp-c-brand-3: #0066cc;
-  --vp-c-brand-soft: rgba(0, 102, 204, 0.12);
-  /* Code blocks sit on white with a border: the highlighting theme's colors need it for 4.5:1. */
+  /* "Brand" is ink: links, the current page and switches are black (white in the dark). */
+  --vp-c-brand-1: #111111;
+  --vp-c-brand-2: #444444;
+  --vp-c-brand-3: #111111;
+  --vp-c-brand-soft: rgba(0, 0, 0, 0.06);
+  --vp-code-color: #111111;
+  --vp-code-bg: rgba(0, 0, 0, 0.055);
   --vp-code-block-bg: #ffffff;
-  --vp-code-color: #0055b3;
-  --vp-code-bg: rgba(0, 102, 204, 0.09);
 
-  --vp-button-brand-bg: #171b32;
-  --vp-button-brand-hover-bg: #2a3050;
-  --vp-button-brand-active-bg: #0d1022;
-  --vp-button-brand-text: #f9f7f2;
-  --vp-button-brand-hover-text: #f9f7f2;
-  --vp-button-brand-active-text: #f9f7f2;
+  --vp-button-brand-bg: #0a0a0a;
+  --vp-button-brand-hover-bg: #2b2b2b;
+  --vp-button-brand-active-bg: #000000;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-active-text: #ffffff;
+
+  --vp-c-tip-1: #111111;
+  --vp-c-tip-soft: rgba(0, 0, 0, 0.05);
+  --vp-c-warning-1: #9a4200;
+  --vp-c-warning-soft: rgba(255, 81, 0, 0.07);
+  --vp-c-danger-1: #b42318;
+  --vp-c-danger-soft: rgba(215, 0, 21, 0.07);
 
   --vp-home-hero-name-color: var(--vp-c-text-1);
   --vp-nav-logo-height: 26px;
@@ -51,108 +63,90 @@
   --vp-nav-bg-color: var(--vp-c-bg);
   --vp-sidebar-bg-color: var(--vp-c-bg);
 
-  /* Editorial accents */
-  --ss-rule: var(--vp-c-text-1);
-  --ss-coral: #e94f3a;            /* large type and fills only */
-  --ss-coral-ink: #c33a24;        /* coral text at body sizes (4.9:1 on the paper) */
-  --ss-coral-strong: #d8432e;
-  --ss-coral-soft: rgba(233, 79, 58, 0.1);
-  --ss-gold: #d9a441;
-  --ss-mark: rgba(233, 79, 58, 0.22);
-  --ss-mark-soft: rgba(233, 79, 58, 0.1);
+  --ss-radius: 18px;
+  --ss-orange: #ff5100;           /* dots, fills and large marks */
+  --ss-orange-ink: #c23d00;       /* orange words (5:1 on the ground) */
+  --ss-orange-soft: rgba(255, 81, 0, 0.08);
   --ss-card: #ffffff;
-  --ss-shadow: rgba(23, 27, 50, 0.16);
-  --ss-on-ink: #f9f7f2;
-  --ss-ink-hover: #2a3050;
-  --ss-bar: #cbc3b5;
-  --ss-lift: 0 40px 90px -56px rgba(23, 27, 50, 0.5);
-  --ss-lift-sm: 0 14px 34px -22px rgba(23, 27, 50, 0.45);
-  /* Code on a navy panel (hero spec, setup snippets), the same in both modes. */
-  --ss-code-bg: #171b32;
-  --ss-code-ink: #d9dae8;
-  --ss-code-tag: #ff9a80;
-  --ss-code-kw: #f2c2ff;
-  --ss-code-str: #ffd37a;
-  --ss-code-expr: #9fb4ff;
-  --ss-code-com: #9ca0bf;
+  --ss-edge: #8c8c8c;             /* a panel or pill under the pointer */
+  --ss-on-ink: #ffffff;           /* words on a --vp-c-text-1 fill */
+  --ss-shadow: rgba(0, 0, 0, 0.1);
+  --ss-lift: 0 24px 60px -32px rgba(0, 0, 0, 0.22);
+  --ss-lift-sm: 0 10px 28px -20px rgba(0, 0, 0, 0.2);
 
-  --sayshape-stage: #f1ede5;
-  --sayshape-stage-dot: #ddd6ca;
+  --sayshape-stage: #f4f4f4;
   --sayshape-panel: #ffffff;
   --sayshape-code-bg: #ffffff;
-  --sayshape-ok: #1c7a45;
-  --sayshape-warn: #9a4a07;
+  --sayshape-warn: #9a4200;
   --sayshape-bad: #b42318;
-  --sayshape-hl: var(--ss-mark-soft);
-  --sayshape-shadow: 0 1px 0 rgba(23, 27, 50, 0.05), 0 14px 32px -20px rgba(23, 27, 50, 0.35);
+  --sayshape-shadow: 0 10px 28px -20px rgba(0, 0, 0, 0.3);
 
-  /* Spec highlighting (spec view and playground editor) */
-  --tk-tag: #0066cc;
-  --tk-kw: #171b32;
-  --tk-prop: #4e5268;
-  --tk-str: #9a4b12;
-  --tk-expr: #1d4ed8;
-  --tk-com: #5f6378;
+  /* Spec highlighting (spec view and playground editor); config.ts colors fenced code the same way. */
+  --tk-tag: #000000;
+  --tk-kw: #000000;
+  --tk-prop: #5c5c5c;
+  --tk-str: #a63f00;
+  --tk-expr: #333333;
+  --tk-com: #6b6b6b;
 }
 
 .dark {
-  --vp-c-bg: #11131c;
-  --vp-c-bg-alt: #0c0e15;
-  --vp-c-bg-soft: #151823;
-  --vp-c-bg-elv: #191c28;
-  --vp-c-text-1: #f2efe8;
-  --vp-c-text-2: #c9c7d3;
-  --vp-c-text-3: #a2a5b8;
-  --vp-c-divider: #272b3b;
-  --vp-c-border: #353a4f;
-  --vp-c-gutter: #0c0e15;
+  color-scheme: dark;
+  --vp-c-bg: #030303;
+  --vp-c-bg-alt: #0c0c0c;
+  --vp-c-bg-soft: #111111;
+  --vp-c-bg-elv: #151515;
+  --vp-c-text-1: #eeeeee;
+  --vp-c-text-2: #b4b4b4;
+  --vp-c-text-3: #8a8a8a;
+  --vp-c-divider: #222222;
+  --vp-c-border: #333333;
+  --vp-c-gutter: #222222;
 
-  --vp-c-brand-1: #0a84ff;
-  --vp-c-brand-2: #409cff;
-  --vp-c-brand-3: #0a84ff;
-  --vp-c-brand-soft: rgba(10, 132, 255, 0.14);
-  --vp-code-color: #409cff;
-  --vp-code-block-bg: #151823;
-  --vp-code-bg: rgba(10, 132, 255, 0.1);
+  --vp-c-brand-1: #ffffff;
+  --vp-c-brand-2: #cccccc;
+  --vp-c-brand-3: #eeeeee;
+  --vp-c-brand-soft: rgba(255, 255, 255, 0.08);
+  --vp-code-color: #eeeeee;
+  --vp-code-bg: rgba(255, 255, 255, 0.09);
+  --vp-code-block-bg: #0e0e0e;
 
-  --vp-button-brand-bg: #f2efe8;
-  --vp-button-brand-hover-bg: #ffffff;
-  --vp-button-brand-active-bg: #dcd8ce;
-  --vp-button-brand-text: #11131c;
-  --vp-button-brand-hover-text: #11131c;
-  --vp-button-brand-active-text: #11131c;
+  --vp-button-brand-bg: #ffffff;
+  --vp-button-brand-hover-bg: #d9d9d9;
+  --vp-button-brand-active-bg: #cccccc;
+  --vp-button-brand-text: #000000;
+  --vp-button-brand-hover-text: #000000;
+  --vp-button-brand-active-text: #000000;
 
-  --ss-coral: #ff7a63;
-  --ss-coral-ink: #ff8f7a;
-  --ss-coral-strong: #e9553f;
-  --ss-coral-soft: rgba(255, 122, 99, 0.12);
-  --ss-mark: rgba(255, 122, 99, 0.3);
-  --ss-mark-soft: rgba(255, 122, 99, 0.12);
-  --ss-card: #191c28;
-  --ss-shadow: rgba(0, 0, 0, 0.5);
-  --ss-on-ink: #11131c;
-  --ss-ink-hover: #ffffff;
-  --ss-bar: #3d4258;
-  --ss-lift: 0 40px 90px -50px rgba(0, 0, 0, 0.8);
-  --ss-lift-sm: 0 14px 34px -20px rgba(0, 0, 0, 0.7);
-  --ss-code-bg: #0c0e15;
+  --vp-c-tip-1: #ffffff;
+  --vp-c-tip-soft: rgba(255, 255, 255, 0.06);
+  --vp-c-warning-1: #ffb27a;
+  --vp-c-warning-soft: rgba(255, 81, 0, 0.1);
+  --vp-c-danger-1: #ff8a82;
+  --vp-c-danger-soft: rgba(255, 105, 97, 0.1);
 
-  --sayshape-stage: #0c0e15;
-  --sayshape-stage-dot: #232737;
-  --sayshape-panel: #151823;
-  --sayshape-code-bg: #151823;
-  --sayshape-ok: #5bd69a;
-  --sayshape-warn: #f5b454;
-  --sayshape-bad: #f87171;
-  --sayshape-hl: var(--ss-mark-soft);
-  --sayshape-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 16px 40px -20px rgba(0, 0, 0, 0.7);
+  --ss-orange-ink: #ff6a26;
+  --ss-orange-soft: rgba(255, 81, 0, 0.1);
+  --ss-card: #111111;
+  --ss-edge: #555555;
+  --ss-on-ink: #000000;
+  --ss-shadow: rgba(0, 0, 0, 0.6);
+  --ss-lift: 0 24px 60px rgba(0, 0, 0, 0.72);
+  --ss-lift-sm: 0 14px 34px -20px rgba(0, 0, 0, 0.8);
 
-  --tk-tag: #409cff;
-  --tk-kw: #f2efe8;
-  --tk-prop: #c9c7d3;
-  --tk-str: #f2b37b;
-  --tk-expr: #8ab4f8;
-  --tk-com: #8f93a8;
+  --sayshape-stage: #0c0c0c;
+  --sayshape-panel: #151515;
+  --sayshape-code-bg: #0e0e0e;
+  --sayshape-warn: #ffb27a;
+  --sayshape-bad: #ff8a82;
+  --sayshape-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.8);
+
+  --tk-tag: #ffffff;
+  --tk-kw: #ffffff;
+  --tk-prop: #999999;
+  --tk-str: #ffb27a;
+  --tk-expr: #d0d0d0;
+  --tk-com: #808080;
 }
 
 /* ------------------------------------------------------------ shell: nav, sidebar, footer */
@@ -162,64 +156,46 @@
 .VPNavBar.has-sidebar .divider-line { background-color: var(--vp-c-divider) !important; height: 1px }
 .VPNavBar:not(.top) .divider-line { background-color: var(--vp-c-divider) }
 .VPNavBar .title { border-bottom: 0 !important }
-.VPNavBarTitle .title::after { content: "."; color: var(--ss-coral) }
-.VPNavBarMenuLink { font-size: 15px; font-weight: 500 }
-.VPNavBarMenuLink.active { color: var(--vp-c-brand-1); font-weight: 600 }
-/* Six links and search only just fit on a tablet: tighten them there rather than overflow. */
-@media (min-width: 768px) and (max-width: 1100px) {
-  .VPNavBarMenuLink { padding: 0 7px !important; font-size: 14px }
-  .VPNavBarSearch { padding-left: 12px !important }
-}
-@media (min-width: 768px) and (max-width: 840px) {
-  .VPNavBarMenuLink { padding: 0 5px !important; font-size: 13.5px }
-  .VPNavBarSearch { padding-left: 4px !important }
-}
-@media (min-width: 768px) {
-  .VPNavBarSearch .DocSearch-Button { border-radius: 999px; border: 1.5px solid var(--vp-c-divider); background: var(--ss-card) }
-}
 
-/* Sidebar: mono section labels, and the current page as an ink pill. */
+/* The name sits in a capsule, with the one orange dot. */
+.VPNavBarTitle .title > span {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  background: var(--vp-c-bg-elv);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.dark .VPNavBarTitle .title > span { background: #000000 }
+.VPNavBarTitle .title > span::after { content: ""; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: var(--ss-orange); align-self: center; transform: translateY(3px) }
+
+.VPNavBarMenuLink { font-size: 14px; font-weight: 500; color: var(--vp-c-text-3) !important }
+.VPNavBarMenuLink:hover,
+.VPNavBarMenuLink.active { color: var(--vp-c-text-1) !important }
+
+/* Sidebar: quiet section names, and the current page as a light pill with dark words. */
 .VPSidebar { border-right: 1px solid var(--vp-c-divider) }
 .VPSidebarItem.level-0 > .item > .text,
-.VPSidebarItem.level-0 > .item > .link > .text {
-  font: 500 11px/1.4 var(--vp-font-family-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--vp-c-text-3);
-}
-.VPSidebarItem.level-1 .link { border-radius: 8px; margin-left: -10px; padding-left: 10px }
-.VPSidebarItem.level-1.is-active > .item > .link {
-  background: var(--vp-c-text-1);
-}
-.VPSidebarItem.level-1.is-active > .item > .link > .text { color: var(--ss-on-ink) !important; font-weight: 600 }
+.VPSidebarItem.level-0 > .item > .link > .text { font-size: 12px; font-weight: 500; color: var(--vp-c-text-3) }
+.VPSidebarItem.level-1 .link { border-radius: 999px; margin-left: -12px; padding-left: 12px }
+.VPSidebarItem.level-1.is-active > .item > .link { background: var(--vp-c-text-1) }
+.VPSidebarItem.level-1.is-active > .item > .link > .text { color: var(--ss-on-ink) !important; font-weight: 500 }
 .VPSidebarItem.level-1.is-active > .item > .indicator { display: none }
 
 /* "On this page": a ruled margin note. */
 .VPDocAsideOutline .content { border-left: 1px solid var(--vp-c-divider) }
-.VPDocAsideOutline .outline-title { font: 500 11px var(--vp-font-family-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--vp-c-text-3) }
+.VPDocAsideOutline .outline-title { font-size: 12px; font-weight: 500; color: var(--vp-c-text-3) }
 
 .VPFooter { border-top: 1px solid var(--vp-c-divider) !important; background: var(--vp-c-bg) !important }
-.VPFooter .message { font-size: 13.5px }
-.VPFooter .message a { color: var(--vp-c-text-1); font-weight: 600; text-underline-offset: 3px }
+.VPFooter .message { font-size: 13.5px; color: var(--vp-c-text-3) }
+.VPFooter .message a { color: var(--vp-c-text-1); font-weight: 500; text-underline-offset: 3px }
 
-/* A soft coral highlighter behind a key phrase. Use once or twice per page, never as decoration. */
-.ss-mark {
-  background-image: linear-gradient(var(--ss-mark), var(--ss-mark));
-  background-repeat: no-repeat;
-  background-position: 0 90%;
-  background-size: 100% 0.32em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-/* A small label in the mono face, for numbered steps and section eyebrows. */
-.ss-eyebrow { font: 500 12px/1.4 var(--vp-font-family-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--vp-c-brand-1) }
-/* A card lifted off the page. Reserve it for the thing being demonstrated. */
-.ss-card {
-  background: var(--ss-card);
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 18px;
-  box-shadow: var(--ss-lift-sm);
-}
+/* A small grey label above a heading or a panel. */
+.ss-eyebrow { font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--vp-c-text-3) }
 
 /* The nav's edges line up with the page content on pages without a sidebar. */
 @media (min-width: 768px) {
@@ -245,44 +221,49 @@
 /* ------------------------------------------------------------ type */
 
 .vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 { font-weight: 500; text-wrap: balance }
+.vp-doc h1 { font-size: 44px; line-height: 1.08; letter-spacing: -0.04em; margin-bottom: 20px }
 .vp-doc h2 {
-  font-family: var(--sayshape-display);
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.vp-doc h1 { font-weight: 600; font-size: 48px; line-height: 1.04; margin-bottom: 20px }
-.vp-doc h2 {
-  font-weight: 600;
-  font-size: 31px;
-  line-height: 1.12;
+  font-size: 28px;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
   border-top: 1px solid var(--vp-c-divider);
-  padding-top: 18px;
+  padding-top: 22px;
   margin-top: 56px;
 }
-.vp-doc h3 { font-weight: 600; font-size: 19px }
+.vp-doc h3 { font-size: 19px; letter-spacing: -0.02em }
+@media (max-width: 640px) {
+  .vp-doc h1 { font-size: 34px; overflow-wrap: break-word }
+  .vp-doc h2 { font-size: 24px }
+}
 .vp-doc p, .vp-doc li { line-height: 1.7 }
-.vp-doc > div > p:first-of-type { font-size: 18px; color: var(--vp-c-text-2) }
-.VPNavBarTitle .title { font-family: var(--sayshape-display); font-weight: 600; font-size: 23px; letter-spacing: -0.01em }
+.vp-doc > div > p:first-of-type { font-size: 17px; color: var(--vp-c-text-2) }
 .vp-doc .generated-note {
   font-size: 14px;
   color: var(--vp-c-text-2);
-  border-left: 3px solid var(--ss-mark);
+  border-left: 2px solid var(--vp-c-border);
   padding: 2px 0 2px 14px;
 }
-.vp-doc a { text-underline-offset: 3px }
+.vp-doc a { text-underline-offset: 3px; text-decoration-color: var(--ss-edge) }
+.vp-doc a:hover { text-decoration-color: currentColor }
 .vp-doc table { font-size: 14px; border-collapse: collapse; display: table; width: 100% }
-.vp-doc th { font: 500 11px var(--vp-font-family-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--vp-c-text-3); background: transparent !important }
+.vp-doc th { font-size: 12px; font-weight: 500; color: var(--vp-c-text-3); background: transparent !important }
 .vp-doc tr { background: transparent !important; border-top: 1px solid var(--vp-c-divider) }
 .vp-doc thead tr { border-top: 1px solid var(--vp-c-divider) }
-.vp-doc th, .vp-doc td { border: 0 !important; padding: 10px 14px 10px 0 }
-.vp-doc :not(pre) > code { font-size: 0.86em; border-radius: 5px }
-.vp-doc div[class*="language-"] { border-radius: 12px }
-.vp-doc .custom-block { border-radius: 12px; border-width: 1.5px }
-.vp-doc .custom-block.tip { border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft) }
-.vp-doc .custom-block.info { background: var(--ss-mark-soft); border-color: transparent }
+.vp-doc th, .vp-doc td { border: 0 !important; padding: 11px 14px 11px 0 }
+/* Wide tables scroll inside themselves on a phone instead of stretching the page. */
+@media (max-width: 640px) { .vp-doc table { display: block; overflow-x: auto } }
+.vp-doc :not(pre) > code { font-size: 0.86em; border-radius: 6px }
+.vp-doc div[class*="language-"] { border-radius: 14px }
+/* On a phone VitePress runs code to the edges of the screen: no corners there, and no side borders. */
+@media (max-width: 639px) { .vp-doc > div > div[class*="language-"] { border-radius: 0; border-inline: 0 } }
+.vp-doc .custom-block { border-radius: 14px; border-width: 1px; border-color: var(--vp-c-divider) }
+.vp-doc .custom-block.tip,
+.vp-doc .custom-block.info { background: var(--ss-card) }
 
 :focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
+  outline: 2px solid var(--vp-c-text-1);
   outline-offset: 2px;
 }
 
@@ -295,27 +276,28 @@
   height: 44px;
   padding: 0 20px;
   border-radius: 999px;
-  border: 1.5px solid var(--vp-c-brand-3);
-  font: 600 15px/1 var(--vp-font-family-base);
+  border: 1px solid var(--vp-c-border);
+  font: 500 14px/1 var(--vp-font-family-base);
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  transition: background-color 0.16s, color 0.16s, border-color 0.16s, transform 0.14s;
   white-space: nowrap;
 }
-.sayshape-btn.primary { background: var(--vp-c-text-1); border-color: var(--vp-c-text-1); color: var(--vp-c-bg) }
-.sayshape-btn.primary:hover { background: var(--ss-ink-hover); border-color: var(--ss-ink-hover) }
-.sayshape-btn.quiet { background: transparent; color: var(--vp-c-text-1); border-color: var(--ss-rule) }
-.sayshape-btn.quiet:hover { background: var(--vp-c-text-1); color: var(--ss-on-ink) }
+.sayshape-btn:active:not([disabled]) { transform: scale(0.98) }
+.sayshape-btn.primary { background: var(--vp-button-brand-bg); border-color: var(--vp-button-brand-bg); color: var(--vp-button-brand-text) }
+.sayshape-btn.primary:hover { background: var(--vp-button-brand-hover-bg); border-color: var(--vp-button-brand-hover-bg) }
+.sayshape-btn.quiet { background: var(--ss-card); color: var(--vp-c-text-1) }
+.sayshape-btn.quiet:hover { border-color: var(--ss-edge) }
 .sayshape-btn.small { height: 34px; padding: 0 14px; font-size: 13px }
-.sayshape-btn[disabled] { opacity: 0.5; cursor: not-allowed }
-.sayshape-btn.quiet[disabled]:hover { background: transparent; color: var(--vp-c-text-1) }
+.sayshape-btn[disabled] { opacity: 0.45; cursor: not-allowed }
+.sayshape-btn.quiet[disabled]:hover { border-color: var(--vp-c-border) }
 
 .sayshape-btn-text {
   background: none;
   border: 0;
   padding: 2px 0;
-  font: 600 13px var(--vp-font-family-base);
-  color: var(--vp-c-brand-1);
+  font: 500 13px var(--vp-font-family-base);
+  color: var(--vp-c-text-1);
   cursor: pointer;
   text-decoration: none;
 }
@@ -327,8 +309,6 @@
 .sayshape-stage {
   position: relative;
   background-color: var(--sayshape-stage);
-  background-image: radial-gradient(var(--sayshape-stage-dot) 1px, transparent 1px);
-  background-size: 16px 16px;
   padding: 18px;
 }
 /* The engine sizes the canvas to its parent's width, so the parent must have no padding. Positioned, so the
@@ -340,15 +320,15 @@
   border-radius: 10px;
   box-shadow: var(--sayshape-shadow);
 }
-.sayshape-stage canvas:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px }
+.sayshape-stage canvas:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 3px }
 @media (max-width: 640px) { .sayshape-stage { padding: 10px } }
 
 /* ------------------------------------------------------------ live examples in docs */
 
 .sayshape-live {
   margin: 24px 0 32px;
-  border: 1px solid var(--vp-c-border);
-  border-radius: 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: var(--ss-radius);
   overflow: hidden;
   background: var(--ss-card);
   box-shadow: var(--ss-lift-sm);
@@ -369,8 +349,8 @@
   color: var(--vp-c-text-2);
 }
 .sayshape-live__label { display: inline-flex; align-items: center; gap: 8px }
-.sayshape-live__label { font: 500 11px var(--vp-font-family-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--vp-c-brand-1) }
-.sayshape-live__label .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--vp-c-brand-1) }
+.sayshape-live__label { font-size: 12px; font-weight: 500; color: var(--vp-c-text-3) }
+.sayshape-live__label .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ss-orange) }
 .sayshape-live__actions { display: inline-flex; gap: 16px }
 .sayshape-live .sayshape-stage { min-height: 96px }
 .sayshape-live__failed { margin: 0; color: var(--sayshape-bad); font-size: 14px }
@@ -397,7 +377,7 @@
   color: var(--vp-c-text-2);
 }
 .vp-doc .sayshape-events li { margin: 2px 0 }
-.sayshape-events code { font-size: 12px; color: var(--vp-c-brand-1); background: none !important; padding: 0 !important }
+.sayshape-events code { font-size: 12px; color: var(--vp-c-text-1); background: none !important; padding: 0 !important }
 
 /* ------------------------------------------------------------ spec view (highlighted SayShape source) */
 

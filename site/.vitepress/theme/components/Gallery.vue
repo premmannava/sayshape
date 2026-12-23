@@ -114,28 +114,28 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", fromHash));
 <style scoped>
 .gallery { max-width: var(--ss-content); margin: 0 auto; padding: var(--ss-page-top) var(--ss-gutter) var(--ss-page-bottom) }
 .g-head { display: grid; gap: 12px; padding-bottom: 22px; margin-bottom: 28px; border-bottom: 1px solid var(--vp-c-divider) }
-.g-head h1 { margin: 0; font: 600 clamp(40px, 5.6vw, 64px)/1 var(--sayshape-display); letter-spacing: -0.03em }
+.g-head h1 { margin: 0; font: 500 clamp(40px, 5.6vw, 64px)/1 var(--vp-font-family-base); letter-spacing: -0.04em }
 .g-head p { margin: 0; font-size: 19px; color: var(--vp-c-text-2) }
 .g-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px }
-.g-chips button { height: 38px; padding: 0 16px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--vp-c-text-1) }
+.g-chips button { height: 38px; padding: 0 16px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; font-weight: 500; font-size: 14px; color: var(--vp-c-text-1) }
 .g-chips button[aria-pressed="true"] { background: var(--vp-c-text-1); border-color: var(--vp-c-text-1); color: var(--ss-on-ink) }
 
 .g-grid { columns: 3 380px; column-gap: 20px }
 .g-card { color: var(--vp-c-text-1); break-inside: avoid; margin: 0 0 20px; border: 1.5px solid var(--vp-c-divider); border-radius: 18px; overflow: hidden; background: var(--ss-card); transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s }
-.g-card:hover, .g-card:focus-within { border-color: var(--ss-rule); box-shadow: var(--ss-lift-sm); transform: translate(-2px, -2px) }
+.g-card:hover, .g-card:focus-within { border-color: var(--ss-edge); box-shadow: var(--ss-lift-sm); transform: translate(-2px, -2px) }
 .g-meta { display: flex; align-items: center; gap: 14px; padding: 14px 16px 16px; border-top: 1px solid var(--vp-c-divider) }
 .g-text { flex: 1; min-width: 0 }
-.g-text h2 { margin: 0; font: 600 21px/1.15 var(--sayshape-display); letter-spacing: -0.02em }
+.g-text h2 { margin: 0; font: 500 21px/1.15 var(--vp-font-family-base); letter-spacing: -0.04em }
 .g-text p { margin: 4px 0 0; font-size: 14.5px; color: var(--vp-c-text-2) }
-.g-open { flex: none; height: 38px; padding: 0 16px; border: 1.5px solid var(--ss-rule); border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--vp-c-text-1) }
+.g-open { flex: none; height: 38px; padding: 0 16px; border: 1.5px solid var(--ss-edge); border-radius: 999px; font-weight: 500; font-size: 14px; color: var(--vp-c-text-1) }
 .g-open:hover { background: var(--vp-c-text-1); color: var(--ss-on-ink) }
 .g-foot { margin: 16px 0 0; font-size: 15px; color: var(--vp-c-text-3) }
 
 .g-dialog { box-sizing: border-box; width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--vp-c-border); border-radius: 22px; background: var(--vp-c-bg); color: var(--vp-c-text-1); box-shadow: var(--ss-lift-sm); overflow-x: hidden }
-.g-dialog::backdrop { background: rgba(15, 26, 23, 0.5) }
+.g-dialog::backdrop { background: rgba(0, 0, 0, 0.7) }
 .g-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 22px 26px 24px }
 .g-view-head { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between }
-.g-view-head h2 { margin: 2px 0 0; font: 600 clamp(30px, 4vw, 44px)/1 var(--sayshape-display); letter-spacing: -0.035em }
+.g-view-head h2 { margin: 2px 0 0; font: 500 clamp(30px, 4vw, 44px)/1 var(--vp-font-family-base); letter-spacing: -0.04em }
 .g-prompt { margin: 8px 0 0; font-size: 17px; color: var(--vp-c-text-2) }
 .g-x { width: 42px; height: 42px; flex: none; border-radius: 999px; border: 1.5px solid var(--vp-c-divider); font-size: 22px; color: var(--vp-c-text-1) }
 .g-split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 18px; align-items: start }

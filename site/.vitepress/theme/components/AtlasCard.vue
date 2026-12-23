@@ -44,16 +44,16 @@ function reset() { sayshape.value?.setSpec(props.example, { resetState: true });
 
 <style scoped>
 .ac { break-inside: avoid; margin: 0 0 16px; display: flex; flex-direction: column; background: var(--ss-card); border: 1.5px solid var(--vp-c-divider); border-radius: 16px; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s }
-.ac:hover, .ac:focus-within { border-color: var(--ss-rule); box-shadow: var(--ss-lift-sm) }
+.ac:hover, .ac:focus-within { border-color: var(--ss-edge); box-shadow: var(--ss-lift-sm) }
 .ac-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px 10px }
 .ac-name { font: 500 16px var(--vp-font-family-mono); color: var(--vp-c-brand-1); text-decoration: none }
 .ac-name:hover { text-decoration: underline; text-underline-offset: 3px }
 .ac-actions { display: inline-flex; gap: 6px }
-.ac-btn { min-width: 36px; height: 30px; padding: 0 10px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; font: 600 12px var(--vp-font-family-base); color: var(--vp-c-text-1) }
-.ac-btn:hover, .ac-btn[aria-pressed="true"] { border-color: var(--ss-rule) }
+.ac-btn { min-width: 36px; height: 30px; padding: 0 10px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; font: 500 12px var(--vp-font-family-base); color: var(--vp-c-text-1) }
+.ac-btn:hover, .ac-btn[aria-pressed="true"] { border-color: var(--ss-edge) }
 .ac-stage { padding: 12px }
 .ac-spec { margin: 0; padding: 12px 14px; background: var(--vp-c-bg); overflow-x: auto; max-height: 340px; font-size: 12.5px }
 .ac-foot { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; padding: 10px 14px 14px; border-top: 1px solid var(--vp-c-divider) }
 .ac-foot p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--vp-c-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
-.ac-open { flex: none; font-size: 13px; font-weight: 600; text-decoration: none }
+.ac-open { flex: none; font-size: 13px; font-weight: 500; text-decoration: none }
 </style>

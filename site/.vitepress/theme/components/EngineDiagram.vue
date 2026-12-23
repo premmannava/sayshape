@@ -46,7 +46,7 @@ svg { width: 100%; height: auto; display: block; font-family: var(--vp-font-fami
 .ed-box { fill: var(--vp-c-bg); stroke: var(--vp-c-border); stroke-width: 1.2 }
 .ed-end { fill: var(--vp-c-bg-soft) }
 .ed-state { stroke: var(--vp-c-brand-1) }
-.ed-name { fill: var(--vp-c-text-1); font-size: 14px; font-weight: 600 }
+.ed-name { fill: var(--vp-c-text-1); font-size: 14px; font-weight: 500 }
 .ed-note { fill: var(--vp-c-text-2); font-size: 12px }
 .ed-line { stroke: var(--vp-c-text-3); stroke-width: 1.4; fill: none }
 .ed-loop { stroke: var(--vp-c-brand-1) }

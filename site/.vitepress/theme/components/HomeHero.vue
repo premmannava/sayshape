@@ -170,7 +170,7 @@ onBeforeUnmount(() => { run.cancelled = true; });
     <div ref="stage" class="hh-stage" :style="reserve ? { minHeight: `${reserve}px` } : undefined">
       <div class="sayshape-canvas-wrap"><canvas ref="canvas" aria-label="The AI's answer: each person's share of the dinner bill, with a tip slider and a drinks switch per person, drawn by SayShape"></canvas></div>
       <span class="hh-cursor" :class="{ on: cursor.on, pressing: cursor.pressing }" :style="{ transform: `translate(${cursor.x}px, ${cursor.y}px)` }" aria-hidden="true">
-        <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2l17 11-7.5 1.6L15 22.5l-3.4 1.5-3.6-8.1L2 21z" fill="#171B32" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" /></svg>
+        <svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2l17 11-7.5 1.6L15 22.5l-3.4 1.5-3.6-8.1L2 21z" fill="#030303" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" /></svg>
       </span>
     </div>
     </div>
@@ -178,13 +178,13 @@ onBeforeUnmount(() => { run.cancelled = true; });
 </template>
 
 <style scoped>
-.hh { display: flex; flex-direction: column; border-radius: 24px; background: var(--vp-c-bg-alt); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift); overflow: hidden }
+.hh { display: flex; flex-direction: column; border-radius: var(--ss-radius); background: var(--ss-card); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift); overflow: hidden }
 .hh-body { display: flex; flex-direction: column; padding: clamp(16px, 2.2vw, 28px) }
 .hh-ask { display: flex; justify-content: flex-end; margin: 0 0 20px; padding-left: 15% }
-.hh-ask span { padding: 12px 18px; border-radius: 20px 20px 6px 20px; background: var(--vp-button-brand-bg); color: var(--vp-button-brand-text); font-size: 15px; line-height: 1.45 }
-.hh-stage { position: relative; border-radius: 20px; background: var(--sayshape-panel); padding: clamp(8px, 1.6vw, 20px); box-shadow: 0 0 0 1px var(--vp-c-divider), 0 20px 40px -32px var(--ss-shadow) }
+.hh-ask span { padding: 12px 18px; border-radius: 18px 18px 6px 18px; background: var(--vp-c-bg-elv); box-shadow: inset 0 0 0 1px var(--vp-c-border); color: var(--vp-c-text-1); font-size: 15px; line-height: 1.45 }
+.hh-stage { position: relative; border-radius: 14px; background: var(--sayshape-panel); padding: clamp(8px, 1.6vw, 20px); box-shadow: 0 0 0 1px var(--vp-c-divider) }
 .hh-stage canvas { display: block }
-.hh-stage canvas:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; border-radius: 6px }
+.hh-stage canvas:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 4px; border-radius: 6px }
 .hh-cursor { position: absolute; left: 0; top: 0; margin: -4px 0 0 -6px; z-index: 2; pointer-events: none; opacity: 0; transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.2s }
 .hh-cursor.pressing { transition: transform 0.05s linear, opacity 0.2s }
 .hh-cursor.on { opacity: 1 }
@@ -193,8 +193,7 @@ onBeforeUnmount(() => { run.cancelled = true; });
 @media (max-width: 560px) {
   .hh-ask { padding-left: 8%; margin-bottom: 14px }
   .hh-ask span { font-size: 15px; padding: 10px 14px }
-  .hh-stage { border-radius: 16px }
-  .hh { border-radius: 18px }
+  .hh-stage { border-radius: 12px }
   .hh-body { padding: 12px }
 }
 @media (prefers-reduced-motion: reduce) {

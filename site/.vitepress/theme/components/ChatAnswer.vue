@@ -332,7 +332,7 @@ async function copy(what: "text" | "spec") {
   border: 1.5px solid var(--vp-c-border);
   border-radius: 999px;
   background: var(--ss-card);
-  font: 600 13px var(--vp-font-family-base);
+  font: 500 13px var(--vp-font-family-base);
   color: var(--vp-c-text-1);
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -358,7 +358,7 @@ async function copy(what: "text" | "spec") {
   padding: 0;
   border: 0;
   background: none;
-  font: 600 13px var(--vp-font-family-base);
+  font: 500 13px var(--vp-font-family-base);
   color: var(--vp-c-text-1);
   text-decoration: underline;
   text-decoration-color: var(--vp-c-border);
@@ -372,18 +372,18 @@ async function copy(what: "text" | "spec") {
 .ca-meta { font: 12px var(--vp-font-family-mono); color: var(--vp-c-text-2) }
 .ca-time { display: grid; gap: 7px; max-width: 560px; margin-top: 2px }
 .ca-time-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; font-size: 13px; color: var(--vp-c-text-2) }
-.ca-time-head strong { font: 600 14.5px var(--vp-font-family-base); color: var(--vp-c-text-1) }
+.ca-time-head strong { font: 500 14.5px var(--vp-font-family-base); color: var(--vp-c-text-1) }
 /* One bar for the whole wait, split by stage: the model's thinking is usually most of it. */
 .ca-time-bar { display: flex; gap: 2px; height: 6px }
 .ca-time-bar span { flex: 0 1 0; min-width: 3px; border-radius: 3px }
 .ca-time-key { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--vp-c-text-2) }
 .ca-time-key li { display: inline-flex; align-items: center; gap: 6px }
 .ca-time-key i { width: 8px; height: 8px; border-radius: 2px }
-.ca-time-key b { font-weight: 600; color: var(--vp-c-text-1) }
+.ca-time-key b { font-weight: 500; color: var(--vp-c-text-1) }
 .ca-time .waited { background: var(--vp-c-border) }
 .ca-time .thought { background: var(--vp-c-text-3) }
 .ca-time .wrote { background: var(--chat-fill) }
-.ca-copied { font-weight: 600; color: var(--vp-c-text-1) }
+.ca-copied { font-weight: 500; color: var(--vp-c-text-1) }
 .ca-copied:empty { display: none }
 .ca-rate { display: grid; gap: 8px }
 .ca-rate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--vp-c-text-2) }
@@ -392,7 +392,7 @@ async function copy(what: "text" | "spec") {
 .ca-thumb:hover { border-color: var(--vp-c-text-1); color: var(--vp-c-text-1) }
 .ca-thumb[aria-pressed="true"] { border-color: var(--chat-fill); background: var(--chat-fill); color: var(--chat-on-fill) }
 .ca-thumb:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px }
-.ca-rate-thanks { margin-left: 4px; font-weight: 600; color: var(--vp-c-text-1) }
+.ca-rate-thanks { margin-left: 4px; font-weight: 500; color: var(--vp-c-text-1) }
 .ca-note-form { display: flex; gap: 8px; max-width: 560px }
 .ca-note-form input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1.5px solid var(--vp-c-border); border-radius: 10px; background: var(--ss-card); font: 14px var(--vp-font-family-base); color: var(--vp-c-text-1) }
 .ca-note-form input:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 1px }
@@ -406,7 +406,7 @@ async function copy(what: "text" | "spec") {
 .ca-spec-head span { font: 500 11px var(--vp-font-family-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--vp-c-text-2) }
 .ca-spec pre { padding: 10px 0; max-height: 420px; overflow: auto; font-size: 12.5px }
 .ca-spec pre:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: -2px }
-.ca-spec .line.error { background: var(--ss-coral-soft); box-shadow: inset 3px 0 0 var(--sayshape-bad) }
+.ca-spec .line.error { background: var(--ss-orange-soft); box-shadow: inset 3px 0 0 var(--sayshape-bad) }
 .ca-spec .line.warning { box-shadow: inset 3px 0 0 var(--sayshape-warn) }
 .ca-problems { margin: 0; padding: 8px 14px 10px; list-style: none; border-top: 1px solid var(--vp-c-divider); font-size: 13px; line-height: 1.5 }
 .ca-problems li { margin: 2px 0 }

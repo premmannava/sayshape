@@ -4,10 +4,10 @@ import DefaultTheme from "vitepress/theme-without-fonts";
 import { useData, type Theme } from "vitepress";
 import { nextTick, onMounted, watch } from "vue";
 import { APPEARANCE_KEY } from "../appearance";
-// All fonts are self-hosted, so no font is fetched from a third party. The engine draws with
-// Instrument Sans and IBM Plex Mono (src/theme.ts); the site's text is Inter (also the Studio
-// theme's face) and its display type is Fraunces. Inter comes in the weights the site uses,
-// and an italic for emphasis in the docs, which is only downloaded where a page has some.
+// All fonts are self-hosted, so no font is fetched from a third party. The site's text and headings are Inter (also
+// the Studio theme's face), in the weights used here and an italic for emphasis in the docs, which is only
+// downloaded where a page has some. Code is IBM Plex Mono. Instrument Sans and Fraunces are not used by the site
+// itself: the engine draws with them in live examples (src/theme.ts, and the serif looks in src/look.ts).
 import "@fontsource/instrument-sans/400.css";
 import "@fontsource/instrument-sans/600.css";
 import "@fontsource/instrument-sans/700.css";
@@ -20,8 +20,6 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/fraunces/500.css";
 import "@fontsource/fraunces/600.css";
-import "@fontsource/fraunces/500-italic.css";
-import "@fontsource/fraunces/600-italic.css";
 import "./style.css";
 import SayShapeLive from "./components/SayShapeLive.vue";
 import Landing from "./components/Landing.vue";
@@ -45,11 +43,17 @@ export default {
     app.component("MarkdownPreview", MarkdownPreview);
   },
   setup() {
-    // The site opens light (config.ts). VitePress saves "auto" when someone picks what their system already
-    // uses, which would lose a choice of dark, so the choice itself is saved instead.
+    // The site opens dark (config.ts). VitePress saves "auto" when someone picks what their system already
+    // uses, which would lose that choice if the system changed, so the choice itself is saved instead.
     const { isDark } = useData();
-    onMounted(() => watch(isDark, (dark) => nextTick(() => {
-      try { localStorage.setItem(APPEARANCE_KEY, dark ? "dark" : "light"); } catch { /* storage is off: nothing to keep */ }
-    })));
+    onMounted(() => {
+      // The browser's own bar follows the page.
+      const bar = () => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark.value ? "#030303" : "#fafafa");
+      bar();
+      watch(isDark, (dark) => nextTick(() => {
+        bar();
+        try { localStorage.setItem(APPEARANCE_KEY, dark ? "dark" : "light"); } catch { /* storage is off: nothing to keep */ }
+      }));
+    });
   },
 } satisfies Theme;

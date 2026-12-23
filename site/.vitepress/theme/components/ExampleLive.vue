@@ -31,6 +31,6 @@ defineExpose({ reset: () => sayshape.value?.setSpec(props.example.spec, { resetS
 </template>
 
 <style scoped>
-.xl { padding: 14px; background-color: var(--vp-c-bg-soft); background-image: radial-gradient(color-mix(in srgb, var(--vp-c-divider) 70%, transparent) 1px, transparent 1px); background-size: 14px 14px }
+.xl { padding: 14px; background-color: var(--sayshape-stage) }
 .xl canvas { display: block; border-radius: 10px }
 </style>

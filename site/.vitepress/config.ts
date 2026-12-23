@@ -36,6 +36,29 @@ const STRUCTURED_DATA = {
   license: "https://opensource.org/licenses/MIT",
 };
 
+/**
+ * Fenced code in the site's own colors: white and greys, with one warm tone for strings. The same colors as the
+ * spec view's --tk-* tokens in theme/style.css.
+ */
+function codeTheme(name: string, type: "light" | "dark", c: { bg: string; ink: string; strong: string; soft: string; muted: string; comment: string; str: string }) {
+  const color = (scope: string[], foreground: string, fontStyle?: string) => ({ scope, settings: { foreground, ...(fontStyle ? { fontStyle } : {}) } });
+  return {
+    name,
+    type,
+    colors: { "editor.background": c.bg, "editor.foreground": c.ink },
+    tokenColors: [
+      color(["comment", "punctuation.definition.comment"], c.comment, "italic"),
+      color(["keyword", "storage", "storage.type", "entity.name.tag"], c.strong, "bold"),
+      color(["keyword.operator", "punctuation"], c.muted),
+      color(["entity.name.function", "support.function", "entity.name.type", "support.type", "support.class"], c.strong),
+      color(["entity.other.attribute-name", "variable.other.property", "support.type.property-name"], c.soft),
+      color(["string", "punctuation.definition.string", "constant.numeric", "constant.language"], c.str),
+    ],
+  };
+}
+const codeLight = codeTheme("sayshape-light", "light", { bg: "#ffffff", ink: "#222222", strong: "#000000", soft: "#4d4d4d", muted: "#5c5c5c", comment: "#6b6b6b", str: "#a63f00" });
+const codeDark = codeTheme("sayshape-dark", "dark", { bg: "#0e0e0e", ink: "#d6d6d6", strong: "#ffffff", soft: "#a8a8a8", muted: "#999999", comment: "#808080", str: "#ffb27a" });
+
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 const docsSidebar: DefaultTheme.SidebarItem[] = [
@@ -120,15 +143,16 @@ export default defineConfig({
   cleanUrls: false,
   // The Markdown preview's sample documents are its data, not pages.
   srcExclude: ["README.md", "**/node_modules/**", "examples/documents/**"],
-  appearance: true,
+  // Dark unless the visitor picks light with the switch in the menu.
+  appearance: "dark",
   sitemap: { hostname: SITE_URL },
   head: [
-    // The site opens light, whatever the visitor's system prefers; the switch in the menu still turns it dark, and
-    // that choice is kept. VitePress starts from the system's setting ("auto") and has no option for this, so it's
-    // changed here, before anything is drawn.
-    ["script", {}, `(()=>{try{const k="${APPEARANCE_KEY}";if(localStorage.getItem(k)!=="dark"){localStorage.setItem(k,"light");document.documentElement.classList.remove("dark")}}catch{}})()`],
+    // The site used to open light and saved "light" for every visitor, chosen or not. That is cleared once, so
+    // they get the dark default too; a choice made with the switch after that is kept (theme/index.ts). This runs
+    // after VitePress's own appearance script and before anything is drawn.
+    ["script", {}, `(()=>{try{const k="${APPEARANCE_KEY}",m=k+"-dark-default";if(!localStorage.getItem(m)){localStorage.setItem(m,"1");if(localStorage.getItem(k)==="light"){localStorage.removeItem(k);document.documentElement.classList.add("dark")}}}catch{}})()`],
     ["link", { rel: "icon", type: "image/svg+xml", href: `${BASE}favicon.svg` }],
-    ["meta", { name: "theme-color", content: "#F9F7F2" }],
+    ["meta", { name: "theme-color", content: "#030303" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: TITLE }],
     // og:title, og:description and og:url are per page, from transformHead below.
@@ -185,7 +209,7 @@ export default defineConfig({
   },
   markdown: {
     languages: [sayShapeGrammar],
-    theme: { light: "github-light", dark: "github-dark" },
+    theme: { light: codeLight, dark: codeDark },
     config(md) {
       md.use(sayShapeLivePlugin);
     },
