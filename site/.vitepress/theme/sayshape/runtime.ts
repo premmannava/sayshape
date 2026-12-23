@@ -21,6 +21,8 @@ function loadFonts(): Promise<unknown> {
 export interface CreateOptions {
   /** Include the scene components: drawings a model makes from its own shapes (experimental, opt-in). */
   scene?: boolean;
+  /** Rules that change state on a timer, and dragging in scenes (experimental, opt-in). */
+  behavior?: boolean;
   /** Warnings from the engine while running. Default: collected silently. */
   onWarning?: (message: string) => void;
   /** Fixed "today" for date pickers, so examples look the same for everyone. */
@@ -49,6 +51,7 @@ export interface SayShapeModules {
   darkTheme: Theme;
   parse: typeof import("@sayshape/index").parse;
   Registry: typeof import("@sayshape/index").Registry;
+  needsFix: typeof import("@sayshape/index").needsFix;
 }
 
 let core: Promise<typeof import("@sayshape/index")> | null = null;
@@ -57,7 +60,7 @@ let sceneMod: Promise<typeof import("@sayshape/components/scene/index")> | null 
 export async function sayShapeModules(): Promise<SayShapeModules> {
   core ??= import("@sayshape/index");
   const m = await core;
-  return { SayShape: m.SayShape, lightTheme: m.defaultTheme(false), darkTheme: m.defaultTheme(true), parse: m.parse, Registry: m.Registry };
+  return { SayShape: m.SayShape, lightTheme: m.defaultTheme(false), darkTheme: m.defaultTheme(true), parse: m.parse, Registry: m.Registry, needsFix: m.needsFix };
 }
 
 export async function createSayShape(canvas: HTMLCanvasElement, opts: CreateOptions = {}): Promise<SayShape> {
@@ -75,6 +78,7 @@ export async function createSayShape(canvas: HTMLCanvasElement, opts: CreateOpti
     today: opts.today ? () => opts.today! : undefined,
     padding: opts.padding === "auto" ? (window.matchMedia("(max-width: 560px)").matches ? 4 : undefined) : opts.padding,
     ...(opts.presets ? { presets: true } : {}),
+    ...(opts.behavior ? { behavior: true } : {}),
     ...(opts.streamPlaceholders ? { streamPlaceholders: true } : {}),
   });
 }

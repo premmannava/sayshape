@@ -30,6 +30,7 @@ import EngineDiagram from "./components/EngineDiagram.vue";
 import Atlas from "./components/Atlas.vue";
 import ElementPage from "./components/ElementPage.vue";
 import Chat from "./components/Chat.vue";
+import MarkdownPreview from "./components/MarkdownPreview.vue";
 
 export default {
   extends: DefaultTheme,
@@ -41,6 +42,7 @@ export default {
     app.component("Atlas", Atlas);
     app.component("ElementPage", ElementPage);
     app.component("Chat", Chat);
+    app.component("MarkdownPreview", MarkdownPreview);
   },
   setup() {
     // The site opens light (config.ts). VitePress saves "auto" when someone picks what their system already
