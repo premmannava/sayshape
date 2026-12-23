@@ -330,11 +330,11 @@ image "Ridgeline trail runners, side view" src="/images/ridgeline.jpg" ratio=4:3
 
 ### `code`
 
-A short piece of code or a command, in a monospaced font on a tinted block.
+A piece of code or a command, in a monospaced font on a tinted block.
 
 | Prop | Type | Description |
 |---|---|---|
-| `"text"` | text, required | The code. Long lines wrap. |
+| `"text"` | text, required | The code, all on one line of the spec: write \n between its lines, and \" for a quote. Long lines wrap. |
 | `title` | string | A header line, e.g. a file name. |
 | `copy` | boolean | A copy button. |
 
@@ -577,7 +577,7 @@ Rows of a list of records, one table-column per field, for things like inventory
 | Prop | Type | Description |
 |---|---|---|
 | `"text"` | text | A title above the table. |
-| `items` | expression, required | The list of records, e.g. items=equipment. At most 200 rows; show a page of a longer list with slice() and pagination. |
+| `items` | expression, required | The list of records, e.g. items=equipment. A longer list shows its first 200 rows; show a page of a longer list with slice() and pagination. |
 | `key` | name | The field that identifies each row, e.g. key=id. Needed for bind=. |
 | `bind` | state | State that holds the selected row's key. Pressing a row sets it. |
 | `sort` | state | State that holds the field to sort by. Pressing a header sets it; missing values sort last. Without it, pressing a header still sorts the rows on screen. |

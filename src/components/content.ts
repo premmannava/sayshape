@@ -3,7 +3,8 @@ import type { TextMeasurer } from "../text";
 import { accentFillOf, sizesOf, type Theme } from "../theme";
 import type { Box, Rect, SayShapeNode, Value } from "../types";
 import { isList, isRecord } from "../data";
-import { balanceText, ellipsize, fitLines, wrapText } from "../text";
+import { checkSyntax, evaluate, formatValue, identifiers, splitTemplate } from "../expr";
+import { balanceText, ellipsize, fitLines, wrapCode, wrapText } from "../text";
 import { fitText } from "./input";
 import { easeOut, paintGhost } from "../ghost";
 import { traceLine } from "./chart";
@@ -1025,11 +1026,26 @@ const CODE_SIZE = 13, CODE_LH = 20, CODE_PAD = 12;
 /** The copy button: a square at the block's top right, and the header line a title takes. */
 const CODE_COPY = 28, CODE_TITLE_SIZE = 12, CODE_TITLE_H = 22;
 
+/**
+ * A code element's words. Code is full of braces of its own, so {…} is worked
+ * out only when it's an expression over names that exist and gives a plain
+ * value ("npm i {pkg}"); any other stays as written.
+ */
+function codeText(p: PropReader): string {
+  return splitTemplate(p.template()).map((part) => {
+    if ("text" in part) return part.text;
+    const asWritten = `{${part.expr}}`;
+    if (checkSyntax(part.expr) !== null || identifiers(part.expr).some((n) => p.scope(n) === undefined)) return asWritten;
+    const r = evaluate(part.expr, p.scope);
+    return r.ok && r.value !== null && !isList(r.value) && !isRecord(r.value) ? formatValue(r.value) : asWritten;
+  }).join("");
+}
+
 export const code: ComponentDef = {
   type: "code",
   category: "content",
-  description: "A short piece of code or a command, in a monospaced font on a tinted block.",
-  text: { description: "The code. Long lines wrap.", required: true },
+  description: "A piece of code or a command, in a monospaced font on a tinted block.",
+  text: { description: "The code, all on one line of the spec: write \\n between its lines, and \\\" for a quote. Long lines wrap.", required: true, code: true },
   props: {
     title: { type: "string", description: "A header line, e.g. a file name." },
     copy: { type: "boolean", default: false, description: "A copy button." },
@@ -1039,7 +1055,7 @@ export const code: ComponentDef = {
     const p = ctx.props(box.node);
     return {
       role: "code",
-      name: p.text(),
+      name: codeText(p),
       description: p.str("title") || undefined,
       parts: p.bool("copy") ? [{ detail: "copy", role: "button" as const, name: "Copy code" }] : undefined,
     };
@@ -1050,7 +1066,7 @@ export const code: ComponentDef = {
     const title = p.str("title");
     // A title takes a header line, with the copy button at its end; with no title the button sits beside the first lines.
     const reserve = p.bool("copy") && !title ? CODE_COPY : 0;
-    const lines = wrapText(p.text(), Math.max(20, box.w - CODE_PAD * 2 - reserve), font, ctx.measure);
+    const lines = wrapCode(codeText(p), Math.max(20, box.w - CODE_PAD * 2 - reserve), font, ctx.measure);
     const head = title ? CODE_TITLE_H : 0;
     box.data = { lines, font, title, head };
     box.h = head + lines.length * CODE_LH + CODE_PAD * 2;
@@ -1090,7 +1106,7 @@ export const code: ComponentDef = {
   press(ctx) {
     // The host puts the text on the clipboard: a canvas can't, and a component never touches the page.
     if (ctx.target.detail !== "copy") return;
-    const text = ctx.props(ctx.target.node).text();
+    const text = codeText(ctx.props(ctx.target.node));
     ctx.run("emit:copy:{__code}", { scope: (n) => (n === "__code" ? text : undefined) });
   },
 };

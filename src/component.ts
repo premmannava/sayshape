@@ -388,7 +388,12 @@ export interface ComponentDef {
   /** One or two sentences. Shown in docs and in the model prompt. */
   description: string;
   /** The positional quoted text, if this component takes one. */
-  text?: { description: string; required?: boolean };
+  text?: {
+    description: string;
+    required?: boolean;
+    /** The text is code, full of braces of its own: the parser doesn't report {…} in it that isn't an expression (the element shows it as written). */
+    code?: boolean;
+  };
   /** How the line is written, for the guide, when its props are unlisted because they aren't written as name=value (a scene's let a={…}). */
   usage?: string;
   props: Record<string, PropDef>;

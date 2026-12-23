@@ -57,6 +57,34 @@ export function wrapText(text: string, maxWidth: number, font: string, m: TextMe
   return out;
 }
 
+/**
+ * Wrap code: every space is kept, indentation included, and a line too long
+ * for the room breaks after a space where it can, its rest under the line's own
+ * indentation (up to half the room).
+ */
+export function wrapCode(text: string, maxWidth: number, font: string, m: TextMeasurer): string[] {
+  const out: string[] = [];
+  for (const source of text.replace(/\t/g, "  ").split("\n")) {
+    let rest = source.trimEnd();
+    let indent = /^ */.exec(rest)![0];
+    while (indent && m.width(indent, font) > maxWidth / 2) indent = indent.slice(1);
+    while (m.width(rest, font) > maxWidth) {
+      let end = 1;
+      while (end < rest.length && m.width(rest.slice(0, end + 1).trimEnd(), font) <= maxWidth) end++;
+      // Back to the last space, but never into the indentation, which would leave an empty line.
+      const start = rest.length - rest.trimStart().length;
+      const space = rest[end] === " " ? end : rest.lastIndexOf(" ", end - 1);
+      if (space > start) end = space;
+      out.push(rest.slice(0, end).trimEnd());
+      const next = indent + rest.slice(end).trimStart();
+      // A character always moves on, however narrow the room.
+      rest = next.length < rest.length ? next : next.trimStart();
+    }
+    out.push(rest);
+  }
+  return out;
+}
+
 /** Headings wrapped onto more lines than this are wrapped as usual: balancing them would cost more than it shows. */
 export const MAX_BALANCED_LINES = 4;
 

@@ -667,7 +667,11 @@ function tokenize(src: string): Tok[] {
     }
     if (c === "'" || c === '"') {
       let j = i + 1, s = "";
-      while (j < src.length && src[j] !== c) { if (src[j] === "\\" && j + 1 < src.length) j++; s += src[j]; j++; }
+      while (j < src.length && src[j] !== c) {
+        // \n is a line break, as in a line's own quoted text; any other character after a backslash is itself.
+        if (src[j] === "\\" && j + 1 < src.length) { j++; s += src[j] === "n" ? "\n" : src[j]; } else s += src[j];
+        j++;
+      }
       if (j >= src.length) throw new ExprError("Unclosed string");
       out.push({ t: "str", v: s, pos: i }); i = j + 1; continue;
     }

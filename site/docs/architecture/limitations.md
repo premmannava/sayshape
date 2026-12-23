@@ -22,7 +22,7 @@ SayShape is an **early prototype, version 0.1**. This page separates what's buil
 - **Forms beyond the basics.** Fields take several lines (`lines=`) and say what's wrong once left (`required=`, `kind=email`, `kind=number`, `error=`), but nothing checks every field at once on submit; hold a submit button back with `disabled={…}`.
 - **Overlays beyond dialogs, menus and tips.** No toasts or sheets. (`tip=` on any element shows a short tooltip.) The popup layer serves a component's own popup (a select's list, a menu's actions), and `dialog` is the one overlay, one open at a time. (`scroll` gives a scrolling area inside a screen, up and down only, without virtualization.)
 - **Typing to search** in a select, and option groups. (A select picks several with `multiple=true`.)
-- **Larger tables**: more than 200 rows, vertical scrolling, sticky headers, editable cells, multi-row selection. (Wide tables already scroll sideways.)
+- **Larger tables**: more than 200 rows at once, vertical scrolling, editable cells, multi-row selection. (Wide tables already scroll sideways.)
 - **More charts**: series from different lists and time axes. Only `kind=scatter` has a numeric x-axis.
 - **Dates and times beyond the basics**: time zones, recurring events, blocks past midnight, other locales. (A date picker picks a range with `range=true`; `schedule` lays out times and dates.)
 - **Packaging**: an npm release and a production model server.
@@ -38,7 +38,7 @@ SayShape is an **early prototype, version 0.1**. This page separates what's buil
 | Data literals | 20 levels deep, 10,000 values |
 | Data from the app (`state.set`) | 20 levels deep, 1,000,000 values (each row and field counts) |
 | `select` options | 200, eight shown at once |
-| `table` | 200 rows and 64 columns; a message instead of more. Columns that don't fit scroll sideways |
+| `table` | 200 rows (the first ones of a longer list, with a line saying so) and 64 columns; a message instead of more columns. Columns that don't fit scroll sideways |
 | `chart` | 200 items, 6 series, 6 pie or donut slices (the rest summed into Other) |
 | `slide` | Laid out at 960 by 540 and scaled; tall content shrinks to 60%, then is cut off with a warning to split the slide. An agenda lists six titles at most, then "and N more" |
 

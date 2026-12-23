@@ -39,7 +39,7 @@
  *   It scrolls with a sideways swipe or Shift and the wheel, by dragging the
  *   rows or the scrollbar, and with the arrow keys, Home and End. The offset
  *   is view state (ctx.view), never app state.
- * - At most MAX_TABLE_ROWS rows and MAX_TABLE_COLUMNS columns; otherwise a
+ * - At most MAX_TABLE_ROWS rows (the first ones of a longer list, saying so) and MAX_TABLE_COLUMNS columns; otherwise a
  *   message replaces the table.
  */
 import type { PartSemantics } from "../a11y/semantics";
@@ -51,6 +51,7 @@ import type { TextMeasurer } from "../text";
 import { fitLines, wrapText } from "../text";
 import type { Theme } from "../theme";
 import type { Box, SayShapeNode, Value } from "../types";
+import { fitText } from "./input";
 import { chevron, fillTint, onProp, partBox, runOn, themeFont, toneColor, type Tone } from "./util";
 import { EMPTY_CELL, FORMAT_NAMES, formatValue, isNumericFormat, needsCents, type FormatName } from "./formats";
 import { dressColumns, FOLD_OVER, FOLD_SHOWN, statusTone, type Written } from "./table-dress";
@@ -83,6 +84,7 @@ const MIN_BAR_TRACK = 24;
 const FADE_W = 28;
 type Align = (typeof ALIGNS)[number];
 const LOCALE = "en-US";
+const count = (n: number) => n.toLocaleString(LOCALE);
 /** Text columns shrink to this before the table scrolls instead (numbers never shrink): enough for a short name, not "Ac…". */
 const MIN_TEXT_COLUMN = 96;
 /** Room for the sort arrow beside a header. */
@@ -211,6 +213,8 @@ export type TableGeometry = {
    * laid out in hidden, for screen readers and copied text. Once open, every row
    * is drawn and the same line says Show fewer (open, hidden empty).
    */
+  /** More than MAX_TABLE_ROWS rows, with the first ones all drawn: words saying so, on Show fewer's line or one of their own. */
+  cut?: { label: string; rect: Rect };
   fold?: { total: number; label: string; rect: Rect; hidden: TableRow[]; open?: boolean };
 };
 
@@ -486,10 +490,9 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   const raw = loading ? undefined : ctx.isLeftOut ? new PropReader(box.node, actualScope(p.scope)).expr("items") : p.expr("items");
   if (!loading && p.has("items") && !isList(raw)) warn(`items is not a list. Use a list of records, like items=equipment`);
   const items: readonly Value[] = isList(raw) ? raw : [];
-  if (items.length > MAX_TABLE_ROWS) {
-    warn(`${items.length} rows is more than the ${MAX_TABLE_ROWS} a table shows. Show a page with slice() and pagination`);
-    return say(`Too many rows to show: ${items.length}, at most ${MAX_TABLE_ROWS}`);
-  }
+  // A longer list shows its first rows, once sorted, and says so under them; totals still count every row.
+  const cutOff = items.length > MAX_TABLE_ROWS;
+  if (cutOff) warn(`${items.length} rows is more than the ${MAX_TABLE_ROWS} a table shows, so it shows the first ${MAX_TABLE_ROWS}. Show a page with slice() and pagination to reach the rest`);
 
   // Dressing: what the columns don't say, from what they hold (table-dress.ts).
   if (!loading && p.bool("dress", true)) specs = dressColumns(specs, items, p.text());
@@ -504,7 +507,8 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     ? (viewField !== undefined && specs.some((c) => c.field === viewField) ? viewField : null)
     : sortedBy(p, (name) => specs.some((c) => c.field === name));
   const direction = auto ? (sortView?.[VIEW_SORT_DIRECTION] === -1 ? "desc" : "asc") : sortDirection(p);
-  const order = sortedOrder(items, sortField, direction, auto, sortField !== null && readAmount(sortField));
+  const everyRow = sortedOrder(items, sortField, direction, auto, sortField !== null && readAmount(sortField));
+  const order = cutOff ? everyRow.slice(0, MAX_TABLE_ROWS) : everyRow;
   // Room for a header's arrow. A table sorting by itself shows one only on its sorted column, so only that one
   // makes room: unsorted, it's laid out as a table without sorting is.
   const arrowRoom = specs.map((c) => (sortable && (!auto || c.field === sortField) ? ARROW : 0));
@@ -568,7 +572,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   const totalTexts = totalLabel === null ? null : specs.map((c, ci) => {
     if (ci === 0) return totalLabel;
     if (!isNumericFormat(c.format) || c.format === "percent") return "";
-    const vals = numbers.filter((_, r) => !out[r]).map((row) => row[ci]).filter((n): n is number => n !== undefined);
+    const vals = everyRow.filter((i) => !ctx.isLeftOut?.(items[i]!)).map((i) => valueAt(items[i], c.field)).filter((n): n is number => typeof n === "number");
     return vals.length ? cellText(vals.reduce((a, b) => a + b, 0), c.format, cents[ci]).text : "";
   });
 
@@ -741,9 +745,11 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   }
   const emptyH = items.length ? 0 : rowH * 1.5;
   const frame = { x: 0, y: top, w: box.w, h: headerH + rowsH + emptyH + strip };
+  // The first 200 of more: said beside Show fewer, or on a line of its own on a table that doesn't fold.
+  const cut = cutOff && !folds ? { label: `First ${count(MAX_TABLE_ROWS)} of ${count(items.length)} rows` } : undefined;
   const foldRect = { x: 0, y: frame.y + frame.h, w: box.w, h: cellLH + 2 * t.space.sm };
   const fold = folds
-    ? { total: items.length, label: `Show all ${items.length}`, rect: foldRect, hidden: rows.slice(FOLD_SHOWN) }
+    ? { total: items.length, label: cutOff ? `Show ${count(MAX_TABLE_ROWS)} of ${count(items.length)}` : `Show all ${items.length}`, rect: foldRect, hidden: rows.slice(FOLD_SHOWN) }
     : unfolded ? { total: items.length, label: "Show fewer", rect: foldRect, hidden: [], open: true } : undefined;
   return {
     ...base,
@@ -751,6 +757,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     columns,
     rows: fold && !fold.open ? rows.slice(0, FOLD_SHOWN) : rows,
     ...(fold ? { fold } : {}),
+    ...(cut ? { cut: { ...cut, rect: foldRect } } : {}),
     ...(totals ? { totals } : {}),
     empty: items.length ? undefined : isList(raw) ? "Nothing to show" : "No data",
     sortable,
@@ -1142,6 +1149,19 @@ function paintTable(box: Box, ctx: PaintContext): void {
 
   if (s) paintScroll(box, ctx, d, s, sx);
   if (d.fold) paintShowAll(box, ctx, d, d.fold);
+  if (d.cut) paintCut(box, ctx, d, d.cut);
+}
+
+/** "First 200 of 1,250 rows": quiet words under the frame, at its right end when Show fewer is on the same line. */
+function paintCut(box: Box, ctx: PaintContext, d: TableGeometry, cut: NonNullable<TableGeometry["cut"]>): void {
+  const { g, theme } = ctx;
+  g.font = ctx.font(400, theme.text.caption);
+  g.fillStyle = theme.colors.muted;
+  g.textBaseline = "middle";
+  g.textAlign = d.fold ? "right" : "left";
+  const used = d.fold ? g.measureText(d.fold.label).width + d.pad * 2 : 0;
+  const x = box.x + (d.fold ? cut.rect.w - d.pad : d.pad);
+  g.fillText(fitText(g, cut.label, Math.max(0, cut.rect.w - 2 * d.pad - used)), x, box.y + cut.rect.y + cut.rect.h / 2);
 }
 
 /** A long table's Show all: a quiet line under the frame, pressable on its own. */
@@ -1320,7 +1340,7 @@ export const table: ComponentDef = {
     "Rows of a list of records, one table-column per field, for things like inventory, orders or expenses. Pressing a header sorts by it (again reverses, a third time restores the order); with bind= and key=, pressing a row selects it; columns too wide for the space scroll sideways, the first one staying in view.",
   text: { description: "A title above the table." },
   props: {
-    items: { type: "expression", required: true, description: `The list of records, e.g. items=equipment. At most ${MAX_TABLE_ROWS} rows; show a page of a longer list with slice() and pagination.` },
+    items: { type: "expression", required: true, description: `The list of records, e.g. items=equipment. A longer list shows its first ${MAX_TABLE_ROWS} rows; show a page of a longer list with slice() and pagination.` },
     key: { type: "name", description: "The field that identifies each row, e.g. key=id. Needed for bind=." },
     bind: { type: "state", description: "State that holds the selected row's key. Pressing a row sets it." },
     sort: { type: "state", description: "State that holds the field to sort by. Pressing a header sets it; missing values sort last. Without it, pressing a header still sorts the rows on screen." },
@@ -1389,13 +1409,13 @@ table items=gear key=id bind=picked sort=by direction=dir
       d.totals.cells.forEach((cell, ci) => parts.push({ detail: `total:${ci}`, within: "total", role: ci === 0 ? "rowheader" : "cell", name: cell.full }));
     }
     if (d.fold) parts.push({ detail: ALL_ROWS, role: "button", name: `${d.fold.label} rows`, expanded: !!d.fold.open, rect: { x: box.x + d.fold.rect.x, y: box.y + d.fold.rect.y, w: d.fold.rect.w, h: d.fold.rect.h } });
-    return { role: "table", name, detail: "table", parts };
+    return { role: "table", name, ...(d.cut ? { description: d.cut.label } : {}), detail: "table", parts };
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
     const geo = tableLayout(box, p, ctx, !!ctx.isLoading?.(box.node));
     box.data = geo;
-    box.h = geo.frame.y + geo.frame.h + (geo.fold?.rect.h ?? 0);
+    box.h = geo.frame.y + geo.frame.h + ((geo.fold ?? geo.cut)?.rect.h ?? 0);
   },
   paint: paintTable,
   // The header is real while rows load; paintTable draws placeholder rows under it.

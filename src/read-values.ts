@@ -9,9 +9,9 @@
 import { daysInMonth, MONTHS } from "./dates";
 
 /** A currency mark (euro, pound, yen, rupee, won, ruble, cent; written as escapes so the packed engine stays ASCII) or code, before or after the number. */
-const CURRENCY = String.raw`(?:[$\u20AC\u00A3\u00A5\u20B9\u20A9\u20BD\u00A2]|[A-Z]{3}\b|[A-Z]{1,2}\$)`;
-/** Digits with a point for decimals and commas between thousands, or plain digits. */
-const DOT_NUMBER = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+`;
+const CURRENCY = String.raw`(?:Rs\.?|[$\u20AC\u00A3\u00A5\u20B9\u20A9\u20BD\u00A2]|[A-Z]{3}\b|[A-Z]{1,2}\$)`;
+/** Digits with a point for decimals and commas between thousands (1,250,000) or lakhs and crores (12,50,000), or plain digits. */
+const DOT_NUMBER = String.raw`(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.\d+)?|\.\d+`;
 /** Digits with a comma for decimals and points or spaces between thousands (num(v, 'comma')). */
 const COMMA_NUMBER = String.raw`(?:\d{1,3}(?:[. ]\d{3})+|\d+)(?:,\d+)?|,\d+`;
 /** A unit after the number: 76 min, 53.2 km, 12 kg/m\u00B2. One word, no digits. */

@@ -8,7 +8,7 @@ One element per line: its type, optional quoted text, then `name=value` props.
 button "Save changes" variant=secondary on=emit:save
 ```
 
-Prop values can be bare (`variant=secondary`), quoted (`label="Water (L)"`) or an expression (`value={price * qty}`). Quotes can be escaped with a backslash. A quoted value is always text, in props and on `state` lines alike: `value="56"` is the text 56, so `{q == '56'}` matches it, and `state zip="02139"` keeps its leading zero. Bare `56`, `true` and `false` are a number and booleans; a boolean prop reads `"false"` as false either way.
+Prop values can be bare (`variant=secondary`), quoted (`label="Water (L)"`) or an expression (`value={price * qty}`). Quotes can be escaped with a backslash, and `\n` is a line break. A quoted value is always text, in props and on `state` lines alike: `value="56"` is the text 56, so `{q == '56'}` matches it, and `state zip="02139"` keeps its leading zero. Bare `56`, `true` and `false` are a number and booleans; a boolean prop reads `"false"` as false either way.
 
 ## Nesting
 
@@ -242,7 +242,7 @@ Reading values, for data from an app that holds numbers and dates as text. Nothi
 
 | Function | Result |
 |---|---|
-| `num('$36,626')`, `num('USD 8309')`, `num('45%')`, `num('53.2 km')`, `num('(1,200)')` | `36626`, `8309`, `45`, `53.2`, `-1200`: a currency mark or code, thousands commas, a percent sign or a unit after the number, and brackets for minus. Blank, or anything else, is blank |
+| `num('$36,626')`, `num('USD 8309')`, `num('45%')`, `num('53.2 km')`, `num('₹1,25,000')`, `num('(1,200)')` | `36626`, `8309`, `45`, `53.2`, `125000`, `-1200`: a currency mark or code, thousands commas (also grouped as lakhs and crores), a percent sign or a unit after the number, and brackets for minus. Blank, or anything else, is blank |
 | `num('12,5', 'comma')` | `12.5`: a decimal comma, with points or spaces between thousands, only when asked. Without `'comma'`, `"12,5"` is blank |
 | `num('2:55', 'time')`, `num('1h 30m', 'time')`, `num('145 min', 'time')` | `175`, `90`, `145`: a length of time in minutes, as hours:minutes, hours and minutes in words (`2h`, `170m`) or a plain number of minutes. Three parts (`1:05:00`) or minutes above 59 after the colon are blank. Without `'time'`, `"2:55"` and `"1h 30m"` are blank and a warning on the line says to use `num(v, 'time')`; totals and charts never read times by themselves |
 | `date('9 Jan 2026')`, `date('Jan 9, 2026')`, `date('2026/8/11')` | `2026-01-09`, `2026-01-09`, `2026-08-11`: dates as `YYYY-MM-DD`, the form every date in SayShape takes |

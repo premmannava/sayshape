@@ -51,7 +51,7 @@ ELEMENTS (prop=type: ! required, a|b one of these, cond/expr an expression, path
 - carousel bind=path! min=number gap=number on=action [holds elements] — Cards side by side, a page at a time, with arrows and dots: a few options to browse, like products, hotels or recipes.
 - text "text" style=display|title|lead|body|caption weight=light|regular|semibold|bold tone=default|muted|accent|good|warn|bad align=left|center|right strike=true|false icon=text rich=true|false — A paragraph or heading that wraps to the available width.
 - image "text" src=text! ratio=16:9|4:3|3:2|1:1|2:3|3:4 fit=cover|contain caption=text — A picture, such as a product photo.
-- code "text" title=text copy=true|false — A short piece of code or a command, in a monospaced font on a tinted block.
+- code "text" title=text copy=true|false — A piece of code or a command, in a monospaced font on a tinted block.
 - badge "text" tone=accent|good|warn|bad|muted variant=soft|solid|outline icon=text dot=true|false — A small rounded label for a status or a short tag, like Shipped or New.
 - avatar "text" detail=text size=sm|md|lg tone=accent|good|warn|bad|muted name=true|false — A person's initials in a circle, with their name and an optional detail line beside it.
 - callout "text" detail=text tone=info|accent|good|warn|bad icon=true|false action=text on=action — The one thing to notice in an answer: a key finding, a warning or a next step.
