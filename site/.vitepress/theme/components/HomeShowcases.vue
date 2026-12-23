@@ -88,19 +88,19 @@ async function onKey(e: KeyboardEvent, i: number) {
 <style scoped>
 .gx-bar { margin-bottom: 28px; overflow-x: auto; scrollbar-width: none }
 .gx-bar::-webkit-scrollbar { display: none }
-.gx-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--vp-c-bg-alt) }
+.gx-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--ss-card); box-shadow: inset 0 0 0 1px var(--vp-c-divider) }
 .gx-tab { flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: none; color: var(--vp-c-text-2); font: 500 15px var(--vp-font-family-base); white-space: nowrap; cursor: pointer }
 .gx-tabs { position: relative }
 .gx-tab { position: relative; z-index: 1; transition: color 0.2s }
 .gx-tab:hover { color: var(--vp-c-text-1) }
-.gx-pill { position: absolute; left: 0; top: 0; border-radius: inherit; background: var(--ss-card); box-shadow: 0 1px 2px var(--ss-shadow); transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.35s cubic-bezier(0.3, 0.7, 0.2, 1) }
+.gx-pill { position: absolute; left: 0; top: 0; border-radius: inherit; background: var(--vp-c-text-1); transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.35s cubic-bezier(0.3, 0.7, 0.2, 1) }
 .gx-tabs.sliding .gx-tab[aria-selected="true"] { background: none; box-shadow: none }
-.gx-tab[aria-selected="true"] { background: var(--ss-card); color: var(--vp-c-text-1); box-shadow: 0 1px 2px var(--ss-shadow) }
-.gx-tab:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px }
+.gx-tab[aria-selected="true"] { background: var(--vp-c-text-1); color: var(--ss-on-ink) }
+.gx-tab:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 2px }
 
-.gx-panel { border-radius: 24px; background: var(--vp-c-bg-alt); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift); overflow: hidden; padding: clamp(16px, 2.4vw, 32px) }
+.gx-panel { border-radius: var(--ss-radius); background: var(--ss-card); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift); overflow: hidden; padding: clamp(16px, 2.4vw, 32px) }
 .gx-ask { display: flex; justify-content: flex-end; margin: 0 0 20px; padding-left: 15% }
-.gx-ask span { padding: 12px 18px; border-radius: 20px 20px 6px 20px; background: var(--vp-button-brand-bg); color: var(--vp-button-brand-text); font-size: 15px; line-height: 1.45 }
+.gx-ask span { padding: 12px 18px; border-radius: 18px 18px 6px 18px; background: var(--vp-c-bg-elv); box-shadow: inset 0 0 0 1px var(--vp-c-border); color: var(--vp-c-text-1); font-size: 15px; line-height: 1.45 }
 
 @media (prefers-reduced-motion: reduce) {
   .gx-pill { transition: none }

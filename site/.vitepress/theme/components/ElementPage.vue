@@ -224,7 +224,7 @@ const defaultLabel = (p: Prop) => (p.required ? "required" : p.default === null 
 .ep-crumb { text-decoration: none }
 .ep-titlerow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px }
 .ep-name { margin: 0; font: 500 clamp(44px, 7vw, 72px)/1 var(--vp-font-family-mono); letter-spacing: -0.04em; color: var(--vp-c-text-1) }
-.ep-pill { font-size: 13px; font-weight: 600; border: 1.5px solid var(--ss-rule); border-radius: 999px; padding: 4px 12px }
+.ep-pill { font-size: 13px; font-weight: 500; border: 1.5px solid var(--ss-edge); border-radius: 999px; padding: 4px 12px }
 .ep-pill.quiet { border-color: var(--vp-c-divider); color: var(--vp-c-text-2); font-weight: 500 }
 .ep-desc { margin: 0; max-width: 60ch; font-size: 20px; line-height: 1.5; color: var(--vp-c-text-2); text-wrap: pretty }
 
@@ -241,7 +241,7 @@ const defaultLabel = (p: Prop) => (p.required ? "required" : p.default === null 
   background: var(--vp-c-bg); border: 1.5px solid var(--vp-c-divider); border-radius: 10px; tab-size: 2;
 }
 .ep-textarea:focus { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; border-color: transparent }
-.ep-problems { list-style: none; margin: 12px 18px 18px; padding: 10px 12px; border-radius: 10px; background: var(--ss-mark-soft); font-size: 14px; line-height: 1.5; display: grid; gap: 4px }
+.ep-problems { list-style: none; margin: 12px 18px 18px; padding: 10px 12px; border-radius: 10px; background: var(--ss-orange-soft); font-size: 14px; line-height: 1.5; display: grid; gap: 4px }
 .ep-problems .ln { font: 500 12px var(--vp-font-family-mono); margin-right: 10px; color: var(--sayshape-warn) }
 .ep-problems .error .ln { color: var(--sayshape-bad) }
 .ep-ok { margin: 12px 18px 18px; font-size: 13px; color: var(--vp-c-text-3) }
@@ -262,11 +262,11 @@ const defaultLabel = (p: Prop) => (p.required ? "required" : p.default === null 
 .ep-num { display: flex; align-items: center; border: 1.5px solid var(--vp-c-divider); border-radius: 9px }
 .ep-num button { width: 36px; height: 34px; font-size: 16px; color: var(--vp-c-text-1) }
 .ep-num output { min-width: 40px; text-align: center; font: 14px var(--vp-font-family-mono); color: var(--vp-c-text-1) }
-.ep-typo { margin-left: auto; height: 38px; padding: 0 16px; border: 1.5px dashed var(--sayshape-warn); border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--vp-c-text-1) }
-.ep-typo[aria-pressed="true"] { background: var(--ss-mark-soft) }
+.ep-typo { margin-left: auto; height: 38px; padding: 0 16px; border: 1.5px dashed var(--sayshape-warn); border-radius: 999px; font-weight: 500; font-size: 14px; color: var(--vp-c-text-1) }
+.ep-typo[aria-pressed="true"] { background: var(--ss-orange-soft) }
 
 .ep-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; align-items: start }
-.ep-props h2 { margin: 0 0 4px; font: 600 30px/1.1 var(--sayshape-display); letter-spacing: -0.03em }
+.ep-props h2 { margin: 0 0 4px; font: 500 30px/1.1 var(--vp-font-family-base); letter-spacing: -0.04em }
 .ep-rows { border-top: 1px solid var(--vp-c-divider); margin-top: 12px }
 .ep-row { display: grid; grid-template-columns: 120px 150px minmax(0, 1fr) 90px; gap: 16px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid var(--vp-c-divider) }
 .ep-row .nm { font-size: 15px; font-weight: 500; color: var(--vp-c-brand-1); background: none; padding: 0 }
@@ -285,8 +285,8 @@ const defaultLabel = (p: Prop) => (p.required ? "required" : p.default === null 
 .ep-more { display: grid; gap: 10px }
 .ep-chips { display: flex; flex-wrap: wrap; gap: 6px }
 .ep-chips a { font: 13px var(--vp-font-family-mono); text-decoration: none; color: var(--vp-c-text-1); border: 1.5px solid var(--vp-c-divider); border-radius: 999px; padding: 4px 10px }
-.ep-chips a:hover { border-color: var(--ss-rule) }
-.ep-ref { font-size: 14px; font-weight: 600 }
+.ep-chips a:hover { border-color: var(--ss-edge) }
+.ep-ref { font-size: 14px; font-weight: 500 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 

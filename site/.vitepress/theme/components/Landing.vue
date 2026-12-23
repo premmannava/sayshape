@@ -270,10 +270,10 @@ onBeforeUnmount(() => revealer?.disconnect());
         <h2 id="close-title">Give your AI a way to <em>show</em> you.</h2>
         <p>Free, open source, and set up in one command.</p>
         <div class="actions center">
-          <a class="btn light" :href="href('/chat.html')">Try it live <span aria-hidden="true">→</span></a>
-          <a class="btn ghost" :href="REPO">View on GitHub</a>
+          <a class="btn primary" :href="href('/chat.html')">Try it live <span aria-hidden="true">→</span></a>
+          <a class="btn secondary" :href="REPO">View on GitHub</a>
         </div>
-        <div class="cmd on-dark" role="group" aria-label="Install command">
+        <div class="cmd closing-cmd" role="group" aria-label="Install command">
           <span class="prompt" aria-hidden="true">$</span><code>{{ INSTALL }}</code>
           <button type="button" class="cmd-copy" :aria-label="copied === 'close' ? 'Copied' : 'Copy the install command'" @click="copy('close', INSTALL)">{{ copied === "close" ? "Copied" : "Copy" }}</button>
         </div>
@@ -314,92 +314,95 @@ onBeforeUnmount(() => revealer?.disconnect());
 <style scoped>
 .home { max-width: var(--ss-content); margin: 0 auto; padding: 0 var(--ss-gutter) 40px; overflow-x: clip }
 
-h1, h2 { margin: 0; font-family: var(--sayshape-display); font-weight: 500; color: var(--vp-c-text-1); text-wrap: balance }
-h1 { font-size: clamp(42px, 5vw, 70px); line-height: 1.02; letter-spacing: -0.03em }
-h2 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1.06; letter-spacing: -0.025em }
-h1 em, h2 em, .slogan em { font-style: italic; color: var(--ss-coral) }
-.slogan { margin: 0 0 18px; font-family: var(--sayshape-display); font-size: clamp(20px, 1.8vw, 24px); line-height: 1.3; color: var(--vp-c-text-2) }
-h3 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; color: var(--vp-c-text-1) }
+h1, h2 { margin: 0; font-weight: 500; color: var(--vp-c-text-1); text-wrap: balance }
+h1 { font-size: clamp(42px, 4.9vw, 68px); line-height: 1.04; letter-spacing: -0.045em }
+h2 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1.08; letter-spacing: -0.04em }
+h2 em, .slogan em { font-style: normal }
+/* The slogan is the page's one orange pill. */
+.slogan { align-self: flex-start; display: inline-block; margin: 0 0 22px; padding: 7px 14px; border-radius: 999px; background: var(--ss-orange); color: #000; font-size: 13px; font-weight: 600; line-height: 16px }
+h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; letter-spacing: -0.01em; color: var(--vp-c-text-1) }
 a { color: var(--vp-c-text-1); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px }
 a:hover { text-decoration-color: currentColor }
-a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px; border-radius: 6px }
+a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 3px; border-radius: 6px }
 
-.eyebrow { margin: 0 0 12px; font: 500 15px/1 var(--vp-font-family-base); color: var(--vp-c-text-2) }
+.eyebrow { margin: 0 0 14px; font: 500 14px/1 var(--vp-font-family-base); color: var(--vp-c-text-3) }
 .head { max-width: 720px; margin-bottom: clamp(32px, 4vw, 52px) }
 .sub { margin: 16px 0 0; max-width: 56ch; font-size: 17px; line-height: 1.6; color: var(--vp-c-text-2) }
 
 /* Buttons */
 .actions { display: flex; flex-wrap: wrap; gap: 12px }
-.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 999px; font-size: 16px; font-weight: 600; text-decoration: none; transition: background 0.15s, transform 0.15s, box-shadow 0.15s }
-.btn:hover { transform: translateY(-1px) }
-.btn.primary { background: var(--vp-button-brand-bg); color: var(--vp-button-brand-text); box-shadow: var(--ss-lift-sm) }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 999px; font-size: 15px; font-weight: 500; text-decoration: none; transition: background 0.16s, transform 0.14s, box-shadow 0.16s }
+.btn:active { transform: scale(0.98) }
+.btn.primary { background: var(--vp-button-brand-bg); color: var(--vp-button-brand-text) }
 .btn.primary:hover { background: var(--vp-button-brand-hover-bg) }
 .btn.secondary { background: var(--ss-card); color: var(--vp-c-text-1); box-shadow: inset 0 0 0 1px var(--vp-c-border) }
-.btn.secondary:hover { box-shadow: inset 0 0 0 1px var(--vp-c-text-2) }
+.btn.secondary:hover { box-shadow: inset 0 0 0 1px var(--ss-edge) }
 
 /* Hero */
-.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(40px, 5vw, 80px); align-items: center; padding-top: clamp(40px, 6vw, 88px) }
+.hero { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); gap: clamp(40px, 5vw, 80px); align-items: center; padding-top: clamp(40px, 6vw, 88px) }
+.hero-text { display: flex; flex-direction: column; align-items: flex-start }
+.hero-text h1, .hero-text .cmd { align-self: stretch }
 .lede { margin: 24px 0 0; max-width: 36ch; font-size: clamp(18px, 1.5vw, 20px); line-height: 1.55; color: var(--vp-c-text-2) }
 .hero .actions { margin-top: 36px }
 .hero .cmd { margin-top: 20px }
 
 /* Command boxes */
-.cmd { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 56px; padding: 6px 6px 6px 20px; border-radius: 12px; background: var(--ss-code-bg) }
-.cmd.small { min-height: 46px; max-width: 400px; padding-left: 16px; background: transparent; box-shadow: inset 0 0 0 1px var(--vp-c-divider) }
-.cmd.small code, .cmd.small .prompt { color: var(--vp-c-text-2); font-size: 14px }
-.cmd.small .cmd-copy { min-height: 34px; min-width: 64px; background: var(--vp-c-bg-alt); color: var(--vp-c-text-1); font-size: 13px }
-.cmd.small .cmd-copy:hover { background: var(--vp-c-divider) }
+.cmd { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 52px; padding: 5px 5px 5px 20px; border-radius: 999px; background: var(--vp-code-block-bg); box-shadow: inset 0 0 0 1px var(--vp-c-divider) }
+.cmd.small { min-height: 46px; max-width: 400px; padding-left: 18px; background: transparent }
+.hero-text .cmd.small { align-self: flex-start; width: 100% }
+.cmd.small code, .cmd.small .prompt { font-size: 14px }
+.cmd.small .cmd-copy { min-height: 34px; min-width: 64px; font-size: 13px }
 /* The prompt is drawn, not part of the text, so selecting or copying the command leaves it out. */
-.prompt { flex: none; margin-right: -4px; font: 15px/1.6 var(--vp-font-family-mono); color: var(--ss-code-com); user-select: none }
-.cmd code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: pre; padding: 0; background: none; font: 15px/1.6 var(--vp-font-family-mono); color: var(--ss-code-ink); scrollbar-width: none }
-.cmd-copy { flex: none; min-width: 72px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.1); color: var(--ss-code-ink); font: 500 14px var(--vp-font-family-base); cursor: pointer }
-.cmd-copy:hover { background: rgba(255, 255, 255, 0.18) }
-.cmd-copy:focus-visible { outline: 2px solid #9fc5ff; outline-offset: 2px }
+.prompt { flex: none; margin-right: -4px; font: 15px/1.6 var(--vp-font-family-mono); color: var(--vp-c-text-3); user-select: none }
+.cmd code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: pre; padding: 0; background: none; font: 15px/1.6 var(--vp-font-family-mono); color: var(--vp-c-text-2); scrollbar-width: none }
+.cmd-copy { flex: none; min-width: 72px; min-height: 42px; padding: 0 14px; border: 1px solid var(--vp-c-border); border-radius: 999px; background: var(--ss-card); color: var(--vp-c-text-1); font: 500 14px var(--vp-font-family-base); cursor: pointer }
+.cmd-copy:hover { border-color: var(--ss-edge) }
+.cmd-copy:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 2px }
 
 /* Works with */
 .works { display: flex; align-items: center; justify-content: space-between; gap: 16px 40px; flex-wrap: wrap; margin-top: clamp(64px, 8vw, 104px); padding: 28px 0; border-block: 1px solid var(--vp-c-divider) }
 .works-label { margin: 0; font-size: 14px; color: var(--vp-c-text-2) }
 .works-list { display: flex; flex-wrap: wrap; gap: 12px 36px; margin: 0; padding: 0; list-style: none }
-.works-list li { font-family: var(--sayshape-display); font-size: 20px; font-weight: 600; color: var(--vp-c-text-1); opacity: 0.72; letter-spacing: -0.01em }
+.works-list li { font-size: 18px; font-weight: 500; color: var(--vp-c-text-2); letter-spacing: -0.02em }
 
 /* What it draws, in words */
 .draws { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin: 40px 0 0 }
-.draws dt { font-size: 17px; font-weight: 600; color: var(--vp-c-text-1) }
+.draws dt { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; color: var(--vp-c-text-1) }
 .draws dd { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: var(--vp-c-text-2) }
 .after { margin: 32px 0 0; font-size: 16px }
 .frameworks { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 0; padding: 0; list-style: none }
 .frameworks a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ss-card); box-shadow: inset 0 0 0 1px var(--vp-c-border); font-size: 15px; text-decoration: none }
-.frameworks a:hover { box-shadow: inset 0 0 0 1px var(--vp-c-text-2) }
+.frameworks a:hover { box-shadow: inset 0 0 0 1px var(--ss-edge) }
 
 /* Sections */
 .section { padding-top: clamp(88px, 11vw, 144px) }
 
 /* How it works */
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; counter-reset: none }
-.step { display: flex; flex-direction: column; padding: 28px; border-radius: 20px; background: var(--ss-card); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift-sm) }
-.num { margin-bottom: 16px; font: 500 13px/1 var(--vp-font-family-mono); color: var(--vp-c-text-2) }
+.step { display: flex; flex-direction: column; min-width: 0; padding: 28px; border-radius: var(--ss-radius); background: var(--ss-card); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift-sm) }
+.num { margin-bottom: 16px; font: 500 13px/1 var(--vp-font-family-mono); color: var(--vp-c-text-3) }
 .step p { margin: 8px 0 24px; font-size: 15px; line-height: 1.55; color: var(--vp-c-text-2) }
 .step-art { margin-top: auto; border-radius: 14px; min-height: 168px }
 .step-art.ask { display: flex; align-items: flex-end; justify-content: flex-end; padding: 20px; background: var(--vp-c-bg-alt) }
-.step-art.ask span { padding: 10px 16px; border-radius: 18px 18px 6px 18px; background: var(--ss-card); font-size: 14px; line-height: 1.45; box-shadow: 0 1px 2px var(--ss-shadow) }
+.step-art.ask span { padding: 10px 16px; border-radius: 18px 18px 6px 18px; background: var(--ss-card); font-size: 14px; line-height: 1.45; box-shadow: inset 0 0 0 1px var(--vp-c-border) }
 .step-art.spec { margin-bottom: 0; padding: 16px 18px; overflow-x: auto; background: var(--vp-c-bg-alt); font: 12.5px/1.75 var(--vp-font-family-mono); color: var(--vp-c-text-1) }
 .step-art.spec code { padding: 0; background: none; font: inherit; color: inherit }
 .step-art.spec :deep(.line) { display: block; white-space: pre }
 .step-art.mini { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--vp-c-bg-alt) }
-.mini strong { font-size: 16px }
+.mini strong { font-size: 16px; font-weight: 500 }
 .mini-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
-.mini-stats span { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 10px; background: var(--ss-card); font-size: 22px; font-weight: 600 }
+.mini-stats span { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 10px; background: var(--ss-card); font-size: 22px; font-weight: 500 }
 .mini-stats small { font-size: 12px; font-weight: 500; color: var(--vp-c-text-2) }
-.mini i { align-self: flex-start; padding: 7px 14px; border-radius: 999px; background: var(--vp-button-brand-bg); color: var(--vp-button-brand-text); font-style: normal; font-size: 13px; font-weight: 600 }
+.mini i { align-self: flex-start; padding: 7px 14px; border-radius: 999px; background: var(--vp-button-brand-bg); color: var(--vp-button-brand-text); font-style: normal; font-size: 13px; font-weight: 500 }
 
 /* Why */
 .features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 32px; margin: 0; padding: 0; list-style: none }
-.feature { padding-top: 20px; border-top: 1px solid var(--vp-c-text-1) }
+.feature { padding-top: 20px; border-top: 1px solid var(--vp-c-border) }
 .feature p { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: var(--vp-c-text-2) }
 
 /* Install */
 .install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px }
-.panel { display: flex; flex-direction: column; padding: 32px; border-radius: 20px; background: var(--ss-card); box-shadow: 0 0 0 1px var(--vp-c-divider) }
+.panel { display: flex; flex-direction: column; min-width: 0; padding: 32px; border-radius: var(--ss-radius); background: var(--ss-card); box-shadow: 0 0 0 1px var(--vp-c-divider) }
 .panel p { margin: 8px 0 24px; font-size: 15px; line-height: 1.6; color: var(--vp-c-text-2) }
 .panel .cmd { max-width: none; margin-top: auto }
 .panel .cmd code { font-size: 14px }
@@ -412,12 +415,12 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
 .dev-text h2 { margin-bottom: 20px }
 .dev-text p { margin: 0; max-width: 52ch; font-size: 17px; line-height: 1.6; color: var(--vp-c-text-2) }
 .dev-text p + p { margin-top: 20px }
-.code { border-radius: 18px; overflow: hidden; background: var(--ss-code-bg); box-shadow: var(--ss-lift) }
-.code-bar { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08) }
-.code-lib { flex: 1; min-width: 0; padding: 0; background: none; font: 14px var(--vp-font-family-mono); color: var(--ss-code-ink); white-space: nowrap; overflow-x: auto }
+.code { min-width: 0; border-radius: var(--ss-radius); overflow: hidden; background: var(--vp-code-block-bg); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift) }
+.code-bar { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--vp-c-divider) }
+.code-lib { flex: 1; min-width: 0; padding: 0; background: none; font: 14px var(--vp-font-family-mono); color: var(--vp-c-text-1); white-space: nowrap; overflow-x: auto }
 .code-body { position: relative }
-.code-body pre { margin: 0; padding: 24px 24px 26px; overflow-x: auto; font: 13.5px/1.8 var(--vp-font-family-mono); color: var(--ss-code-ink); white-space: pre }
-.code-body pre:focus-visible { outline: 2px solid #9fc5ff; outline-offset: -2px }
+.code-body pre { margin: 0; padding: 24px 24px 26px; overflow-x: auto; font: 13.5px/1.8 var(--vp-font-family-mono); color: var(--vp-c-text-2); white-space: pre }
+.code-body pre:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: -2px }
 .code-body code { padding: 0; background: none; font: inherit; color: inherit }
 .code-body .cmd-copy { position: absolute; bottom: 10px; right: 10px; min-height: 36px; font-size: 13px }
 
@@ -425,42 +428,31 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
 .faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px clamp(40px, 5vw, 80px); align-items: start }
 .faq-item { border-bottom: 1px solid var(--vp-c-divider) }
 .faq-item:first-child { border-top: 1px solid var(--vp-c-divider) }
-.faq-item summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 0; font-size: 17px; font-weight: 600; cursor: pointer; list-style: none }
+.faq-item summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 0; font-size: 17px; font-weight: 500; letter-spacing: -0.02em; cursor: pointer; list-style: none }
 .faq-item summary::-webkit-details-marker { display: none }
 .faq-item summary::after { content: "+"; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--vp-c-bg-alt); font-size: 18px; font-weight: 400; color: var(--vp-c-text-2); transition: transform 0.2s }
 .faq-item[open] summary::after { transform: rotate(45deg) }
-.faq-item summary:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; border-radius: 4px }
+.faq-item summary:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 4px; border-radius: 4px }
 .faq-item p { margin: 0 0 22px; max-width: 62ch; font-size: 16px; line-height: 1.6; color: var(--vp-c-text-2) }
 
-/* Closing: a navy band, the one dark block on the page. */
-.closing { display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(56px, 7vw, 96px) clamp(24px, 5vw, 64px); border-radius: 28px; background: #171b32; color: #f9f7f2 }
-.closing h2 { max-width: 16ch; color: #f9f7f2; font-size: clamp(36px, 4.6vw, 60px) }
-.closing h2 em { color: #ff8f7a }
-.closing p { margin: 18px 0 0; font-size: 18px; color: #c9c7d3 }
+/* Closing: one lit panel. */
+.closing { display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(56px, 7vw, 104px) clamp(24px, 5vw, 64px); border-radius: var(--ss-radius); background: var(--sayshape-panel); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift) }
+.closing h2 { max-width: 16ch; font-size: clamp(36px, 4.6vw, 60px) }
+.closing h2 em { color: var(--ss-orange-ink) }
+.closing p { margin: 18px 0 0; font-size: 18px; color: var(--vp-c-text-2) }
 .actions.center { justify-content: center; margin-top: 32px }
-.btn.light { background: #f9f7f2; color: #171b32 }
-.btn.light:hover { background: #ffffff }
-.btn.ghost { color: #f9f7f2; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3) }
-.btn.ghost:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7) }
-.closing .btn:focus-visible { outline-color: #9fc5ff }
-.cmd.on-dark { width: 100%; text-align: left; margin-top: 28px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12) }
+.cmd.closing-cmd { width: 100%; text-align: left; margin-top: 28px }
 
 /* Footer */
 .foot { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(40px, 5vw, 80px); margin-top: clamp(72px, 9vw, 112px); padding-top: 40px; border-top: 1px solid var(--vp-c-divider) }
-.foot-logo { margin: 0 0 10px; font-family: var(--sayshape-display); font-size: 24px; font-weight: 600; color: var(--vp-c-text-1) }
-.foot-logo span { color: var(--ss-coral) }
+.foot-logo { margin: 0 0 10px; font-size: 22px; font-weight: 500; letter-spacing: -0.5px; color: var(--vp-c-text-1) }
+.foot-logo span { color: var(--ss-orange) }
 .foot-brand p:not(.foot-logo) { margin: 0; max-width: 36ch; font-size: 14px; line-height: 1.6; color: var(--vp-c-text-2) }
 .foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px }
 .foot-cols div { display: flex; flex-direction: column; gap: 10px }
-.foot-cols h3 { margin-bottom: 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--vp-c-text-2) }
+.foot-cols h3 { margin-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--vp-c-text-3) }
 .foot-cols a { font-size: 15px; font-weight: 400; text-decoration: none; color: var(--vp-c-text-1) }
-.foot-cols a:hover { color: var(--ss-coral-ink) }
-
-/* Dark mode */
-:global(.dark) .cmd:not(.small):not(.on-dark) { background: var(--vp-c-bg-elv); box-shadow: inset 0 0 0 1px var(--vp-c-divider) }
-:global(.dark) .code { background: var(--vp-c-bg-elv); box-shadow: 0 0 0 1px var(--vp-c-divider), var(--ss-lift) }
-:global(.dark) .feature { border-top-color: var(--vp-c-border) }
-:global(.dark) .closing { background: var(--vp-c-bg-elv); box-shadow: 0 0 0 1px var(--vp-c-divider) }
+.foot-cols a:hover { text-decoration: underline }
 
 @media (max-width: 960px) {
   .hero, .dev, .faq, .foot { grid-template-columns: minmax(0, 1fr) }
@@ -477,6 +469,7 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
 @media (max-width: 560px) {
   .hero { padding-top: 24px; gap: 40px }
   h1 { font-size: 40px }
+  .cmd { border-radius: 26px }
   .lede { margin-top: 18px; font-size: 17px }
   .hero .actions { margin-top: 28px }
   .btn { flex: 1 1 auto; justify-content: center }
@@ -490,7 +483,6 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
   .cmd { padding-left: 16px; gap: 8px }
   .cmd code, .prompt { font-size: 14px }
   .code-body pre { padding: 18px 18px 64px; font-size: 12.5px }
-  .closing { border-radius: 20px }
   .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 
@@ -510,10 +502,9 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); ou
 .step, .panel { transition: translate 0.25s ease, box-shadow 0.25s ease }
 .step:hover, .panel:hover { translate: 0 -4px; box-shadow: 0 0 0 1px var(--vp-c-border), var(--ss-lift) }
 
-/* "show" gets a coral underline drawn under it: on load in the hero, when the closing band comes into view. */
-h1 em, h2 em { background: linear-gradient(currentColor, currentColor) no-repeat 0 94% / 100% 0.06em; padding-bottom: 0.04em }
+/* The closing panel's "show" gets an underline, drawn when it comes into view. */
+h2 em { background: linear-gradient(currentColor, currentColor) no-repeat 0 94% / 100% 0.06em; padding-bottom: 0.04em }
 @keyframes underline { from { background-size: 0% 0.06em } to { background-size: 100% 0.06em } }
-h1 em { animation: underline 0.8s 0.7s cubic-bezier(0.6, 0, 0.2, 1) both }
 .reveals .closing em { background-size: 0% 0.06em }
 .reveals .closing.in em { animation: underline 0.8s 0.5s cubic-bezier(0.6, 0, 0.2, 1) both }
 
@@ -535,7 +526,7 @@ h1 em { animation: underline 0.8s 0.7s cubic-bezier(0.6, 0, 0.2, 1) both }
 .reveals .step.in .step-art.mini > :nth-child(3) { animation-delay: 3.1s }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-text > *, h1 em { animation: none }
+  .hero-text > * { animation: none }
   .btn:hover, .step:hover, .panel:hover { transform: none; translate: none }
   .step, .panel { transition: none }
 }

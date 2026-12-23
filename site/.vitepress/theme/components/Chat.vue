@@ -36,7 +36,7 @@ const checkEl = ref<HTMLElement | null>(null);
 /** The visitor's brand color; null until they pick one. */
 const accent = ref<string | null>(null);
 const dark = ref(false);
-const page = shallowRef<PageColors>({ bg: "#f9f7f2", card: "#ffffff" });
+const page = shallowRef<PageColors>({ bg: "#030303", card: "#111111" });
 /** Why nothing can be asked right now (answers off, today's used up, no proxy), if anything. */
 const blocked = ref<Failure | null>(configured ? null : failure("unconfigured"));
 const model = ref(MODEL_LABEL);
@@ -64,7 +64,7 @@ const canSend = computed(() => !blocked.value && !busy.value && !full.value && !
 // ---------------------------------------------------------------- colors
 
 const theme = computed(() => chatTheme(dark.value ? "dark" : "light", accent.value, page.value));
-/** The chat frame takes the brand color once one is picked; until then it's the site's ink and teal. */
+/** The chat frame takes the brand color once one is picked; until then it's the site's ink. */
 const frame = computed(() => {
   const f = frameColors(accent.value, page.value.bg);
   return f ? { "--chat-fill": f.fill, "--chat-on-fill": f.onFill, "--chat-focus": f.fill } : {};
@@ -78,7 +78,7 @@ function readPage() {
   dark.value = isSiteDark();
   const cs = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
-  page.value = { bg: v("--vp-c-bg", dark.value ? "#11131c" : "#f9f7f2"), card: v("--ss-card", dark.value ? "#191c28" : "#ffffff") };
+  page.value = { bg: v("--vp-c-bg", dark.value ? "#030303" : "#fafafa"), card: v("--ss-card", dark.value ? "#111111" : "#ffffff") };
 }
 // ---------------------------------------------------------------- following the answer
 
@@ -380,10 +380,10 @@ const examples = withBase("/examples/");
 
 <style scoped>
 .chat {
-  /* The chat frame's colors: the site's ink and teal until a brand color is picked (see frameColors). */
+  /* The chat frame's colors: the site's ink until a brand color is picked (see frameColors). */
   --chat-fill: var(--vp-c-text-1);
   --chat-on-fill: var(--vp-c-bg);
-  --chat-focus: var(--vp-c-brand-1);
+  --chat-focus: var(--vp-c-text-1);
   --chat-w: 880px;
   display: flex;
   flex-direction: column;
@@ -398,8 +398,8 @@ const examples = withBase("/examples/");
 /* ---------------------------------------------------------------- header: as quiet as possible */
 .chat-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding-bottom: 14px; border-bottom: 1px solid var(--vp-c-divider) }
 .chat-title { flex: 1 1 360px }
-.chat-title h1 { margin: 0; font: 600 clamp(26px, 2.6vw, 34px)/1.1 var(--sayshape-display); letter-spacing: -0.02em }
-.chat-title h1 em { font-style: italic; color: var(--ss-coral) }
+.chat-title h1 { margin: 0; font: 500 clamp(26px, 2.6vw, 34px)/1.1 var(--vp-font-family-base); letter-spacing: -0.04em }
+.chat-title h1 em { font-style: normal; color: var(--vp-c-text-3) }
 .chat-title p { margin: 6px 0 0; max-width: 62ch; font-size: 14.5px; line-height: 1.5; color: var(--vp-c-text-2) }
 .chat-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .chat-color { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 5px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; background: var(--ss-card); font: 500 13px var(--vp-font-family-base); color: var(--vp-c-text-1); cursor: pointer }
@@ -410,7 +410,7 @@ const examples = withBase("/examples/");
 .chat-color input::-webkit-color-swatch { border: 1px solid var(--vp-c-divider); border-radius: 50% }
 .chat-color input::-moz-color-swatch { border: 1px solid var(--vp-c-divider); border-radius: 50% }
 .chat-color code { font: 500 12px var(--vp-font-family-mono); color: var(--vp-c-text-2); background: none; padding: 0 }
-.chat-text-btn { min-height: 34px; padding: 0 4px; border: 0; background: none; font: 600 13px var(--vp-font-family-base); color: var(--vp-c-text-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.chat-text-btn { min-height: 34px; padding: 0 4px; border: 0; background: none; font: 500 13px var(--vp-font-family-base); color: var(--vp-c-text-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 .chat-text-btn:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px; border-radius: 4px }
 
 /* ---------------------------------------------------------------- the thread */
@@ -432,7 +432,7 @@ const examples = withBase("/examples/");
 }
 
 .chat-empty { margin: auto 0; padding: clamp(16px, 6vh, 64px) 0 }
-.chat-empty h2 { margin: 6px 0 10px; font: 600 clamp(28px, 3.4vw, 42px)/1.08 var(--sayshape-display); letter-spacing: -0.02em; text-wrap: balance }
+.chat-empty h2 { margin: 6px 0 10px; font: 500 clamp(28px, 3.4vw, 42px)/1.08 var(--vp-font-family-base); letter-spacing: -0.04em; text-wrap: balance }
 .chat-empty-note { margin: 0 0 18px; max-width: 58ch; font-size: 15.5px; line-height: 1.55; color: var(--vp-c-text-2) }
 .chat-suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none }
 .chat-suggest button {
@@ -453,10 +453,10 @@ const examples = withBase("/examples/");
 .chat-suggest button:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px }
 .chat-suggest button[disabled] { opacity: 0.55; cursor: not-allowed }
 .chat-groups { display: flex; gap: 8px; margin-bottom: 12px }
-.chat-group { min-height: 36px; padding: 0 16px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; background: none; font: 600 13.5px var(--vp-font-family-base); color: var(--vp-c-text-2); cursor: pointer }
+.chat-group { min-height: 36px; padding: 0 16px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; background: none; font: 500 13.5px var(--vp-font-family-base); color: var(--vp-c-text-2); cursor: pointer }
 .chat-group[aria-pressed="true"] { border-color: var(--vp-c-text-1); background: var(--vp-c-text-1); color: var(--vp-c-bg) }
 .chat-group:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px }
-.chat-draw-head { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; font: 600 13.5px var(--vp-font-family-base); color: var(--vp-c-text-1) }
+.chat-draw-head { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; font: 500 13.5px var(--vp-font-family-base); color: var(--vp-c-text-1) }
 .chat-flag { padding: 2px 8px; border: 1px solid var(--vp-c-border); border-radius: 999px; font: 500 10.5px var(--vp-font-family-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--vp-c-text-2) }
 
 /* ---------------------------------------------------------------- the dock: notices, the box, the fine print */
@@ -472,9 +472,9 @@ const examples = withBase("/examples/");
 }
 .chat-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 10px 14px; border-radius: 12px; background: var(--vp-c-bg-alt); font-size: 14px; line-height: 1.5 }
 .chat-notice p { margin: 0; flex: 1 1 100% }
-.chat-notice p:first-of-type:not(:last-of-type) { color: var(--vp-c-text-1); font-weight: 600 }
+.chat-notice p:first-of-type:not(:last-of-type) { color: var(--vp-c-text-1); font-weight: 500 }
 .chat-notice p + p { color: var(--vp-c-text-2) }
-.chat-notice a { color: var(--vp-c-brand-1); font-weight: 600; text-underline-offset: 3px }
+.chat-notice a { color: var(--vp-c-brand-1); font-weight: 500; text-underline-offset: 3px }
 .chat-notice .sayshape-btn { flex: none }
 .chat-notice:has(.sayshape-btn) p { flex: 1 1 260px }
 .chat-dev code { font-size: 12.5px }
@@ -525,7 +525,7 @@ const examples = withBase("/examples/");
 .chat-save { display: flex; align-items: flex-start; justify-content: center; gap: 8px; font-size: 12.5px; line-height: 1.5; color: var(--vp-c-text-2); cursor: pointer }
 .chat-save input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--chat-fill); cursor: pointer }
 .chat-save input:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px }
-.chat-save a { color: var(--vp-c-text-1); font-weight: 600; text-underline-offset: 3px }
+.chat-save a { color: var(--vp-c-text-1); font-weight: 500; text-underline-offset: 3px }
 .chat-fine { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--vp-c-text-2); text-align: center }
 .chat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 

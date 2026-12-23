@@ -63,12 +63,12 @@ const binds = (e: (typeof data.elements)[number]) => e.props.some((p) => p.name 
 <style scoped>
 .atlas { max-width: var(--ss-content); margin: 0 auto; padding: var(--ss-page-top) var(--ss-gutter) var(--ss-page-bottom) }
 .at-head { display: grid; gap: 14px; margin-bottom: 24px }
-.at-head h1 { margin: 0; font: 600 clamp(40px, 5.6vw, 64px)/1 var(--sayshape-display); letter-spacing: -0.03em; text-wrap: balance }
-.at-head h1 em { font-style: italic; color: var(--ss-coral) }
+.at-head h1 { margin: 0; font: 500 clamp(40px, 5.6vw, 64px)/1 var(--vp-font-family-base); letter-spacing: -0.04em; text-wrap: balance }
+.at-head h1 em { font-style: normal; color: var(--vp-c-text-3) }
 .at-lede { margin: 0; max-width: 60ch; font-size: 18px; line-height: 1.5; color: var(--vp-c-text-2) }
 .at-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding-top: 18px; margin-top: 8px; border-top: 1px solid var(--vp-c-divider) }
 .at-chips { display: flex; flex-wrap: wrap; gap: 8px }
-.at-chips button { height: 38px; padding: 0 14px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--vp-c-text-1) }
+.at-chips button { height: 38px; padding: 0 14px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; font-weight: 500; font-size: 14px; color: var(--vp-c-text-1) }
 .at-chips button span { opacity: 0.55; font-weight: 500; margin-left: 4px }
 .at-chips button[aria-pressed="true"] { background: var(--vp-c-text-1); border-color: var(--vp-c-text-1); color: var(--ss-on-ink) }
 .at-search input { width: 260px; max-width: 100%; height: 40px; padding: 0 14px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; background: var(--ss-card); font-size: 14px; color: var(--vp-c-text-1) }
@@ -76,9 +76,9 @@ const binds = (e: (typeof data.elements)[number]) => e.props.some((p) => p.name 
 .at-empty { font-size: 16px; color: var(--vp-c-text-2) }
 .at-section { margin-top: 40px }
 .at-sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 16px }
-.at-sec-head h2 { margin: 0; font: 600 32px/1.1 var(--sayshape-display); letter-spacing: -0.03em }
+.at-sec-head h2 { margin: 0; font: 500 32px/1.1 var(--vp-font-family-base); letter-spacing: -0.04em }
 .at-sec-head p { margin: 0; flex: 1 1 320px; font-size: 15px; color: var(--vp-c-text-2) }
-.at-sec-head a { font-size: 14px; font-weight: 600 }
+.at-sec-head a { font-size: 14px; font-weight: 500 }
 .at-wall { columns: 3 340px; column-gap: 16px }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 @media (max-width: 640px) { .at-search, .at-search input { width: 100% } }
