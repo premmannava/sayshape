@@ -39,7 +39,7 @@
  *   dropped silently.
  */
 import { readFormat } from "../currency";
-import { LAYER_TYPES, layerValues, paintBands, paintLayers, placeLayers, readLayers, type LayerInput } from "./chart-layers";
+import { LAYER_TYPES, layerValues, paintBands, paintLayers, placeLayers, readLayers, rightScale, settleAxes, type LayerInput } from "./chart-layers";
 import { chartSemantics } from "./chart-a11y";
 import { chartShape, clearShape, isShape, lineKey, openShapes, paintShapeButton, shapeButtonSize, shapePopup, SHAPE_DETAIL, SHAPES, type ShapeChoice } from "./chart-shape";
 import { BLOCKS, blockBarThickness, blocksChosen, blocksSource, isBlocksDetail, keyBlocks, layoutBlocks, paintBlocks, pressBlocks, setBlocks } from "./chart-blocks";
@@ -277,7 +277,7 @@ function gridLegend(entries: Array<{ label: string; detail: string; color: numbe
 
 function axisGeometry(
   box: { w: number }, d: SeriesData, series: ChartGeometry["series"], kind: AxisKind, format: Format, title: string, line: number, ctx: Ctx,
-  layerInput: LayerInput | null = null,
+  layersWritten: LayerInput | null = null,
 ): { g: ChartGeometry; h: number } {
   const t: Theme = ctx.theme;
   const m = ctx.measure;
@@ -293,12 +293,17 @@ function axisGeometry(
 
   const ns = series.length;
   // Layers share the scale, so a target above the tallest bar still fits.
-  const values = [...d.slots.flatMap((s) => s.values.flatMap((v) => (v === null ? [] : [v]))), ...layerValues(layerInput)];
+  const own = d.slots.flatMap((s) => s.values.flatMap((v) => (v === null ? [] : [v])));
+  const layerInput = settleAxes(layersWritten, own, format);
+  const values = [...own, ...layerValues(layerInput)];
   const plotH = plotHeight(box.w, t);
   const scale = chartScale(values, kind, Math.max(2, Math.min(6, Math.floor(plotH / 44))));
   const tickText = tickLabels(scale.ticks, scale.step, format);
   const axisW = Math.ceil(Math.max(...tickText.map((s) => m.width(s, labelFont)))) + t.space.sm;
-  const plot: Rect = { x: axisW, y: top + Math.ceil(labelLH / 2), w: Math.max(0, box.w - axisW), h: plotH };
+  const right = rightScale(layerInput, scale.ticks, kind === "bar");
+  const rightText = right ? tickLabels(right.ticks, right.step, right.format) : [];
+  const rightW = right ? Math.ceil(Math.max(...rightText.map((s) => m.width(s, labelFont)))) + t.space.sm : 0;
+  const plot: Rect = { x: axisW, y: top + Math.ceil(labelLH / 2), w: Math.max(0, box.w - axisW - rightW), h: plotH };
   const n = d.slots.length;
   const slotW = plot.w / n;
   // Grouped bars need room for every bar of a slot, with gaps, in 80% of it.
@@ -313,6 +318,8 @@ function axisGeometry(
   // Halves again, so (max - min) can't overflow for values near the largest number.
   const y = (v: number) => plot.y + INSET + (plot.h - 2 * INSET) * (1 - (v / 2 - scale.min / 2) / (scale.max / 2 - scale.min / 2));
   const zeroY = scale.min <= 0 && scale.max >= 0 ? y(0) : null;
+  const rMin = right?.ticks[0] ?? 0, rMax = right?.ticks.at(-1) ?? 1;
+  const yRight = (v: number) => plot.y + INSET + (plot.h - 2 * INSET) * (1 - (v / 2 - rMin / 2) / (rMax / 2 - rMin / 2));
 
   const placed = slotLabels(d.slots.map((s) => s.label), plot, box.w, labelFont, ctx);
   const barW = Math.min(slotW * 0.6, 44);
@@ -360,7 +367,8 @@ function axisGeometry(
   const labelY = plot.y + plot.h + t.space.xs;
   let h = labelY + labelLH * labelRows(placed);
   let legend: LegendItem[] = [];
-  const layers = layerInput ? placeLayers(layerInput, d, slots, y, ns, format, line, ctx.warn) : undefined;
+  const layers = layerInput ? placeLayers(layerInput, d, slots, y, ns, format, line, ctx.warn, right
+    ? { y: yRight, axis: { format: right.format, ticks: right.ticks.map((v, i) => ({ value: v, y: yRight(v), label: rightText[i]! })) } } : undefined) : undefined;
   // A line layer needs naming, so the legend shows with one series too.
   const entries = [...series, ...(layers?.lines ?? []).map((ln) => ({ label: ln.label, color: ln.color }))];
   if (entries.length > 1) {
@@ -1561,11 +1569,16 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
     else s.values.forEach((v, k) => {
       if (v !== null) {
         rows.push({
-          text: (d.series.length > 1 ? d.series[k]!.label : "Value") + ": " + precise(v),
+          text: (d.series.length > 1 || d.layers?.lines.length ? d.series[k]!.label : "Value") + ": " + precise(v),
           color: d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme),
         });
       }
     });
+    // The lines over it, each in its own axis's format.
+    for (const ln of d.layers?.lines ?? []) {
+      const v = ln.values[hover.index];
+      if (v != null) rows.push({ text: `${ln.label}: ${formatter(ln.format, { maximumFractionDigits: 6 }).format(v)}`, color: palette[ln.color % palette.length]! });
+    }
     if (d.kind === "line") {
       g.beginPath();
       const guideX = ctx.tween(box.node, "chart:crosshair", s.cx, 105);

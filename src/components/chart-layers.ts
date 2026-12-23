@@ -16,13 +16,19 @@
 import type { ComponentDef, LayoutContext, PropReader } from "../component";
 import type { SayShapeNode } from "../types";
 import type { ChartGeometry, ChartLayers, Format, PaintCtx, SeriesData } from "./chart-kit";
-import { numberAt, traceLine, valueText } from "./chart-kit";
+import { cleanTick, FORMATS, numberAt, traceLine, valueText } from "./chart-kit";
+import { readFormat } from "../currency";
 import { isList } from "../data";
 import type { Value } from "../types";
 import { TONES, toneColor, toneProp, type Tone } from "./util";
 
 /** The most layers of each sort a chart draws; the rest are left out with a warning. */
 export const MAX_CHART_LAYERS = 4;
+
+const AXES = ["left", "right"] as const;
+const ROUND_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30];
+/** A line this many times smaller or larger than the chart's own numbers would lie flat on their scale. */
+const FAR_APART = 20;
 
 export const LAYER_TYPES = ["chart-line", "chart-rule", "chart-band", "chart-note"] as const;
 
@@ -38,10 +44,12 @@ const leaf = {
 export const chartLine: ComponentDef = {
   ...leaf,
   type: "chart-line",
-  description: "Under a bar or line chart: another field of the same items drawn as a line on top, on the same scale, such as a forecast or last year over this year's bars. Name the chart's own bars in the legend with its labels=, like labels=\"This year\".",
+  description: "Under a bar or line chart: another field of the same items as a line, such as a forecast or last year over this year's bars, or another unit on its own scale, such as margin % over revenue. Name the chart's own bars in the legend with its labels=, like labels=\"This year\".",
   text: { description: "Its name in the legend. Defaults to the field name." },
   props: {
     y: { type: "name", required: true, description: "The field holding each item's number, e.g. y=forecast." },
+    axis: { type: "enum", values: AXES, description: "left (the chart's scale) or right (its own). Default: right for another format, or numbers far from the chart's in size." },
+    format: { type: "enum", values: FORMATS, currency: true, description: "How a right axis reads, like the chart's format=." },
   },
   example: `chart-line "Last year" y=last_year`,
 };
@@ -83,7 +91,7 @@ export const chartNote: ComponentDef = {
 
 /** What a chart's layer lines ask for, read from its children. */
 export interface LayerInput {
-  lines: Array<{ field: string; label: string; values: Array<number | null> }>;
+  lines: Array<{ field: string; label: string; values: Array<number | null>; axis?: "left" | "right"; format?: Format }>;
   rules: Array<{ value: number; label: string }>;
   bands: Array<{ from: number; to: number; label: string; tone: Tone }>;
   notes: Array<{ at: string; label: string }>;
@@ -103,7 +111,10 @@ export function readLayers(
       const field = p.str("y");
       const values = list.map((item) => numberAt(item, field));
       if (!values.some((v) => v !== null)) { warn?.(`chart-line on line ${k.line}: no item has a number in ${field || "y"}, so it isn't drawn. y= names a field of the chart's items, like y=forecast`); continue; }
-      out.lines.push({ field, label: p.text() || field, values });
+      const label = p.text() || field;
+      // "Margin %" says how its numbers read when format= doesn't.
+      const format = p.has("format") ? readFormat(p, FORMATS, "number") : /%/.test(label) ? "percent" : undefined;
+      out.lines.push({ field, label, values, ...(p.has("axis") ? { axis: p.oneOf("axis", AXES, "left") } : {}), ...(format ? { format } : {}) });
     } else if (k.type === "chart-rule") {
       if (out.rules.length >= MAX_CHART_LAYERS) { full("chart-rule lines"); continue; }
       const v = p.expr("y");
@@ -125,27 +136,72 @@ export function readLayers(
   return out.lines.length || out.rules.length || out.bands.length || out.notes.length ? out : null;
 }
 
-/** Every number the layers add, so the chart's scale makes room for them. */
+const numbersOf = (values: ReadonlyArray<number | null>) => values.flatMap((v) => (v === null ? [] : [v]));
+const largest = (values: readonly number[]) => values.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+
+/** Each line with its axis settled: as written, else right for another format or numbers far from the chart's own in size. */
+export function settleAxes(l: LayerInput | null, own: readonly number[], format: Format): LayerInput | null {
+  if (!l) return null;
+  const mine = largest(own);
+  return { ...l, lines: l.lines.map((ln) => {
+    if (ln.axis) return ln;
+    const theirs = largest(numbersOf(ln.values));
+    const far = mine > 0 && theirs > 0 && (theirs * FAR_APART < mine || theirs > mine * FAR_APART);
+    return { ...ln, axis: (ln.format && ln.format !== format) || far ? "right" : "left" };
+  }) };
+}
+
+/**
+ * The right axis: a scale for its lines with as many steps as the left one,
+ * so one set of grid lines serves both, and with its 0 level with the left's
+ * where the numbers allow. Null when no line is on it.
+ */
+export function rightScale(l: LayerInput | null, left: readonly number[], fromZero: boolean): { ticks: number[]; step: number; format: Format } | null {
+  const lines = l?.lines.filter((ln) => ln.axis === "right") ?? [];
+  if (!lines.length) return null;
+  const values = lines.flatMap((ln) => numbersOf(ln.values));
+  const steps = Math.max(1, left.length - 1), zero = left.indexOf(0);
+  let lo = Math.min(...values), hi = Math.max(...values);
+  if (fromZero || lo === hi) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+  if (lo === hi) hi = 1;
+  // Steps below 0 on the left, when the right has the same signs to match.
+  const level = zero >= 0 && (lo >= 0 || zero > 0) && (hi <= 0 || zero < steps) && (fromZero || lo < 0) ? zero : -1;
+  const least = level >= 0 ? Math.max(hi / Math.max(1, steps - level), -lo / Math.max(1, level)) : (hi - lo) / steps;
+  // The smallest round step the values fit: its count is fixed, so finer choices than niceStep's keep the line tall.
+  const unit = 10 ** Math.floor(Math.log10(least));
+  for (const round of ROUND_STEPS) {
+    const step = round * unit;
+    if (step < least * (1 - 1e-9)) continue;
+    const first = level >= 0 ? -level : Math.floor(lo / step + 1e-9);
+    if (first * step <= lo + step * 1e-9 && (first + steps) * step >= hi - step * 1e-9) {
+      return { ticks: Array.from({ length: steps + 1 }, (_, k) => cleanTick((first + k) * step, step)), step, format: lines.find((ln) => ln.format)?.format ?? "number" };
+    }
+  }
+  return { ticks: Array.from({ length: steps + 1 }, (_, k) => lo + ((hi - lo) * k) / steps), step: (hi - lo) / steps, format: lines.find((ln) => ln.format)?.format ?? "number" };
+}
+
+/** Every number the layers add to the left axis, so the chart's scale makes room for them. */
 export function layerValues(l: LayerInput | null): number[] {
   if (!l) return [];
-  return [...l.lines.flatMap((x) => x.values.flatMap((v) => (v === null ? [] : [v]))), ...l.rules.map((r) => r.value), ...l.bands.flatMap((b) => [b.from, b.to])];
+  return [...l.lines.filter((x) => x.axis !== "right").flatMap((x) => x.values.flatMap((v) => (v === null ? [] : [v]))), ...l.rules.map((r) => r.value), ...l.bands.flatMap((b) => [b.from, b.to])];
 }
 
 /** Place the layers on a chart's plot. `first` is the color index after the chart's own series. */
 export function placeLayers(
   l: LayerInput, d: SeriesData, slots: ChartGeometry["slots"], y: (v: number) => number,
-  first: number, format: Format, line: number, warn?: LayoutContext["warn"],
+  first: number, format: Format, line: number, warn?: LayoutContext["warn"], right?: { y: (v: number) => number; axis: NonNullable<ChartLayers["right"]> },
 ): ChartLayers {
   const lines = l.lines.map((ln, i) => {
+    const on = ln.axis === "right" ? right : undefined;
     const runs: Array<Array<{ x: number; y: number }>> = [];
     let run: Array<{ x: number; y: number }> = [];
     slots.forEach((s, k) => {
       const v = ln.values[k] ?? null;
-      if (v !== null) run.push({ x: s.cx, y: y(v) });
+      if (v !== null) run.push({ x: s.cx, y: (on?.y ?? y)(v) });
       else if (run.length) { runs.push(run); run = []; }
     });
     if (run.length) runs.push(run);
-    return { label: ln.label, field: ln.field, color: first + i, runs, values: ln.values };
+    return { label: on ? `${ln.label} (right)` : ln.label, field: ln.field, color: first + i, runs, values: ln.values, format: on?.axis.format ?? format };
   });
   const rules = l.rules.map((r) => ({ y: y(r.value), value: r.value, label: r.label, text: r.label ? `${r.label} ${valueText(r.value, format)}` : valueText(r.value, format) }));
   const bands = l.bands.map((b) => {
@@ -160,7 +216,7 @@ export function placeLayers(
     }
     return [{ x: slots[i]!.cx, index: i, label: n.label }];
   });
-  return { lines, rules, bands, notes };
+  return { lines, rules, bands, notes, ...(right ? { right: right.axis } : {}) };
 }
 
 /** Draw a chart's shaded ranges, behind its bars and lines. Their names go on later, with the other layers. */

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "../src/testing";
 import type { ChartGeometry } from "../src/components/chart-kit";
+import { rightScale } from "../src/components/chart-layers";
 
 const DATA = `state months=[{month: "Apr", revenue: 30000, forecast: 28000}, {month: "May", revenue: 42000, forecast: 40000}, {month: "Jun", revenue: 38000, forecast: 47000}]\n`;
 const chart = (kind: string, layers: string) => `${DATA}chart "Revenue" kind=${kind} items=months x=month y=revenue format=money\n${layers}`;
@@ -144,5 +145,66 @@ describe("chart-band name placement", () => {
       const hit = x < b.x + b.w && x + w > b.x && y > b.y && y < b.y + b.h;
       expect(hit).toBe(false);
     }
+  });
+});
+
+describe("a second axis", () => {
+  const DATA = `state s=[{m: "Jan", revenue: 1200000, margin: 12, cost: 900000}, {m: "Feb", revenue: 1500000, margin: 18, cost: 1000000}, {m: "Mar", revenue: 1100000, margin: 9, cost: 950000}]\n`;
+  const draw = (layers: string, kind = "bar") => render(`${DATA}chart "Revenue" kind=${kind} items=s x=m y=revenue format=money\n${layers}`, { width: 600 });
+  const right = (ui: ReturnType<typeof draw>) => geo(ui).layers!.right;
+
+  it("gives a line in another unit its own scale, on the same grid lines", () => {
+    const ui = draw(`  chart-line "Margin" y=margin axis=right format=percent\n`);
+    expect(ui.diagnostics).toEqual([]);
+    const d = geo(ui), r = right(ui)!;
+    expect(r.ticks.map((t) => t.y)).toEqual(d.ticks.map((t) => t.y));
+    expect(r.ticks.map((t) => t.label)).toEqual(["0%", "5%", "10%", "15%", "20%"]);
+    expect(r.ticks.at(-1)!.value).toBeGreaterThanOrEqual(18);
+    // It uses the plot's height instead of lying along the bottom.
+    const ys = d.layers!.lines[0]!.runs[0]!.map((p) => p.y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(d.plot.h * 0.2);
+    // Its numbers have room beside the plot, and the legend says which side it reads on.
+    expect(d.plot.x + d.plot.w).toBeLessThan(600);
+    expect(d.legend.map((l) => l.label)).toEqual(["Revenue", "Margin (right)"]);
+  });
+
+  it("finds one by itself for another format, or numbers far from the chart's in size", () => {
+    expect(right(draw(`  chart-line "Margin" y=margin format=percent\n`))!.format).toBe("percent");
+    expect(right(draw(`  chart-line "Margin %" y=margin\n`))!.format).toBe("percent");
+    expect(right(draw(`  chart-line "Margin" y=margin\n`))!.format).toBe("number");
+    expect(right(draw(`  chart-line "Cost" y=cost\n`))).toBeUndefined();
+    expect(right(draw(`  chart-line "Margin" y=margin axis=left\n`))).toBeUndefined();
+  });
+
+  it("works over a line chart, and leaves the left scale to the chart's own numbers", () => {
+    const alone = geo(draw("", "line")), d = geo(draw(`  chart-line "Margin" y=margin axis=right\n`, "line"));
+    expect(d.ticks.map((t) => t.value)).toEqual(alone.ticks.map((t) => t.value));
+    const { ticks } = d.layers!.right!;
+    expect(ticks[0]!.value).toBeLessThanOrEqual(9);
+    expect(ticks.at(-1)!.value).toBeGreaterThanOrEqual(18);
+  });
+
+  it("covers its numbers with evenly spaced ticks, level with the left's 0, whatever their size and sign", () => {
+    const layer = (v: number[]) => ({ lines: [{ field: "a", label: "a", values: v, axis: "right" as const }], rules: [], bands: [], notes: [] });
+    for (const left of [[0, 1, 2, 3], [-2, -1, 0, 1, 2], [-1, 0], [10, 20, 30]]) for (const fromZero of [true, false]) {
+      for (const v of [[1, 2], [0.001, 0.0042], [-5, 12], [-3, -1], [7, 7], [0, 0], [-0.2, 1e9], [97.2, 99.9]]) {
+        const { ticks } = rightScale(layer(v), left, fromZero)!;
+        const slack = (ticks[1]! - ticks[0]!) * 1e-8;
+        expect(ticks).toHaveLength(left.length);
+        expect(ticks[0]!).toBeLessThanOrEqual(Math.min(...v) + slack);
+        expect(ticks.at(-1)!).toBeGreaterThanOrEqual(Math.max(...v) - slack);
+        ticks.slice(1).forEach((t, i) => expect(t).toBeGreaterThan(ticks[i]!));
+      }
+    }
+    expect(rightScale(layer([-5, 12]), [-2, -1, 0, 1, 2], true)!.ticks[2]).toBe(0);
+  });
+
+  it("reads each line in its own format to screen readers, in copied text and in the tip", () => {
+    const ui = draw(`  chart-line "Margin" y=margin axis=right format=percent\n`);
+    expect(ui.copyText()).toMatch(/18%/);
+    const box = ui.find("chart").box!, slot = geo(ui).slots[1]!;
+    ui.hover(box.x + slot.cx, box.y + geo(ui).plot.y + geo(ui).plot.h - 20);
+    const texts = ui.drawOps.filter((o) => o.op === "fillText").map((o) => String(o.args[0]));
+    expect(texts).toEqual(expect.arrayContaining(["Margin (right): 18%"]));
   });
 });

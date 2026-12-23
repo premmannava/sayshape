@@ -95,7 +95,9 @@ export interface PieSlice {
 /** Layers written under a bar or line chart (chart-layers.ts), placed on its plot. */
 export interface ChartLayers {
   /** Another field of the same items as a line; color is an index into the series colors. */
-  lines: Array<{ label: string; field: string; color: number; runs: Array<Array<{ x: number; y: number }>>; values: Array<number | null> }>;
+  lines: Array<{ label: string; field: string; color: number; runs: Array<Array<{ x: number; y: number }>>; values: Array<number | null>; format: Format }>;
+  /** A second scale down the right side, for lines in another unit. */
+  right?: { format: Format; ticks: Array<{ value: number; y: number; label: string }> };
   /** A level across the plot; text is its name and value as drawn. */
   rules: Array<{ y: number; value: number; label: string; text: string }>;
   /** A marker at one item. */
@@ -190,7 +192,7 @@ export function niceStep(raw: number): number {
 export const BAR_HEADROOM = 0.4;
 
 /** Clean float noise (0.1 + 0.2) from a tick without toFixed, which fails past 100 digits. */
-function cleanTick(v: number, step: number): number {
+export function cleanTick(v: number, step: number): number {
   if (Math.abs(v) < step * 1e-9) return 0;
   return Number(v.toPrecision(15));
 }
@@ -557,6 +559,10 @@ export function paintAxisGrid(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
     g.fillStyle = c.muted;
     g.fillText(tk.label, px - theme.space.sm, oy + tk.y);
   }
+  // The right axis shares the grid lines: only its numbers are added.
+  g.textAlign = "left";
+  g.fillStyle = c.muted;
+  for (const tk of d.layers?.right?.ticks ?? []) g.fillText(tk.label, px + pw + theme.space.sm, oy + tk.y);
   if (d.zeroY !== null) {
     const zy = Math.round(oy + d.zeroY) + 0.5;
     g.beginPath();
