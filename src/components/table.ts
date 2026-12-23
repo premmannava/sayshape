@@ -54,6 +54,9 @@ import { fitLines, wrapText } from "../text";
 import type { Theme } from "../theme";
 import type { Box, SayShapeNode, Value } from "../types";
 import { fitText } from "./input";
+import { fitRect } from "./media";
+import { drawIcon } from "../icons";
+import { isOpenableUrl } from "../actions";
 import { chevron, fillTint, onProp, partBox, runOn, themeFont, toneColor, type Tone } from "./util";
 import { EMPTY_CELL, FORMAT_NAMES, formatValue, isNumericFormat, needsCents, type FormatName } from "./formats";
 import { dressColumns, FOLD_OVER, FOLD_SHOWN, statusTone, type Written } from "./table-dress";
@@ -71,7 +74,7 @@ export const MAX_TABLE_ROWS = 200;
 export const MAX_TABLE_COLUMNS = 64;
 export { EMPTY_CELL, needsCents };
 
-const FORMATS = FORMAT_NAMES;
+const COLUMN_FORMATS = [...FORMAT_NAMES, "link", "image"] as const;
 const ALIGNS = ["left", "right"] as const;
 type Format = FormatName;
 /** Tones a row's field can name to draw a cell as a badge. */
@@ -138,6 +141,10 @@ export interface TableColumn {
   dressed?: boolean;
   /** Text amounts ("$1,200"), shown as written and sorted by their number. */
   amounts?: boolean;
+  /** The field holding the address its text opens. */
+  link?: string;
+  /** Its values are pictures' addresses. */
+  image?: boolean;
 }
 
 export interface TableCell {
@@ -151,6 +158,10 @@ export interface TableCell {
   sign?: "good" | "bad";
   /** The bar's length as a fraction of its scale, negative to the left of zero. */
   bar?: number;
+  /** The address its text opens (href= or format=link). */
+  link?: string;
+  /** A picture's address, drawn small (format=image). */
+  image?: string;
   /** Text longer than MAX_CELL_LINES lines: folded ("closed", lines cut with "…") or unfolded ("open"); a toggle line under it. */
   more?: "closed" | "open";
 }
@@ -235,6 +246,30 @@ export interface TableScroll {
   max: number;
   /** The scrollbar's strip at the bottom of the frame, relative to the box. */
   bar: Rect;
+}
+
+/** A link's part name, then its item and column. */
+const LINK = "link:";
+/** The side of a cell's picture: about two lines of text. */
+const thumbSize = (t: Theme) => Math.round(t.text.body * 2.6);
+/** An address as people read one: its site and page, without https://, www. or a last slash. */
+const shortAddress = (url: string) => url.replace(/^https:\/\/(?:www\.)?/i, "").replace(/\/$/, "");
+
+/** A small square picture, cropped to fill; a plain tile while it loads, and with a picture sign when it can't be shown. */
+function paintThumb(ctx: PaintContext, src: string, x: number, y: number, size: number): void {
+  const { g, theme } = ctx;
+  const state = ctx.image(src);
+  g.save();
+  ctx.roundRect(x, y, size, size, theme.radius.sm);
+  if (state.status === "ready" && state.image) {
+    g.clip();
+    const r = fitRect(state.image.width || 1, state.image.height || 1, size, size, "cover");
+    g.drawImage(state.image.source, r.sx, r.sy, r.sw, r.sh, x + r.dx, y + r.dy, r.dw, r.dh);
+  } else {
+    fillTint(g, theme.colors.line, 0.6);
+    if (state.status !== "loading") drawIcon(g, "image", x + (size - 16) / 2, y + (size - 16) / 2, 16, theme.colors.muted);
+  }
+  g.restore();
 }
 
 /** Placeholder rows a loading table shows. */
@@ -449,18 +484,21 @@ function longestWord(texts: readonly string[][], textW: readonly number[][], ci:
   return best;
 }
 
-interface ColumnSpec { field: string; label: string; format: Format; align: Align; node: SayShapeNode; tip?: string; tone?: string; bar: boolean; written: Written; dressed?: boolean; amounts?: boolean; status?: boolean; asWritten?: boolean; barDressed?: boolean }
+interface ColumnSpec { field: string; label: string; format: Format; align: Align; node: SayShapeNode; tip?: string; tone?: string; bar: boolean; written: Written; dressed?: boolean; amounts?: boolean; status?: boolean; asWritten?: boolean; barDressed?: boolean; link?: string; image?: boolean }
 
 function readColumns(node: SayShapeNode, ctx: Pick<LayoutContext, "visibleChildren" | "props">): ColumnSpec[] {
   return ctx.visibleChildren(node).filter((c) => c.type === "table-column").map((c) => {
     const p = ctx.props(c);
     const field = p.str("field");
-    const format = readFormat(p, FORMATS, "text");
+    const wanted = readFormat(p, COLUMN_FORMATS, "text");
+    // Links and pictures are text underneath: what's drawn differs, not how the column sorts or is measured.
+    const format = wanted === "link" || wanted === "image" ? "text" : wanted;
+    const link = wanted === "link" ? field : p.str("href", "").trim();
     const tip = p.str("tip", "").trim();
     const tone = p.str("tone", "").trim();
     const leftAligned = format === "text" || format === "date";
     const written: Written = { format: p.has("format"), tone: p.has("tone"), align: p.has("align"), bar: p.has("bar") };
-    return { field, label: p.text(field), format, align: p.oneOf("align", ALIGNS, leftAligned ? "left" : "right"), node: c, bar: p.bool("bar") && isNumericFormat(format), written, ...(tone ? { tone } : {}), ...(tip ? { tip } : {}) };
+    return { field, label: p.text(field), format, align: p.oneOf("align", ALIGNS, leftAligned ? "left" : "right"), node: c, bar: p.bool("bar") && isNumericFormat(format), written, ...(tone ? { tone } : {}), ...(tip ? { tip } : {}), ...(link ? { link } : {}), ...(wanted === "image" ? { image: true } : {}) };
   });
 }
 
@@ -547,13 +585,19 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     badges.push(tones);
     return specs.map((c, ci) => {
       const v = valueAt(item, c.field);
+      if (c.image) {
+        nums.push(undefined);
+        tones.push(undefined);
+        return typeof v === "string" && v.trim() ? "Picture" : EMPTY_CELL;
+      }
       const r = c.asWritten && typeof v === "number" && Number.isInteger(v) ? { text: String(v), incompatible: false } : cellText(v, c.format, cents[ci], c.field);
       if (r.incompatible && isRecord(item)) incompatible++;
       nums.push(isNumericFormat(c.format) && typeof v === "number" ? v : undefined);
       const t = isRecord(item) && c.tone && c.tone !== "sign" ? fieldOf(item, c.tone) : undefined;
       if (c.status) tones.push(typeof v === "string" && r.text !== EMPTY_CELL ? statusTone(v) : undefined);
       else tones.push(typeof t === "string" && (BADGE_TONES as readonly string[]).includes(t) && r.text !== EMPTY_CELL ? (t as Tone) : undefined);
-      return r.text;
+      // An address by itself reads as its site and page, without the https:// in front.
+      return c.link === c.field && typeof v === "string" && isOpenableUrl(v.trim()) ? shortAddress(v.trim()) : r.text;
     });
   });
   if (malformed) warn(`${malformed} items aren't records, so their cells show ${EMPTY_CELL}`);
@@ -580,10 +624,12 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
 
   // Column widths from what they hold.
   const badgeFont = themeFont(t, 600, t.text.caption);
-  const textW = texts.map((row, r) => row.map((s, ci) => (badges[r]![ci] ? m.width(s, badgeFont) + 2 * BADGE_PAD : m.width(s, cellFont))));
+  const thumb = thumbSize(t);
+  const wraps = (c: ColumnSpec) => c.format === "text" && !c.image;
+  const textW = texts.map((row, r) => row.map((s, ci) => (specs[ci]!.image ? thumb : badges[r]![ci] ? m.width(s, badgeFont) + 2 * BADGE_PAD : m.width(s, cellFont))));
   const totalW = totalTexts ? totalTexts.map((s) => m.width(s, themeFont(t, 600, t.text.body))) : [];
-  const isText = specs.map((c) => c.format === "text");
-  const longest = specs.map((c, ci) => (c.format === "text" ? longestWord(texts, textW, ci, cellFont, m, (r) => !!badges[r]![ci]) : 0));
+  const isText = specs.map(wraps);
+  const longest = specs.map((c, ci) => (wraps(c) ? longestWord(texts, textW, ci, cellFont, m, (r) => !!badges[r]![ci]) : 0));
   const headerWord = specs.map((c) => Math.max(0, ...c.label.split(/\s+/).map((w) => m.width(w, headerFont))));
   /** Natural and least widths, and the widths that fit the box (null when even the least don't), for a cell padding. */
   const sized = (pad: number) => {
@@ -593,11 +639,11 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
     // A text column is never narrower than its longest word (up to MAX_SCROLL_TEXT_COLUMN), so
     // wrapping happens between words; when that can't fit, the table scrolls instead of splitting
     // "Healthy" into "Healt / hy". Numbers are never cut short.
-    const wordW = specs.map((c, ci) => (c.format === "text" ? Math.min(MAX_SCROLL_TEXT_COLUMN, Math.max(longest[ci]!, totalW[ci] ?? 0) + 2 * pad) : 0));
+    const wordW = specs.map((c, ci) => (wraps(c) ? Math.min(MAX_SCROLL_TEXT_COLUMN, Math.max(longest[ci]!, totalW[ci] ?? 0) + 2 * pad) : 0));
     // Headers wrap between words, so a column needs only its header's longest word, not the whole
     // label on one line: a number column can be as narrow as its numbers, leaving the room to text.
     const headerWordW = headerWord.map((w, ci) => Math.min(MAX_SCROLL_TEXT_COLUMN, w + 2 * pad + arrowRoom[ci]!));
-    const minimum = specs.map((c, ci) => Math.max(headerWordW[ci]!, c.format === "text" ? Math.max(Math.min(natural[ci]!, MIN_TEXT_COLUMN), wordW[ci]!) : cellW[ci]!));
+    const minimum = specs.map((c, ci) => Math.max(headerWordW[ci]!, wraps(c) ? Math.max(Math.min(natural[ci]!, MIN_TEXT_COLUMN), wordW[ci]!) : cellW[ci]!));
     // Short of room, number columns go first to their snug width (their values, with the header
     // wrapped), so text keeps as much as it can; any room left goes back to them, up to one-line headers.
     let widths: number[] | null;
@@ -631,7 +677,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
   let scrollParts: Omit<TableScroll, "bar"> | undefined;
   if (!widths) {
     // Too wide even squeezed: keep every column readable and scroll sideways instead.
-    const w = specs.map((c, ci) => (c.format === "text" ? Math.max(minimum[ci]!, Math.min(natural[ci]!, MAX_SCROLL_TEXT_COLUMN)) : natural[ci]!));
+    const w = specs.map((c, ci) => (wraps(c) ? Math.max(minimum[ci]!, Math.min(natural[ci]!, MAX_SCROLL_TEXT_COLUMN)) : natural[ci]!));
     // The first column (usually what each row is: a name, a team) stays put, when it can be narrow enough.
     let pinned = 0;
     if (specs.length > 1) {
@@ -695,7 +741,8 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
       const badge = badges[r]![ci], n = numbers[r]![ci], col = columns[ci]!;
       let more: TableCell["more"];
       let lines: string[];
-      if (badge) lines = [fit(full, room - 2 * BADGE_PAD, badgeFont, m)];
+      if (col.image) lines = full === EMPTY_CELL ? [full] : [];
+      else if (badge) lines = [fit(full, room - 2 * BADGE_PAD, badgeFont, m)];
       else if (col.format !== "text") lines = [fit(full, room, cellFont, m)];
       else {
         lines = wrapText(full, room, cellFont, m);
@@ -706,6 +753,10 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
       }
       const cell: TableCell = { full, lines };
       if (more) cell.more = more;
+      if (col.image && !cell.lines.length) cell.image = String(valueAt(items[i], col.field)).trim();
+      const address = col.link ? valueAt(items[i], col.link) : undefined;
+      // Only a whole https address opens; anything else in the field leaves the cell as plain text.
+      if (typeof address === "string" && full !== EMPTY_CELL && isOpenableUrl(address.trim())) cell.link = address.trim();
       if (n !== undefined) cell.n = n;
       if (badge) cell.badge = badge;
       if (col.tone === "sign" && n !== undefined && n !== 0) cell.sign = n > 0 ? "good" : "bad";
@@ -716,7 +767,7 @@ function tableLayout(box: { w: number; node: SayShapeNode }, p: PropReader, ctx:
       return cell;
     });
     // A folded cell has its toggle as one more line under its text.
-    const h = Math.max(rowH, Math.max(1, ...cells.map((c) => c.lines.length + (c.more ? 1 : 0))) * cellLH + 2 * t.space.sm);
+    const h = Math.max(rowH, Math.max(1, ...cells.map((c) => c.lines.length + (c.more ? 1 : 0))) * cellLH + 2 * t.space.sm, ...cells.map((c) => (c.image ? thumb + 2 * t.space.sm : 0)));
     const y = rowY;
     if (r < shownRows) rowY += h;
     return {
@@ -830,7 +881,7 @@ function paintTable(box: Box, ctx: PaintContext): void {
   const { g, theme } = ctx;
   const c = theme.colors;
   const ox = box.x, oy = box.y;
-  const pad = d.pad;
+  const pad = d.pad, thumb = thumbSize(theme);
   g.textBaseline = "middle";
 
   g.font = d.titleFont;
@@ -1078,7 +1129,14 @@ function paintTable(box: Box, ctx: PaintContext): void {
         const right = col.align === "right";
         g.textAlign = right ? "right" : "left";
         // Lines sit centred in the row, so a short cell next to a tall one lines up with its middle.
-        if (cell.bar !== undefined && col.bar) paintBar(ctx, col, cell.bar, x, ry, row.h);
+        // A bar keeps one row's thickness in a taller one (a picture, wrapped text).
+        const barRow = Math.min(row.h, d.cellLH + 2 * theme.space.sm);
+        if (cell.bar !== undefined && col.bar) paintBar(ctx, col, cell.bar, x, ry + (row.h - barRow) / 2, barRow);
+        if (cell.image) {
+          paintThumb(ctx, cell.image, right ? x + col.w - pad - thumb : x + pad, ry + (row.h - thumb) / 2, thumb);
+          if (row.out) g.globalAlpha = base * shown;
+          return;
+        }
         if (cell.badge) {
           // A badge: the tone's own color at low opacity behind its text, like details.
           const color = toneColor(theme, cell.badge);
@@ -1096,16 +1154,24 @@ function paintTable(box: Box, ctx: PaintContext): void {
           return;
         }
         g.fillStyle = cell.full === EMPTY_CELL ? c.muted : cell.sign ? c[cell.sign] : col.tone === "sign" ? c.ink : tone === "negative" ? c.bad : tone === "positive" ? c.good : c.ink;
+        const linkDetail = cell.link ? `${LINK}${row.index}:${ci}` : null;
+        const linkHot = linkDetail !== null && ctx.isHovered(box.node, linkDetail);
+        if (linkDetail) g.fillStyle = c.accent;
         const n = cell.lines.length + (cell.more ? 1 : 0);
         const first = ry + (row.h - n * d.cellLH) / 2;
         cell.lines.forEach((line, li) => {
           const lx = right ? x + col.w - pad : x + pad, ly = first + li * d.cellLH + d.cellLH / 2;
           g.fillText(line, lx, ly);
+          if (linkHot && line) {
+            const w = g.measureText(line).width;
+            g.fillRect(right ? lx - w : lx, Math.round(ly + d.cellLH * 0.36), w, 1);
+          }
           if (row.out && line) {
             const w = g.measureText(line).width;
             g.fillRect(right ? lx - w : lx, Math.round(ly), w, 1);
           }
         });
+        if (linkDetail) hitLink(linkDetail, ci, right ? x + col.w - pad : x + pad, right, first, cell.lines);
         if (cell.more) paintMore(cell.more, row.index, ci, x, first + cell.lines.length * d.cellLH, col.w);
         if (row.out) g.globalAlpha = base * shown;
       });
@@ -1126,6 +1192,18 @@ function paintTable(box: Box, ctx: PaintContext): void {
 
   if (d.totals) paintTotals(box, ctx, d, colX, clipped, visiblePart, !!s);
   if (stuck) paintHeaderRow();
+
+  /** A link's words, pressable on their own (above the row), in the part of the cell that's in sight. */
+  function hitLink(detail: string, ci: number, edge: number, right: boolean, y: number, lines: readonly string[]) {
+    const w = Math.max(0, ...lines.map((l) => g.measureText(l).width));
+    const seen = visiblePart(ci), at = belowHeader(y, lines.length * d!.cellLH);
+    if (!seen || !at) return;
+    const l = Math.max(seen.x, (right ? edge - w : edge) - 4), r = Math.min(seen.x + seen.w, (right ? edge : edge + w) + 4);
+    if (r - l <= 1) return;
+    const part = tablePart(box, l, at.y, r - l, at.h);
+    ctx.addHit(part, { detail });
+    if (ctx.isFocused(box.node, detail)) focusRing(part.x, part.y, part.w, part.h);
+  }
 
   /** A long cell's toggle: a line of accent text under it, pressable on its own (above the row). */
   function paintMore(state: "closed" | "open", item: number, ci: number, x: number, y: number, w: number) {
@@ -1402,6 +1480,7 @@ table items=gear key=id bind=picked sort=by direction=dir
       });
       row.cells.forEach((cell, ci) => {
         parts.push({ detail: `cell:${row.index}:${ci}`, within: rowDetail, role: ci === 0 ? "rowheader" : "cell", name: cell.full });
+        if (cell.link && !hidden.has(row)) parts.push({ detail: `${LINK}${row.index}:${ci}`, within: `cell:${row.index}:${ci}`, role: "link", name: cell.full });
         // The whole text is the cell's name either way; the toggle is for eyes, and named for its column.
         if (cell.more) parts.push({ detail: moreDetail(row.index, ci), within: `cell:${row.index}:${ci}`, role: "button", name: `${MORE_LABEL[cell.more]} of ${d.columns[ci]!.label}`, expanded: cell.more === "open" });
       });
@@ -1512,6 +1591,14 @@ function pressTable(ctx: PressContext): void {
     ctx.relayout?.();
     return;
   }
+  const link = detail.startsWith(LINK) ? /^(\d+):(\d+)$/.exec(detail.slice(LINK.length)) : null;
+  if (link) {
+    const rows = partOf(ctx.target.box)?.table.rows ?? [];
+    const address = rows.find((r) => r.index === Number(link[1]))?.cells[Number(link[2])]?.link;
+    // Handed over as a value, never pasted into the action: data can hold ; or {…}, which mustn't become actions.
+    if (address) ctx.run("open:{__href}", { scope: (n) => (n === "__href" ? address : undefined) });
+    return;
+  }
   const fold = /^more:(\d+):(\d+)$/.exec(detail);
   if (fold) {
     const v = ctx.view(ctx.target.node), k = foldKey(Number(fold[1]), Number(fold[2]));
@@ -1552,7 +1639,8 @@ export const tableColumn: ComponentDef = {
   text: { description: "The header. Defaults to the field name." },
   props: {
     field: { type: "name", required: true, description: "The field of each record to show, e.g. field=price." },
-    format: { type: "enum", values: FORMATS, currency: true, default: "text", description: "text, number (1,200.5), money ($1,200, with cents when an amount has them), a currency's code (EUR: €1,200), percent (42 reads 42%), compact (1.25M) or date (YYYY-MM-DD reads Mar 3, 2026). Number formats show only numbers; other values show —." },
+    format: { type: "enum", values: COLUMN_FORMATS, currency: true, default: "text", description: "text, number (1,200.5), money ($1,200, with cents when an amount has them), a currency's code (EUR: €1,200), percent (42 reads 42%), compact (1.25M), date (YYYY-MM-DD reads Mar 3, 2026), link (an https address people can open) or image (a picture's address, drawn small). Number formats show only numbers; other values show —." },
+    href: { type: "name", description: "A field holding an https address: the cell's text opens it in a new tab, e.g. field=name href=url." },
     align: { type: "enum", values: ALIGNS, description: "left or right. Default: right for numbers, left for text and date." },
     tone: { type: "name", description: "sign (negative bad, positive good) or a row field holding good, warn, bad, accent or muted to draw a badge." },
     bar: { type: "boolean", default: false, description: "A bar behind each number, sized to the column's largest." },

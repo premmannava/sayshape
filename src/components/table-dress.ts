@@ -13,6 +13,8 @@
  *   hold amounts. Quantities, hours and other counts under a "$" title stay numbers.
  * - A status column (named status or stage, or holding only the clear
  *   words below): badges, colored only for those words, neutral for any other.
+ * - Whole https addresses: links people can open, or small pictures where the
+ *   field is named for one (photo, logo) or the addresses end like one (.png).
  * - One main amount column at most gets bars: four or more rows, none negative,
  *   and only when the table has room for them without squeezing its text.
  *
@@ -22,6 +24,7 @@ import { fieldOf, isRecord } from "../data";
 import type { Value } from "../types";
 import { holdsNameNumbers } from "./chart-kit";
 import { currencyIn, isMoney } from "../currency";
+import { isOpenableUrl } from "../actions";
 import { dateText, type FormatName } from "./formats";
 import type { Tone } from "./util";
 
@@ -46,6 +49,10 @@ export interface DressColumn {
   barDressed?: boolean;
   /** Whole numbers that are codes (IDs, years, phone numbers): written exactly as they are, 10421 not 10,421. */
   asWritten?: boolean;
+  /** Its text opens an address: the field that holds it (href=, or its own for format=link). */
+  link?: string;
+  /** The values are pictures' addresses, drawn as small pictures (format=image). */
+  image?: boolean;
 }
 
 /** More rows than this fold to the first FOLD_SHOWN, with Show all under them. */
@@ -122,6 +129,13 @@ const moneyNamed = (s: string): FormatName | null => {
   return currencyIn(s) ?? null;
 };
 
+/** Web addresses, whole and safe to open. */
+const allAddresses = (vals: readonly Value[]) => vals.every((v) => typeof v === "string" && isOpenableUrl(v.trim()));
+/** Fields named for a picture, or addresses that end like one: shown as pictures rather than as links to them. */
+const PICTURE_NAME = /(?:image|img|photo|picture|pic|thumbnail|thumb|avatar|logo|icon)(?:url)?$/;
+const PICTURE_FILE = /\.(?:png|jpe?g|webp|gif|svg|avif)(?:[?#].*)?$/i;
+const holdsPictures = (field: string, vals: readonly Value[]) => PICTURE_NAME.test(field.toLowerCase().replace(/[^a-z]/g, "")) || vals.every((v) => PICTURE_FILE.test(String(v).trim()));
+
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Text amounts: a number with a currency mark, percent or unit around it. */
 const AMOUNT = /^[-+(]?\s*(?:[$\u20AC\u00A3\u00A5\u20B9]|[A-Z]{3}\s)?\s*[-+]?\d[\d,]*(?:\.\d+)?\s*(?:%|[A-Za-z]{1,4}|\))?$/;
@@ -147,6 +161,11 @@ export function dressColumns<C extends DressColumn>(columns: readonly C[], items
     const vals = valuesOf(items, c.field);
     if (!vals.length) return c;
     const d: C = { ...c };
+    if (!c.written.format && c.format === "text" && !c.link && allAddresses(vals)) {
+      if (holdsPictures(c.field, vals)) d.image = true;
+      else d.link = c.field;
+      return d;
+    }
     if (!c.written.format && c.format === "text") {
       if (vals.every((v) => typeof v === "number" && isFinite(v))) {
         if (!codesIn(c.field, vals)) {

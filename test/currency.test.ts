@@ -127,7 +127,7 @@ describe("currencies other than the dollar", () => {
 
   it("says a word that isn't a format or a currency is wrong", () => {
     const p = parse(`state s=${ROWS}\ntable items=s\n  table-column field=amount format=euros\n`, registry);
-    expect(p.diagnostics[0]!.message).toBe(`format should be one of text, number, money, percent, date, compact, or a currency's code like EUR; got "euros"`);
+    expect(p.diagnostics[0]!.message).toBe(`format should be one of text, number, money, percent, date, compact, link, image, or a currency's code like EUR; got "euros"`);
   });
 
   it("reads format=money and money() in the one currency a spec shows", () => {
