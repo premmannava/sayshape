@@ -51,7 +51,7 @@ describe("table specs", () => {
     const msgs = (spec: string) => parse(`${equipment}\n${spec}\n`, registry).diagnostics.map((d) => d.message);
     expect(msgs(`table key=id\n  table-column field=name`)).toEqual([`"table" needs items=`]);
     expect(msgs(`table items=equipment\n  table-column "Name"`)).toEqual([`"table-column" needs field=`]);
-    expect(msgs(`table items=equipment\n  table-column field=price format=euro`)).toEqual([`format should be one of text, number, money, percent, date, compact, or a currency's code like EUR; got "euro"`]);
+    expect(msgs(`table items=equipment\n  table-column field=price format=euro`)).toEqual([`format should be one of text, number, money, percent, date, compact, link, image, or a currency's code like EUR; got "euro"`]);
     expect(msgs(`table items=equipment key="the id"\n  table-column field=name`)[0]).toMatch(/key should be a plain name/);
     expect(msgs(`table items=equipment bind="a b"\n  table-column field=name`)[0]).toMatch(/bind should be a state name or a path/);
     expect(msgs(`table items=equipment color=red\n  table-column field=name`)[0]).toMatch(/"table" has no prop "color"/);
