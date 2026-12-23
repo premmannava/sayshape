@@ -70,6 +70,7 @@ describe("bind= inside each, for every component that binds", () => {
     ["date-picker", `date-picker bind=r.v`, "v", "", "pick"],
     // "last": a row, since the headers (which sort) come first.
     ["table", `table items=rows key=name bind=r.v\n      table-column "Name" field=name`, "v", "", "last"],
+    ["chart", `chart kind=bar items={[{k: "a", n: 1}, {k: "b", n: 2}]} x=k y=n bind=r.v`, "v", "", "last"],
     ["segmented", `segmented bind=r.v options="A,B"`, "v", "A", "last"],
     ["schedule", `schedule items={[{id: "a", start: "09:00", title: "Standup"}]} view=day bind=r.v`, "v", "", "press"],
     ["board", `board items={[{id: "a", stage: "Open", title: "Ticket"}]} stage=stage bind=r.v`, "v", "", "press"],

@@ -39,6 +39,7 @@
  *   dropped silently.
  */
 import { readFormat } from "../currency";
+import { chartMarks, isChosen, markAt, markDetail, markOf, nextMark, paintChosen, paintMarks, PRESS_KINDS, pressMark } from "./chart-press";
 import { LAYER_TYPES, layerValues, paintBands, paintLayers, placeLayers, readLayers, rightScale, settleAxes, type LayerInput } from "./chart-layers";
 import { chartSemantics } from "./chart-a11y";
 import { chartShape, clearShape, isShape, lineKey, openShapes, paintShapeButton, shapeButtonSize, shapePopup, SHAPE_DETAIL, SHAPES, type ShapeChoice } from "./chart-shape";
@@ -52,7 +53,7 @@ import { SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf, PHON
 import { ICON_TAP } from "./input";
 import type { Box, SayShapeNode, Value } from "../types";
 import { easeOut, paintGhost, staggered } from "../ghost";
-import { themeFont } from "./util";
+import { onProp, themeFont } from "./util";
 import { statSizes } from "./content";
 import { CHART_KINDS, paintSankeyHover, sankeyLinkAt, type SankeyGeometry } from "./chart-kinds";
 import {
@@ -896,6 +897,11 @@ function check(props: Readonly<Record<string, string>>): string[] {
   for (const prop of ["values", "highlight"] as const) {
     if (props[prop] !== undefined && kind !== "bar" && kind !== "hbar" && kind !== "stacked") out.push(`${prop}= is for kind=bar, kind=hbar and kind=stacked only, so it was ignored here; remove it, or use one of them`);
   }
+  if (props.bind !== undefined && !PRESS_KINDS.includes(kind as Kind)) {
+    out.push(`bind= lets people press an item on ${PRESS_KINDS.map((k) => `kind=${k}`).join(", ")}, so it was ignored here; remove it, or use one of them`);
+  } else if (props.on !== undefined && props.bind === undefined) {
+    out.push(`on= runs after an item is pressed, which needs bind= naming the state that holds its x value, like bind=picked`);
+  }
   // Expressions are worked out later; only what's written can be checked here.
   if (y === undefined || y.startsWith("{")) return out;
   const fields = fieldsOf(y);
@@ -1081,6 +1087,8 @@ export const chart: ComponentDef = {
     highlight: { type: "string", description: "bar, hbar, stacked: one item's x value, e.g. highlight=\"Mar\"; its bar keeps full color, the others fade." },
     curve: { type: "enum", values: ["straight", "smooth"], default: "straight", description: "line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only." },
     format: { type: "enum", values: FORMATS, currency: true, default: "number", description: "How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number." },
+    bind: { type: "state", description: "State that holds the pressed item's x value (bar, hbar, line, area, stacked, pie, donut); pressing it again clears it. Filter others by it: items={picked ? filter(sales, 'region', picked) : sales}." },
+    on: onProp("after a press"),
   },
   picks: [
     { for: "a target or forecast on bars", write: "chart kind=bar holding chart-rule y=50000" },
@@ -1095,10 +1103,11 @@ export const chart: ComponentDef = {
     { for: "one number across two dimensions, such as retention by cohort or orders by weekday and hour", write: "chart kind=heatmap rows=day x=hour y=orders" },
     { for: "how two numbers relate, such as risk against return", write: "chart kind=scatter x=risk y=return label=name" },
     { for: "parts of a total when there are too many for a pie", write: "chart kind=treemap" },
+    { for: "a pressed bar or slice filters the rest", write: "chart bind=picked" },
     { for: "how amounts flow from sources to where they end up", write: "chart kind=sankey from=source to=target" },
   ],
-  example: `state sales=[{month: "Jan", revenue: 12000, last_year: 10000}, {month: "Feb", revenue: 18000, last_year: 14000}, {month: "Mar", revenue: 15000, last_year: 16000}]
-chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year labels="This year,Last year" format=money`,
+  example: `state sales=[{month: "Jan", revenue: 12000, last_year: 10000}, {month: "Feb", revenue: 18000, last_year: 14000}, {month: "Mar", revenue: 15000, last_year: 16000}] picked=""
+chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year labels="This year,Last year" format=money bind=picked`,
   check,
   children: LAYER_TYPES,
   minWidth: () => 200,
@@ -1168,6 +1177,12 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     if (size && out.g.message) out = draw(undefined);
     else if (size) out.g.shapes = { choices, button: { x: box.w - size - inset, y: 0, w: size, h: size }, barAcross: bars.barAcross };
     if (kind === written) for (const w of held) ctx.warn?.(w);
+    if (p.has("bind") && !blocks && !out.g.message && PRESS_KINDS.includes(out.g.kind)) {
+      const m = chartMarks(out.g, box.w, items, x, p.bound());
+      out.g.marks = m;
+      // The chosen bar keeps its color and the others fade, as with highlight=.
+      if (m.selected >= 0 && (out.g.kind === "bar" || out.g.kind === "hbar" || out.g.kind === "stacked")) out.g.highlight = m.values.flatMap((_, i) => (isChosen(m, i) ? [i] : []));
+    }
     if (blocks && source && !out.g.message && (out.g.kind === "bar" || out.g.kind === "hbar")) {
       const laid = layoutBlocks(out.g, source, view, format, out.h, box.w, ctx, offer);
       out.g.blocks = laid.geometry;
@@ -1180,17 +1195,22 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     // The change-shape button is its own region.
     if (detail === SHAPE_DETAIL || isBlocksDetail(detail)) return { detail };
     // A scatter's dot regions are for the keyboard; the pointer goes to the whole chart's region.
-    if (typeof detail === "string" && detail.startsWith("dot:")) return null;
+    if (typeof detail === "string" && (detail.startsWith("dot:") || markOf(detail) >= 0)) return null;
     const d = box.data as ChartGeometry | undefined;
     const h = d && chartHoverAt(d, x - box.x, y - box.y);
+    const mark = d?.marks ? markAt(d.marks, h?.kind === "slice" ? h.index : -1, x - box.x, y - box.y) : -1;
+    if (mark >= 0) return { detail: markDetail(mark) };
     return h ? { detail: h.kind + ":" + h.index } : null;
   },
-  // The plain arrow: the hover highlight and tooltip already show which mark is under it.
-  cursor: (t) => (t.detail === SHAPE_DETAIL || isBlocksDetail(t.detail) ? "pointer" : "default"),
-  // Only the change-shape button and blocks press; bars, lines and slices only show their tips.
+  // The plain arrow where nothing is pressed: the hover highlight and tooltip already show which mark is under it.
+  cursor: (t) => (t.detail === SHAPE_DETAIL || isBlocksDetail(t.detail) || markOf(t.detail) >= 0 ? "pointer" : "default"),
+  // The change-shape button and blocks press; bars, lines and slices only with bind=, else they just show their tips.
   press(ctx) {
-    if (ctx.target.detail === SHAPE_DETAIL) openShapes(ctx);
-    const bg = (ctx.target.box.data as ChartGeometry | undefined)?.blocks;
+    if (ctx.target.detail === SHAPE_DETAIL) return void openShapes(ctx);
+    const d = ctx.target.box.data as ChartGeometry | undefined;
+    const mark = markOf(ctx.target.detail);
+    if (d?.marks && mark >= 0) return pressMark(ctx, d.marks, mark);
+    const bg = d?.blocks;
     if (bg) pressBlocks(ctx, bg);
   },
   popup: shapePopup,
@@ -1200,6 +1220,14 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     }
     const d = ctx.target.box.data as ChartGeometry | undefined;
     if (d?.blocks && keyBlocks(ctx, d.blocks, key)) return true;
+    const mark = markOf(ctx.target.detail);
+    if (d?.marks && mark >= 0) {
+      const to = nextMark(d.marks, mark, key);
+      if (to === null) return false;
+      ctx.view(ctx.target.node).point = to;
+      ctx.focusPart?.(markDetail(to));
+      return true;
+    }
     // Scatter only: the arrow keys move from dot to dot in x order, Home and End to the ends.
     const detail = ctx.target.detail;
     if (!d || d.kind !== "scatter" || !d.slots.length || typeof detail !== "string" || !detail.startsWith("dot:")) return false;
@@ -1242,6 +1270,8 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     const turn = d.shapes ? ctx.view(box.node).shapeTurn : undefined;
     const reveal = turn ? Math.min(ctx.reveal(box.node), ctx.progress(box, `shape:${turn}`, REVEAL_MS, "linear")) : ctx.reveal(box.node);
     paintShapeButton(box, ctx, d);
+    paintChosen(box, ctx, d);
+    if (d.marks) paintMarks(box, ctx, d.marks);
     const fade = easeOut(reveal * 2.5);
     const base = g.globalAlpha;
 
@@ -1263,7 +1293,9 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
           slices: morphPieSlices(d.pie.slices, (key, target) => ctx.tween(box.node, key, target, 520)),
         },
       };
-      paintRound(box, ctx, shown, ox, oy, slices, reveal);
+      const marks = d.marks;
+      const sliceShown = marks && marks.selected >= 0 ? d.pie.slices.map((_, i) => (isChosen(marks, i) ? slices[i % slices.length]! : mutedBar(theme, slices[i % slices.length]!))) : slices;
+      paintRound(box, ctx, shown, ox, oy, sliceShown, reveal);
       g.globalAlpha = base * fade;
       paintLegend(ctx, d, ox, oy, (k) => slices[k % slices.length]!);
       g.globalAlpha = base;
@@ -1522,6 +1554,13 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
     // Clear of the dot and its ring, so the tip never covers what it describes.
     const r = ((d.custom as { dots: Array<{ r: number }> }).dots[focusedDot]?.r ?? 5) + 6;
     anchor = { x: box.x + pt.x + r - 13, y: box.y + pt.y, gap: r };
+  }
+  // So does a chart people choose from: the tip of the item the arrow keys are on.
+  const focusedMark = !hover && d.marks ? d.marks.rects.findIndex((_, i) => ctx.isFocused(box.node, markDetail(i))) : -1;
+  if (d.marks && focusedMark >= 0) {
+    const r = d.marks.rects[focusedMark]!;
+    hover = { kind: d.pie ? "slice" : "slot", index: focusedMark };
+    anchor = { x: box.x + r.x + r.w / 2, y: box.y + r.y + r.h / 2 };
   }
   if (!hover || !anchor) return;
   const { g, theme } = ctx;

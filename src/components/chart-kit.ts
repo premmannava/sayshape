@@ -8,6 +8,7 @@
  * and paint helpers only use theme tokens.
  */
 import { readNumber } from "../read-values";
+import type { ChartMarks } from "./chart-press";
 import { currencyOf, currencyOptions, isMoney, type CurrencyCode } from "../currency";
 import type { ComponentDef, LayoutContext } from "../component";
 import { fitLines, wrapText, type TextMeasurer } from "../text";
@@ -114,6 +115,8 @@ export type ChartGeometry = {
   highlight?: number[];
   /** curve=smooth on line and area (and their chart-line layers): a monotone curve instead of straight segments. */
   smooth?: boolean;
+  /** bind=: the items people can press (chart-press.ts). */
+  marks?: ChartMarks;
   /** Bar and line: what the chart-line, chart-rule and chart-note lines under it add. */
   layers?: ChartLayers;
   kind: Kind;

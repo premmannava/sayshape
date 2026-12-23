@@ -27,7 +27,8 @@
  * both tools files. And another: for Claude's connector directory, show_interface's description stopped
  * steering away from other tools ("rather than writing HTML… or making an artifact") and every tool's
  * annotations gained its title, in both tools files. And another: drawn results gained
- * _meta.ui.resourceUri, which Slack reads from the result, in both results files and both tools files.)
+ * _meta.ui.resourceUri, which Slack reads from the result, in both results files and both tools files.
+ * And another: charts took bind=, which adds its line to the quick start's picks in main/ui-tools.json.)
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
