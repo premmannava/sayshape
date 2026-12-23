@@ -227,6 +227,16 @@
   .VPNavBar:not(.has-sidebar) .container { max-width: calc(var(--ss-content) - 2 * var(--ss-gutter)) !important }
 }
 
+/* The Markdown preview fills the window: a lower nav whose edges line up with the page's own bar and which joins it
+   with no line between, and no footer to scroll to. */
+.markdown-page { --vp-nav-height: 52px }
+.markdown-page .VPNavBar:not(.has-sidebar) { padding: 0 20px !important }
+.markdown-page .VPNavBar .wrapper { padding: 0 !important }
+.markdown-page .VPNavBar .container { max-width: none !important }
+.markdown-page .VPNavBar .divider,
+.markdown-page .VPFooter, .markdown-page .VPLocalNav { display: none }
+@media (max-width: 860px) { .markdown-page .VPNavBar:not(.has-sidebar) { padding: 0 8px 0 16px !important } }
+
 /* The landing page isn't a doc: no "Return to top" bar under the nav on phones. Docs pages keep it. */
 .landing .VPLocalNav { display: none }
 /* The landing page draws its own footer (Landing.vue). */
