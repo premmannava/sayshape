@@ -15,6 +15,7 @@
  * Like chart, everything is worked out in layout (headless) into box.data,
  * relative to the box; paint only draws it.
  */
+import { readFormat, type CurrencyCode } from "../currency";
 import type { ComponentDef, LayoutContext } from "../component";
 import { ellipsize, fitLines } from "../text";
 import type { Theme } from "../theme";
@@ -28,7 +29,7 @@ const KINDS = ["ring", "gauge"] as const;
 const FORMATS = ["number", "money", "percent"] as const;
 const GOOD_WAYS = ["up", "down"] as const;
 type Kind = (typeof KINDS)[number];
-type Format = (typeof FORMATS)[number];
+type Format = (typeof FORMATS)[number] | CurrencyCode;
 type Zone = "bad" | "warn" | "good" | "accent";
 
 /** The widest a ring or gauge grows: a key figure, not a hero image. */
@@ -183,7 +184,7 @@ export const meter: ComponentDef = {
       description: "One or two values that split the range into bad, warn and good, low to high, e.g. bands=\"60,85\": below 60 is bad, 60 to 85 warn, 85 and above good. One value splits it into bad and good.",
     },
     good: { type: "enum", values: GOOD_WAYS, default: "up", description: "Which end of bands is good: up (default), or down for costs, risk or load, where low is good." },
-    format: { type: "enum", values: FORMATS, default: "number", description: "How the number reads: number (1,200), money ($1,200) or percent, the value's share of the range (82%)." },
+    format: { type: "enum", values: FORMATS, currency: true, default: "number", description: "How the number reads: number (1,200), money ($1,200), a currency's code (EUR: €1,200) or percent, the value's share of the range (82%)." },
   },
   picks: [
     { for: "one score against its range, such as a health score", write: "meter kind=gauge bands=\"60,85\"" },
@@ -196,7 +197,7 @@ meter "Health score" kind=gauge value=score max=100 bands="60,85"`,
     const p = ctx.props(box.node);
     const min = p.num("min", 0), max = p.num("max", 100);
     const value = asNumber(p.expr("value"));
-    const text = meterText(value, min, max, p.oneOf("format", FORMATS, "number"));
+    const text = meterText(value, min, max, readFormat(p, FORMATS, "number"));
     return { role: "meter", name: p.text() || ctx.textBefore() || "Meter", value: { now: value ?? undefined, min, max, text } };
   },
   layout(box, ctx) {
@@ -213,7 +214,7 @@ meter "Health score" kind=gauge value=score max=100 bands="60,85"`,
     }
     const out = meterLayout(box, ctx, {
       kind: p.oneOf("kind", KINDS, "ring"), value, min: p.num("min", 0), max: p.num("max", 100), bands,
-      good: p.oneOf("good", GOOD_WAYS, "up"), format: p.oneOf("format", FORMATS, "number"), label: p.text(),
+      good: p.oneOf("good", GOOD_WAYS, "up"), format: readFormat(p, FORMATS, "number"), label: p.text(),
     });
     box.data = { ...out.g };
     box.h = out.h;

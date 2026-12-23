@@ -8,6 +8,7 @@
  * and paint helpers only use theme tokens.
  */
 import { readNumber } from "../read-values";
+import { currencyOf, currencyOptions, isMoney, type CurrencyCode } from "../currency";
 import type { ComponentDef, LayoutContext } from "../component";
 import { fitLines, wrapText, type TextMeasurer } from "../text";
 import { fieldOf, isList, isRecord } from "../data";
@@ -22,7 +23,8 @@ export const KINDS = ["bar", "hbar", "line", "area", "stacked", "pie", "donut", 
 export const FORMATS = ["number", "money", "percent"] as const;
 export type Kind = (typeof KINDS)[number];
 
-export type Format = (typeof FORMATS)[number];
+/** How values read; a currency's code is money in that currency. */
+export type Format = (typeof FORMATS)[number] | CurrencyCode;
 export const LOCALE = "en-US";
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -246,7 +248,7 @@ function decimalsOf(x: number): number {
  * plain numbers, then scientific notation for very large or small values.
  */
 export function tickLabels(ticks: readonly number[], step: number, format: Format): string[] {
-  const money = format === "money";
+  const money = isMoney(format);
   const biggest = Math.max(...ticks.map(Math.abs));
   const tries: Intl.NumberFormatOptions[] = [];
   if (biggest >= 10_000 && biggest < 1e15) {
@@ -275,18 +277,19 @@ export function tickLabels(ticks: readonly number[], step: number, format: Forma
 }
 
 /**
- * A number formatter for a chart's format=: money in dollars, percent with a
+ * A number formatter for a chart's format=: money in dollars (or the currency
+ * its code names), percent with a
  * % after the number. A percent value is already a percentage (42 reads
  * 42%, not 4200%), as people write rates in data.
  */
 export function formatter(format: Format, opts: Intl.NumberFormatOptions): { format(v: number): string } {
-  const nf = new Intl.NumberFormat(LOCALE, format === "money" ? { ...opts, style: "currency", currency: "USD" } : opts);
+  const nf = new Intl.NumberFormat(LOCALE, { ...opts, ...currencyOptions(format) });
   return format === "percent" ? { format: (v: number) => nf.format(v) + "%" } : nf;
 }
 
 /** A number in its format without Intl, for when an option isn't supported: $12, 12% or 12. */
 export function plainText(v: number, format: Format): string {
-  return format === "money" ? "$" + String(v) : format === "percent" ? String(v) + "%" : String(v);
+  return isMoney(format) ? (currencyOf(format) === "USD" ? "$" : `${currencyOf(format)} `) + String(v) : format === "percent" ? String(v) + "%" : String(v);
 }
 
 // ---------------------------------------------------------------- layout
@@ -313,7 +316,7 @@ export const FULL_BELOW = 1_000_000;
 
 /** One value as it reads by a bar, in a legend or a donut's middle: $172,500, 37.5, $1.2M. */
 export function valueText(v: number, format: Format): string {
-  const money = format === "money";
+  const money = isMoney(format);
   const a = Math.abs(v);
   const whole = Number.isInteger(v);
   const opts: Intl.NumberFormatOptions =
@@ -370,7 +373,7 @@ export function legendValueTexts(values: readonly number[], format: Format): str
   const biggest = Math.max(0, ...values.map(Math.abs));
   if (biggest >= 1e15) return values.map((v) => valueText(v, format));
   const decimals = values.reduce((d, v) => (Number.isInteger(v) ? d : Math.max(d, Math.min(2, decimalsOf(v)))), 0);
-  const digits = format === "money" && decimals > 0 ? 2 : decimals;
+  const digits = isMoney(format) && decimals > 0 ? 2 : decimals;
   try {
     const nf = formatter(format, { minimumFractionDigits: digits, maximumFractionDigits: digits });
     return values.map((v) => nf.format(v));
@@ -382,7 +385,7 @@ export function legendValueTexts(values: readonly number[], format: Format): str
 /** A value exactly, for a tooltip: 172,000, $172,000 or $172,000.50, never shortened to $172K. */
 export function preciseText(v: number, format: Format): string {
   // Whole amounts read $51,200, not $51,200.00; cents only when there are some.
-  const opts: Intl.NumberFormatOptions = { maximumFractionDigits: 6, ...(format === "money" ? { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 } : {}) };
+  const opts: Intl.NumberFormatOptions = { maximumFractionDigits: 6, ...(isMoney(format) ? { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 } : {}) };
   try {
     return formatter(format, opts).format(v);
   } catch {

@@ -4,6 +4,7 @@
  * the largest share), and the numbers it draws as a table, so someone who
  * can't see the plot gets the same answer as someone who can.
  */
+import { readFormat } from "../currency";
 import { layersSummary } from "./chart-layers";
 import { chartShape, currentChoice, shapeParts } from "./chart-shape";
 import { blocksParts } from "./chart-blocks";
@@ -61,7 +62,7 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
   const p = ctx.props(box.node);
   // The shape drawn now, which a person may have chosen: the description and table match what's drawn.
   const kind = chartShape(box.node, p, ctx.view?.(box.node));
-  const format: Format = p.oneOf("format", FORMATS, "number");
+  const format: Format = readFormat(p, FORMATS, "number");
   const name = p.text() || ctx.textBefore() || KIND_NAMES[kind];
   // The change-shape button and its list come first, where it's drawn.
   const geo = box.data as ChartGeometry | undefined;

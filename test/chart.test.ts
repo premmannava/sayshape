@@ -29,7 +29,7 @@ describe("chart props", () => {
   it("explains bad or missing props", () => {
     const msgs = (spec: string) => parse(`${sales}\n${spec}\n`, registry).diagnostics.map((d) => d.message);
     expect(msgs(`chart kind=radar items=sales x=month y=revenue`)).toEqual([`kind should be one of bar, hbar, line, area, stacked, pie, donut, funnel, waterfall, bullet, heatmap, scatter, treemap, sankey; got "radar"`]);
-    expect(msgs(`chart items=sales x=month y=revenue format=euro`)).toEqual([`format should be one of number, money, percent; got "euro"`]);
+    expect(msgs(`chart items=sales x=month y=revenue format=euro`)).toEqual([`format should be one of number, money, percent, or a currency's code like EUR; got "euro"`]);
     expect(msgs(`chart items=sales x="the month" y=revenue`)[0]).toMatch(/x should be a plain name/);
     expect(msgs(`chart items=sales x=month`)).toEqual([`"chart" needs y=`]);
     expect(msgs(`chart x=month y=revenue`)).toEqual([`"chart" needs items=`]);

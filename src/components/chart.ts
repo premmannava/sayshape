@@ -38,6 +38,7 @@
  *   little width for them, shows a message instead of a chart: nothing is
  *   dropped silently.
  */
+import { readFormat } from "../currency";
 import { LAYER_TYPES, layerValues, paintBands, paintLayers, placeLayers, readLayers, type LayerInput } from "./chart-layers";
 import { chartSemantics } from "./chart-a11y";
 import { chartShape, clearShape, isShape, lineKey, openShapes, paintShapeButton, shapeButtonSize, shapePopup, SHAPE_DETAIL, SHAPES, type ShapeChoice } from "./chart-shape";
@@ -1071,7 +1072,7 @@ export const chart: ComponentDef = {
     values: { type: "boolean", default: false, description: "bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits." },
     highlight: { type: "string", description: "bar, hbar, stacked: one item's x value, e.g. highlight=\"Mar\"; its bar keeps full color, the others fade." },
     curve: { type: "enum", values: ["straight", "smooth"], default: "straight", description: "line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only." },
-    format: { type: "enum", values: FORMATS, default: "number", description: "How values read: number (37,000), money ($37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number." },
+    format: { type: "enum", values: FORMATS, currency: true, default: "number", description: "How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number." },
   },
   picks: [
     { for: "a target or forecast on bars", write: "chart kind=bar holding chart-rule y=50000" },
@@ -1098,7 +1099,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     const written = p.oneOf("kind", KINDS, "bar");
     const view = ctx.view?.(box.node);
     let kind = chartShape(box.node, p, view);
-    const format = p.oneOf("format", FORMATS, "number");
+    const format = readFormat(p, FORMATS, "number");
     const x = p.str("x");
     const fields = fieldsOf(p.str("y"));
     if (ctx.isLoading?.(box.node)) {
@@ -1286,7 +1287,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       // A line layer runs across the tops of the bars, where their values would be written.
       // values=true asks for them on every bar that has room, whatever the count or series.
       const showLabels = d.values || (d.series.length === 1 && d.slots.length <= 7 && pw / d.slots.length >= 54 && !d.layers?.lines.length);
-      const format = ctx.props(box.node).oneOf("format", FORMATS, "number");
+      const format = readFormat(ctx.props(box.node), FORMATS, "number");
       // With several series each label sits over its own bar, so the room is a bar and its gap.
       const barW = d.slots.flatMap((s) => s.bars ?? []).find((b) => b)?.w ?? 0;
       const slotRoom = d.series.length > 1 ? barW + BAR_GAP : pw / d.slots.length - 8;
@@ -1477,7 +1478,7 @@ function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
     g.font = m.font;
     g.fillStyle = c.ink;
     const total = ctx.tween(box.node, "pie:center:total", pie.total, 520);
-    const format = ctx.props(box.node).oneOf("format", FORMATS, "number");
+    const format = readFormat(ctx.props(box.node), FORMATS, "number");
     const moving = total === pie.total ? m.text : valueText(total, format);
     g.fillText(g.measureText(moving).width <= pie.inner * 1.7 ? moving : m.text, cx, cy - shift);
     if (m.caption) {
@@ -1518,7 +1519,7 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
   const { g, theme } = ctx;
   const c = theme.colors, palette = seriesColors(theme);
   const ox = box.x, oy = box.y;
-  const format = ctx.props(box.node).oneOf("format", FORMATS, "number");
+  const format = readFormat(ctx.props(box.node), FORMATS, "number");
   const precise = (value: number): string => {
     const opts: Intl.NumberFormatOptions = { maximumFractionDigits: 6 };
     return formatter(format, opts).format(value);

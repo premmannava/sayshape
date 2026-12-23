@@ -5,7 +5,8 @@
  *
  * - text: text as is, numbers as 1,200.5 (years and IDs as written: 2012,
  *   18529; see holdsNameNumbers), true/false as Yes/No.
- * - number: 1,200.5. money: $1,200.00 (US dollars).
+ * - number: 1,200.5. money: $1,200.00 (US dollars). A currency's code, like
+ *   EUR: money in it, €1,200.00.
  * - percent: the value is already a percentage (42 reads 42%), like charts.
  * - compact: 1,250,000 reads 1.25M.
  * - date: YYYY-MM-DD text reads Mar 3, 2026. Dates are text, never Date.
@@ -14,15 +15,16 @@
  */
 import { MONTHS, parseDate } from "../dates";
 import type { Value } from "../types";
+import { isCurrency, isMoney, type CurrencyCode } from "../currency";
 import { formatter, nameNumberText } from "./chart-kit";
 
 export const FORMAT_NAMES = ["text", "number", "money", "percent", "date", "compact"] as const;
-export type FormatName = (typeof FORMAT_NAMES)[number];
+export type FormatName = (typeof FORMAT_NAMES)[number] | CurrencyCode;
 /** The placeholder for a missing or unusable value. */
 export const EMPTY_CELL = "—";
 /** Formats whose values are numbers (and so can be summed, barred and signed). */
 export const NUMERIC_FORMATS: readonly FormatName[] = ["number", "money", "percent", "compact"];
-export const isNumericFormat = (f: FormatName) => NUMERIC_FORMATS.includes(f);
+export const isNumericFormat = (f: FormatName) => NUMERIC_FORMATS.includes(f) || isMoney(f);
 
 /**
  * Whether a money column needs cents: only when one of its values has them.
@@ -33,8 +35,8 @@ export function needsCents(values: ReadonlyArray<Value | undefined>): boolean {
 }
 
 /** cents: false drops .00 from whole money amounts (see needsCents). */
-export function formatNumber(v: number, format: "number" | "money" | "percent" | "compact", cents = true): string {
-  const money = format === "money";
+export function formatNumber(v: number, format: "number" | "money" | "percent" | "compact" | CurrencyCode, cents = true): string {
+  const money = isMoney(format);
   const huge = Math.abs(v) >= 1e15, tiny = !money && v !== 0 && Math.abs(v) < 0.01;
   // Very large or small numbers in scientific form, so they're never cut or shown as 0.
   const opts: Intl.NumberFormatOptions =
@@ -46,7 +48,7 @@ export function formatNumber(v: number, format: "number" | "money" | "percent" |
   // default differently (Node 22 gives -$1.00E300, Node 24 -$1E300).
   if (money && (huge || tiny)) opts.minimumFractionDigits = 2;
   if (format === "percent") return formatter("percent", opts).format(v);
-  return formatter(money ? "money" : "number", opts).format(v);
+  return formatter(isCurrency(format) ? format : money ? "money" : "number", opts).format(v);
 }
 
 export const dateText = (s: string): string | null => {

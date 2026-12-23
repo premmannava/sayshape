@@ -1090,6 +1090,33 @@ export function identifiers(src: string, fns?: ExpressionFunctions): string[] {
   } catch { return []; }
 }
 
+/**
+ * An expression with each money() call that names no currency given one: money(x) is money(x, 'EUR'),
+ * and money(x, 0) is money(x, 'EUR', 0). One that can't be read comes back as it is.
+ */
+export function moneyIn(src: string, currency: string): string {
+  if (!src.includes("money")) return src;
+  let toks: Tok[];
+  try { toks = tokenize(src); } catch { return src; }
+  const inserts: Array<{ at: number; text: string }> = [];
+  toks.forEach((t, i) => {
+    if (t.t !== "id" || t.v !== "money" || toks[i + 1]?.t !== "op" || toks[i + 1]!.v !== "(") return;
+    let depth = 0, end = -1;
+    const commas: number[] = [];
+    for (let j = i + 1; j < toks.length && end < 0; j++) {
+      const { t: kind, v } = toks[j]!;
+      if (kind !== "op") continue;
+      if (v === "(" || v === "[" || v === "{") depth++;
+      else if (v === ")" || v === "]" || v === "}") { if (--depth === 0) end = j; }
+      else if (v === "," && depth === 1) commas.push(j);
+    }
+    if (end < 0 || end === i + 2) return;
+    if (!commas.length) inserts.push({ at: toks[end]!.pos, text: `, '${currency}'` });
+    else if (commas.length === 1 && toks[commas[0]! + 1]!.t === "num") inserts.push({ at: toks[commas[0]! + 1]!.pos, text: `'${currency}', ` });
+  });
+  return inserts.sort((a, b) => b.at - a.at).reduce((s, x) => s.slice(0, x.at) + x.text + s.slice(x.at), src);
+}
+
 /** The names extend() and map() calls in an expression give their items, and which call, for the parser to check against state and derived names. */
 export function namedItems(src: string, fns?: ExpressionFunctions): Array<{ name: string; fn: string }> {
   try {
@@ -1167,7 +1194,7 @@ export function splitTemplate(s: string): Array<{ text: string } | { expr: strin
 }
 
 /** Currency signs a value can start with, after an optional minus. */
-const CURRENCY_START = /^-?([$€£¥])/;
+const CURRENCY_START = /^-?([$€£¥\u20B9\u20A9])/;
 
 /**
  * Replace every `{expr}` in a string with its formatted value.
