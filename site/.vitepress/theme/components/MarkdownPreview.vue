@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The Markdown preview page: Markdown on the left, the document on the right,
- * with its ```sayshape blocks drawn by the real engine. Everything runs in the
+ * with its ```sayshape blocks drawn by the real engine. The two fill the window
+ * under one thin bar, so there is little here but the document. Everything runs in the
  * browser: the text isn't sent or saved anywhere. Rendering and cleaning are in
  * ../sayshape/markdown.ts, the live blocks in ../sayshape/blocks.ts.
  */
@@ -16,11 +17,6 @@ const EXAMPLES = [
   { id: "launch", name: "Launch plan", text: launch },
   { id: "report", name: "Monthly report", text: report },
 ];
-const PROMPT = `Write [a trip plan] as one Markdown file.
-
-Where the reader would want to change, tick, move or compare something, add a working block: a code fence marked sayshape. Read https://sayshape.dev/llms-full.txt first for how to write one. Write everything else as ordinary Markdown.
-
-Say the main point in a sentence above each block, and use only real numbers.`;
 /** Waits for a short pause in typing, so a long document isn't rendered on every key. */
 const PAUSE = 120;
 const MAX_FILE = 2_000_000;
@@ -28,11 +24,15 @@ const MAX_FILE = 2_000_000;
 const text = ref(trip);
 const editor = ref<HTMLTextAreaElement | null>(null);
 const doc = ref<HTMLElement | null>(null);
+const scroller = () => doc.value?.parentElement;
 const file = ref<HTMLInputElement | null>(null);
 const view = ref<"write" | "preview">("preview");
+const panes = ref<HTMLElement | null>(null);
+/** The editor's share of the width, in percent. The divider between the two moves it. */
+const split = ref(50);
 const ready = ref(false);
 const problem = ref("");
-const copied = ref("");
+const copied = ref(false);
 
 const blocks = new Blocks();
 let render: typeof import("../sayshape/markdown").renderMarkdown | null = null;
@@ -74,8 +74,21 @@ function open(next: string) {
   if (text.value.trim() && !isExample(text.value) && !window.confirm("Replace what's in the editor? It isn't saved anywhere.")) return;
   problem.value = "";
   text.value = next;
-  doc.value?.scrollTo({ top: 0 });
+  scroller()?.scrollTo({ top: 0 });
   editor.value?.scrollTo({ top: 0 });
+}
+
+function openExample(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const example = EXAMPLES.find((e) => e.id === select.value);
+  select.value = ""; // A menu, not a setting: it always reads "Examples".
+  if (example) open(example.text);
+}
+
+const setSplit = (percent: number) => { split.value = Math.round(Math.min(80, Math.max(20, percent))); };
+function drag(event: PointerEvent) {
+  const box = panes.value?.getBoundingClientRect();
+  if (box && (event.currentTarget as Element).hasPointerCapture(event.pointerId)) setSplit(((event.clientX - box.left) / box.width) * 100);
 }
 
 async function openFile(event: Event) {
@@ -87,15 +100,15 @@ async function openFile(event: Event) {
   open(await chosen.text());
 }
 
-async function copy(id: string, value: string) {
+async function copy() {
   try {
-    await navigator.clipboard.writeText(value);
-    copied.value = id;
+    await navigator.clipboard.writeText(text.value);
+    copied.value = true;
   } catch {
     problem.value = "Your browser didn't allow copying. Select the text and copy it instead.";
   }
   clearTimeout(copiedTimer);
-  copiedTimer = window.setTimeout(() => { copied.value = ""; }, 1800);
+  copiedTimer = window.setTimeout(() => { copied.value = false; }, 1800);
 }
 
 /** A link to a heading moves the document, not the page around it. */
@@ -106,45 +119,40 @@ function follow(event: MouseEvent) {
   let wanted = link.getAttribute("href")!.slice(1);
   try { wanted = decodeURIComponent(wanted); } catch { /* not encoded: use it as written */ }
   const heading = [...doc.value.querySelectorAll<HTMLElement>("[data-slug]")].find((h) => h.dataset.slug === wanted.toLowerCase());
-  if (heading) doc.value.scrollTop += heading.getBoundingClientRect().top - doc.value.getBoundingClientRect().top - 16;
+  const pane = scroller();
+  if (heading && pane) pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16;
 }
 </script>
 
 <template>
   <div class="md">
-    <header class="md-head">
-      <div class="md-title">
-        <h1>Markdown <em>preview</em></h1>
-        <p>Paste a Markdown file. Blocks marked <code>sayshape</code> become charts, calculators and boards you can use. Your text stays in your browser.</p>
-      </div>
-      <div class="md-prompt">
-        <p>Let your AI write the file:</p>
-        <button type="button" class="sayshape-btn quiet small" @click="copy('prompt', PROMPT)">{{ copied === "prompt" ? "Copied" : "Copy a prompt" }}</button>
-      </div>
-    </header>
-
+    <h1 class="md-hidden">Markdown preview</h1>
     <div class="md-bar">
-      <div class="md-group" role="group" aria-label="Example documents">
-        <button v-for="e in EXAMPLES" :key="e.id" type="button" class="md-chip" :aria-pressed="text === e.text" @click="open(e.text)">{{ e.name }}</button>
+      <div class="md-switch" role="group" aria-label="What to show">
+        <button type="button" :aria-pressed="view === 'write'" @click="view = 'write'">Write</button>
+        <button type="button" :aria-pressed="view === 'preview'" @click="view = 'preview'">Preview</button>
       </div>
-      <div class="md-group">
-        <button type="button" class="sayshape-btn-text" @click="file?.click()">Open a file</button>
-        <button type="button" class="sayshape-btn-text" :disabled="!text" @click="copy('text', text)">{{ copied === "text" ? "Copied" : "Copy" }}</button>
-        <button type="button" class="sayshape-btn-text" :disabled="!text" @click="open('')">Clear</button>
-        <input ref="file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden @change="openFile" />
-      </div>
-      <div class="md-group md-switch" role="group" aria-label="What to show">
-        <button type="button" class="md-chip" :aria-pressed="view === 'write'" @click="view = 'write'">Write</button>
-        <button type="button" class="md-chip" :aria-pressed="view === 'preview'" @click="view = 'preview'">Preview</button>
-      </div>
+      <select class="md-action" aria-label="Open an example" @change="openExample">
+        <option value="" hidden selected>Examples</option>
+        <option v-for="e in EXAMPLES" :key="e.id" :value="e.id">{{ e.name }}</option>
+      </select>
+      <button type="button" class="md-action" @click="file?.click()">Open</button>
+      <button type="button" class="md-action md-copy" :disabled="!text" @click="copy">{{ copied ? "Copied" : "Copy" }}</button>
+      <button type="button" class="md-action" :disabled="!text" @click="open('')">Clear</button>
+      <p v-if="problem" class="md-problem" role="alert">{{ problem }}</p>
+      <input ref="file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden @change="openFile" />
     </div>
-    <p v-if="problem" class="md-problem" role="alert">{{ problem }}</p>
 
-    <div class="md-panes" :class="view">
-      <textarea ref="editor" v-model="text" class="md-text" aria-label="Markdown" placeholder="Paste or write Markdown here" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div ref="panes" class="md-panes" :class="view" :style="{ '--split': split + '%' }">
+      <textarea ref="editor" v-model="text" class="md-text" aria-label="Markdown" placeholder="Paste or write Markdown here. It stays in your browser." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div
+        class="md-divider" role="separator" aria-orientation="vertical" aria-label="Width of the editor" tabindex="0"
+        :aria-valuenow="split" aria-valuemin="20" aria-valuemax="80"
+        @pointerdown.prevent="($event.currentTarget as Element).setPointerCapture($event.pointerId)" @pointermove="drag" @dblclick="setSplit(50)"
+        @keydown.left.prevent="setSplit(split - 5)" @keydown.right.prevent="setSplit(split + 5)"
+      ></div>
       <section class="md-preview" aria-label="Preview">
         <p v-if="!ready && !problem" class="md-note">Loading the preview…</p>
-        <p v-else-if="ready && !text.trim()" class="md-note">Your document shows here as you write.</p>
         <!-- vp-raw: VitePress leaves links in here alone. -->
         <div ref="doc" class="md-doc vp-doc vp-raw" @click="follow"></div>
       </section>
@@ -154,42 +162,36 @@ function follow(event: MouseEvent) {
 
 <style scoped>
 .md {
+  --md-edge: 20px;
   display: flex;
   flex-direction: column;
-  width: 100%;
-  max-width: var(--ss-content);
   height: calc(100vh - var(--vp-nav-height, 64px));
   height: calc(100dvh - var(--vp-nav-height, 64px));
-  min-height: 560px;
-  margin: 0 auto;
-  padding: 24px var(--ss-gutter);
 }
-.md-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px }
-.md-title { flex: 1 1 420px }
-.md-title h1 { margin: 0; font: 600 clamp(26px, 2.6vw, 34px)/1.1 var(--sayshape-display); letter-spacing: -0.02em }
-.md-title h1 em { font-style: italic; color: var(--ss-coral) }
-.md-title p { margin: 6px 0 0; max-width: 72ch; font-size: 14.5px; line-height: 1.5; color: var(--vp-c-text-2) }
-.md-title code { padding: 2px 5px; border-radius: 5px; background: var(--vp-code-bg); color: var(--vp-code-color); font: 500 13px var(--vp-font-family-mono) }
-.md-prompt { display: flex; align-items: center; gap: 12px }
-.md-prompt p { font-size: 14px; color: var(--vp-c-text-2) }
+.md-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 
-.md-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 16px 0 12px }
-.md-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
-.md-group .sayshape-btn-text { min-height: 34px; padding: 0 6px }
-.md-chip { min-height: 34px; padding: 0 14px; border: 1.5px solid var(--vp-c-divider); border-radius: 999px; background: none; font: 600 13px var(--vp-font-family-base); color: var(--vp-c-text-2); cursor: pointer }
-.md-chip[aria-pressed="true"] { border-color: var(--vp-c-text-1); background: var(--vp-c-text-1); color: var(--vp-c-bg) }
-.md-chip:focus-visible, .md-group .sayshape-btn-text:focus-visible, .md-prompt .sayshape-btn:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px }
+/* One quiet row of words. */
+.md-bar { flex: none; display: flex; align-items: center; gap: 22px; height: 36px; padding: 0 var(--md-edge); border-bottom: 1px solid var(--vp-c-divider) }
+.md-action { flex: none; height: 30px; padding: 0; border: 0; background: none; font: 500 13.5px var(--vp-font-family-base); color: var(--vp-c-text-2); cursor: pointer; transition: color 0.15s }
+.md-action:hover { color: var(--vp-c-text-1) }
+.md-action[disabled] { opacity: 0.45; cursor: default }
+/* As wide as its own word, not its longest option. */
+select.md-action { appearance: none; width: 80px; padding-right: 16px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 5px) 55% / 4px 4px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) calc(100% - 1px) 55% / 4px 4px no-repeat }
+select.md-action option { background: var(--vp-c-bg-elv); color: var(--vp-c-text-1) }
+.md-action:focus-visible, .md-switch button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px; border-radius: 3px }
+.md-problem { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--sayshape-bad) }
 .md-switch { display: none }
-.md-problem { margin: 0 0 12px; font-size: 14px; color: var(--sayshape-bad) }
 
-.md-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px }
-.md-text, .md-preview { min-width: 0; min-height: 0; border: 1px solid var(--vp-c-border); border-radius: 14px; background: var(--ss-card) }
-.md-text { width: 100%; height: 100%; padding: 20px; resize: none; font: 400 13.5px/1.7 var(--vp-font-family-mono); color: var(--vp-c-text-1); tab-size: 2 }
-.md-text:focus { outline: none; border-color: var(--vp-c-brand-1); box-shadow: 0 0 0 1px var(--vp-c-brand-1) }
+.md-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--split) 1px minmax(0, 1fr) }
+.md-text { min-width: 0; width: 100%; height: 100%; padding: 24px var(--md-edge); border: 0; outline: none; resize: none; background: var(--vp-c-bg); font: 400 13.5px/1.7 var(--vp-font-family-mono); color: var(--vp-c-text-1); tab-size: 2 }
 .md-text::placeholder { color: var(--vp-c-text-3) }
-.md-preview { position: relative; overflow: hidden; display: flex; flex-direction: column }
-.md-note { padding: 24px 28px; font-size: 15px; color: var(--vp-c-text-2) }
-.md-doc { flex: 1; min-height: 0; overflow: auto; padding: 24px 28px 40px; overflow-wrap: break-word }
+/* A hairline to look at, wide enough to grab. */
+.md-divider { position: relative; z-index: 1; background: var(--vp-c-divider); cursor: col-resize; touch-action: none }
+.md-divider::after { content: ""; position: absolute; inset: 0 -5px }
+.md-divider:hover, .md-divider:active, .md-divider:focus-visible { background: var(--vp-c-brand-1); outline: 1px solid var(--vp-c-brand-1) }
+.md-preview { min-width: 0; min-height: 0; overflow: auto; background: var(--ss-card) }
+.md-note { padding: 24px 32px; font-size: 15px; color: var(--vp-c-text-2) }
+.md-doc { max-width: 920px; margin: 0 auto; padding: 24px 32px 48px; overflow-wrap: break-word }
 
 /* The document, at reading size rather than the docs' display size. */
 .md-doc :deep(> :first-child) { margin-top: 0 }
@@ -209,12 +211,16 @@ function follow(event: MouseEvent) {
 .md-doc :deep(.md-problems summary) { cursor: pointer }
 
 @media (max-width: 860px) {
-  .md { padding-top: 18px }
-  .md-switch { display: flex }
+  .md { --md-edge: 16px }
+  .md-bar { gap: 16px }
+  .md-copy { display: none } /* No room, and a phone copies from the editor itself. */
+  .md-switch { display: flex; gap: 14px }
+  .md-switch button { height: 34px; padding: 0; border: 0; background: none; font: 600 13.5px var(--vp-font-family-base); color: var(--vp-c-text-3); cursor: pointer }
+  .md-switch button[aria-pressed="true"] { color: var(--vp-c-text-1); box-shadow: inset 0 -2px var(--ss-coral) }
   .md-panes { grid-template-columns: minmax(0, 1fr) }
-  .md-panes.preview .md-text, .md-panes.write .md-preview { display: none }
+  .md-divider, .md-panes.preview .md-text, .md-panes.write .md-preview { display: none }
   /* 16px keeps phones from zooming the page in when the editor is tapped. */
   .md-text { padding: 16px; font-size: 16px }
-  .md-doc { padding: 18px 16px 32px }
+  .md-doc { padding: 16px 16px 32px }
 }
 </style>
