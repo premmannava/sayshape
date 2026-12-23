@@ -198,6 +198,9 @@ export function paintBands(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: numb
   g.restore();
 }
 
+/** Height kept for a bar's written value beyond its end. */
+const VALUE_ROOM = 17;
+
 /** Draw a chart's layers over its bars or lines. */
 export function paintLayers(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: number, colorAt: (k: number) => string, reveal: number): void {
   const L = d.layers;
@@ -303,6 +306,9 @@ export function paintLayers(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: num
   const bars: Array<[number, number, number, number]> = [];
   for (const sl of d.slots) for (const b of sl.bars ?? []) if (b) bars.push([ox + b.x, oy + b.y, b.w, b.h]);
   const onBar = (x: number, y: number, w: number) => bars.some(([bx, by, bw, bh]) => x < bx + bw && x + w > bx && y < by + bh && y + plateH > by);
+  // The value over (or under) each bar, about where chart.ts writes it.
+  const onValue = (x: number, y: number, w: number) => !L.lines.length && bars.some(([bx, by, bw, bh]) =>
+    x < bx + bw && x + w > bx && ((y < by && y + plateH > by - VALUE_ROOM) || (y < by + bh + VALUE_ROOM && y + plateH > by + bh)));
   const tags = [
     ...L.rules.map((r) => ({ y: oy + r.y, bottom: 0, text: r.text, alt: "", band: false, inside: false })),
     // A band's name sits just inside its top edge.
@@ -332,6 +338,14 @@ export function paintLayers(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: num
         if (found) { text = t; w = tw; break; }
       }
       if (!found) { text = r.text; w = widthOf(text); spots = [[right - w, down], [left, down], [right - w, up], [left, up]]; }
+    }
+    // A level's name keeps off the bars and their values too, where some place along the line lets it:
+    // the ends first, then between two items or centred over one. Else it sits over a bar, on its plate.
+    if (!r.band) {
+      const at = (cx: number) => Math.min(right - w, Math.max(left, ox + cx - w / 2));
+      const along = [...d.slots.slice(1).map((s, i) => at((s.cx + d.slots[i]!.cx) / 2)), ...d.slots.map((s) => at(s.cx))].reverse();
+      found = [...spots, ...along.flatMap((sx): Array<[number, number]> => [[sx, up], [sx, down]])]
+        .find(([sx, sy]) => fits(sy) && !covers(sx, sy, w) && !onBar(sx, sy, w) && !onValue(sx, sy, w) && clear(sx, sy, w));
     }
     const [px, py] = found
       ?? spots.find(([sx, sy]) => fits(sy) && !covers(sx, sy, w) && clear(sx, sy, w))

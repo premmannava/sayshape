@@ -171,7 +171,8 @@ export function tokenizeLine(body: string): LineTokens {
     const q = body[i]!;
     let j = i + 1, s = "";
     while (j < n && body[j] !== q) {
-      if (body[j] === "\\" && j + 1 < n) { j++; s += body[j]; j++; continue; }
+      // \n is a line break; any other character after a backslash is itself.
+      if (body[j] === "\\" && j + 1 < n) { j++; s += body[j] === "n" ? "\n" : body[j]; j++; continue; }
       s += body[j]; j++;
     }
     if (j >= n) return null;
@@ -968,7 +969,7 @@ function parseSpec(src: string, registry: Registry, opts: ParseOptions = {}): Pa
     if (tok.text !== undefined && !def.text) {
       diagnostics.push({ line: lineNo, severity: "warning", message: `"${tok.type}" doesn't take quoted text; it was ignored` });
     }
-    if (tok.text?.includes("{")) {
+    if (tok.text?.includes("{") && !def.text?.code) {
       for (const part of splitTemplate(tok.text)) {
         if ("expr" in part) {
           const err = checkSyntax(part.expr, fns);
@@ -1037,7 +1038,7 @@ function parseSpec(src: string, registry: Registry, opts: ParseOptions = {}): Pa
     // An each's own items= and key= are read outside and inside it respectively; only check items=.
     const exprs = tok.type === "each"
       ? (tok.props.items === undefined ? [] : [bareExpression(tok.props.items)])
-      : expressionsOf(tok.text, tok.props, def.props, fns);
+      : expressionsOf(def.text?.code ? undefined : tok.text, tok.props, def.props, fns);
     const names = [...new Set(exprs.flatMap((e) => identifiers(e, fns)))].filter((n) => !inScope.has(n));
     if (names.length && !provided.anyNames) outsideUses.push({ line: lineNo, names });
     const items = [...new Map(exprs.flatMap((e) => namedItems(e, fns)).map((n) => [n.name, n] as const)).values()];

@@ -39,10 +39,17 @@ describe("num()", () => {
   });
 
   it("gives blank for blank or anything it can't read, never a guess", () => {
-    for (const text of ["", "   ", "abc", "12,5", "1.2.3", "12 34", "two", "$", "%", "1,23,456"]) expect(val(`num('${text}')`), text).toBeNull();
+    for (const text of ["", "   ", "abc", "12,5", "1.2.3", "12 34", "two", "$", "%", "1,23,45", "1,234,56", "12,3,456"]) expect(val(`num('${text}')`), text).toBeNull();
     expect(val("num(null)")).toBeNull();
     expect(val("num(true)")).toBeNull();
     expect(val("num([1])")).toBeNull();
+  });
+
+  it("reads lakhs and crores, whose commas can only mean thousands", () => {
+    for (const [text, n] of [["₹1,25,000", 125000], ["1,23,456", 123456], ["Rs 12,34,56,789", 123456789], ["Rs. 1,200", 1200], ["INR 12,34,56,789.50", 123456789.5], ["-₹2,40,000", -240000]] as const)
+      expect(val(`num('${text}')`), text).toBe(n);
+    // All three count, not only the one under a lakh.
+    expect(val("sum(['₹1,25,000', '₹98,000', '₹1,40,000'])")).toBe(363000);
   });
 
   it("reads a decimal comma only when asked", () => {

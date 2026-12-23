@@ -306,6 +306,31 @@ describe("code title and copy", () => {
     for (const u of [plain, ui]) u.destroy();
   });
 
+  it("breaks lines at \\n, keeps their indentation, and shows braces as written", () => {
+    const snippet = "function add(a, b) {\n  if (!a) { return b }\n  return a + b\n}";
+    const ui = fine(`code "${snippet.replace(/\n/g, "\\n")}" copy=true\n`);
+    expect(ui.diagnostics).toEqual([]);
+    expect(texts(ui)).toEqual(["function add(a, b) {", "  if (!a) { return b }", "  return a + b", "}"]);
+    const hit = ui.hits.find((h) => h.detail === "copy")!;
+    ui.click(hit.box.x + hit.box.w / 2, hit.box.y + hit.box.h / 2);
+    expect(ui.emitted).toEqual([{ name: "copy", value: snippet }]);
+    ui.destroy();
+  });
+
+  it("still works out {expressions} over names that exist", () => {
+    const ui = fine(`state pkg="sayshape"\ncode "npm i {pkg}"\ncode "echo {missing} {} {a: 1}"\n`);
+    expect(texts(ui)).toEqual(["npm i sayshape", "echo {missing} {} {a: 1}"]);
+    ui.destroy();
+  });
+
+  it("wraps a long line of code under its own indentation", () => {
+    const ui = fine(`code "if (ready) {\\n    const total = first + second + third + fourth\\n}"\n`, 240);
+    const lines = texts(ui);
+    expect(lines.length).toBeGreaterThan(3);
+    expect(lines.slice(1, -1).every((l) => l.startsWith("    ") && l.trim() !== "")).toBe(true);
+    ui.destroy();
+  });
+
   it("the copy button emits copy with the whole code, by press and by keyboard", () => {
     const ui = fine(`code "npm install sayshape" copy=true\n`);
     const hit = ui.hits.find((h) => h.detail === "copy")!;

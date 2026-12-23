@@ -160,15 +160,28 @@ describe("empty, invalid and oversized data", () => {
     expect(ui.warnings).toEqual(["table on line 2: items is not a list. Use a list of records, like items=equipment"]);
   });
 
-  it(`shows up to ${MAX_TABLE_ROWS} rows, and a message rather than a cut-off table past that`, () => {
+  it(`shows up to ${MAX_TABLE_ROWS} rows, and the first ones of a longer list, saying so`, () => {
     const rows = (n: number) => `[${Array.from({ length: n }, (_, i) => `{v: ${i}}`).join(", ")}]`;
     // Every row is laid out: the first few shown, the rest behind Show all (dressing folds long tables).
     const all = geo(simple(rows(MAX_TABLE_ROWS)));
     expect(all.rows.length + (all.fold?.hidden.length ?? 0)).toBe(MAX_TABLE_ROWS);
     const ui = simple(rows(MAX_TABLE_ROWS + 1), "key=v bind=pick");
-    expect(geo(ui).message).toBe(`Too many rows to show: ${MAX_TABLE_ROWS + 1}, at most ${MAX_TABLE_ROWS}`);
-    expect(geo(ui).rows).toEqual([]);
-    expect(ui.hits).toEqual([]);
+    expect(geo(ui).message).toBeUndefined();
+    expect(geo(ui).fold!.label).toBe("Show 200 of 201");
+    expect(geo(ui).cut).toBeUndefined();
+    const line = ui.hits.find((h) => h.detail === "rows:all")!.box;
+    ui.click(line.x + line.w / 2, line.y + line.h / 2);
+    expect(geo(ui).rows).toHaveLength(MAX_TABLE_ROWS);
+    expect(geo(ui).fold!.label).toBe("Show fewer");
+    expect(geo(ui).cut!.label).toBe("First 200 of 201 rows");
+    // One that doesn't fold says so on a line of its own, and a total still counts every row.
+    const plain = geo(simple(rows(1250), "dress=false total=true", `  table-column "V" field=v\n  table-column "N" field=v format=number`));
+    expect(plain.rows).toHaveLength(MAX_TABLE_ROWS);
+    expect(plain.cut!.label).toBe("First 200 of 1,250 rows");
+    expect(plain.totals!.cells[1]!.full).toBe("780,625");
+    // Sorting covers the whole list, so the highest come first even from past the cut.
+    const sorted = geo(render(`state rows=${rows(500)} by="v" dir="desc"\ntable items=rows sort=by direction=dir\n  table-column field=v\n`));
+    expect(sorted.rows[0]!.cells[0]!.full).toBe("499");
     expect(ui.warnings[0]).toMatch(/Show a page with slice\(\) and pagination/);
     // A page of a longer list works.
     const page = geo(render(`state rows=${rows(500)}\ntable items={take(rows, 50)}\n  table-column field=v\n`));

@@ -69,6 +69,20 @@ describe("chart layers", () => {
   });
 });
 
+describe("a level's name on bars", () => {
+  it.each([["one bar is below it", [120, 180, 150, 210]], ["every bar passes it", [220, 180, 250, 210]]])("keeps off the bars when %s", (_, v) => {
+    const ui = render(`state s=[{m: "Jan", a: ${v[0]}}, {m: "Feb", a: ${v[1]}}, {m: "Mar", a: ${v[2]}}, {m: "Apr", a: ${v[3]}}]\nchart "Sales" kind=bar items=s x=m y=a\n  chart-rule "Target" y=160\n`, { width: 600 });
+    const op = ui.drawOps.find((o) => o.op === "fillText" && String(o.args[0]).startsWith("Target"))!;
+    const box = ui.find("chart").box!;
+    const d = box.data as ChartGeometry;
+    const x = Number(op.args[1]), y = Number(op.args[2]);
+    for (const s of d.slots) for (const b of s.bars ?? []) if (b) {
+      const over = x < box.x + b.x + b.w && x + 40 > box.x + b.x && y > box.y + b.y && y < box.y + b.y + b.h;
+      expect(over, s.label).toBe(false);
+    }
+  });
+});
+
 describe("chart-band", () => {
   it("shades a range behind the bars, and the scale makes room for it", () => {
     const ui = render(chart("bar", `  chart-band "Healthy" from=30000 to=60000\n`), { width: 600 });
