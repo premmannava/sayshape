@@ -5,6 +5,7 @@
  * can't see the plot gets the same answer as someone who can.
  */
 import { readFormat } from "../currency";
+import { markParts } from "./chart-press";
 import { layersSummary } from "./chart-layers";
 import { chartShape, currentChoice, shapeParts } from "./chart-shape";
 import { blocksParts } from "./chart-blocks";
@@ -69,7 +70,13 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
   // Blocks, when chosen, come next: a button per block and the lines under the chart.
   const shapeButton = [...shapeParts(box, ctx, currentChoice(box.node, p, ctx.view?.(box.node))), ...(geo?.blocks ? blocksParts(geo.blocks, ctx.view?.(box.node)) : [])];
   const figure = (description: string | undefined, parts?: PartSemantics[]): ElementSemantics => {
-    const all = shapeButton.length ? [...shapeButton, ...(parts ?? [])] : parts;
+    const m = geo?.marks;
+    const says = (i: number) => {
+      const values = geo?.pie ? [geo.pie.slices[i]?.value ?? null] : geo?.slots[i]?.values ?? [];
+      return `${m!.labels[i]}: ${values.map(v).join(", ")}`;
+    };
+    const first = [...shapeButton, ...(m ? markParts(box, m, name, says) : [])];
+    const all = first.length ? [...first, ...(parts ?? [])] : parts;
     return { role: "figure", roleDescription: KIND_NAMES[kind].toLowerCase(), name, description, parts: all };
   };
   if (geo?.loading) return figure("Loading");

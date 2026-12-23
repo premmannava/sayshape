@@ -295,6 +295,8 @@ ELEMENTS
     highlight=<string>  bar, hbar, stacked: one item's x value, e.g. highlight="Mar"; its bar keeps full color, the others fade.
     curve=<straight|smooth>  line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only.
     format=<number|money|percent>  How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number.
+    bind=<state>  State that holds the pressed item's x value (bar, hbar, line, area, stacked, pie, donut); pressing it again clears it. Filter others by it: items={picked ? filter(sales, 'region', picked) : sales}.
+    on=<action>  Actions to run after a press, e.g. emit:changed. Separate several with ;
     children: chart-line, chart-rule, chart-band, chart-note
 
   chart-line "<text>"  — Under a bar or line chart: another field of the same items as a line, such as a forecast or last year over this year's bars, or another unit on its own scale, such as margin % over revenue. Name the chart's own bars in the legend with its labels=, like labels="This year".
@@ -652,6 +654,7 @@ PICK BY WHAT YOU'RE SHOWING (use these instead of rebuilding them from stats, pr
 - one number across two dimensions, such as retention by cohort or orders by weekday and hour: chart kind=heatmap rows=day x=hour y=orders
 - how two numbers relate, such as risk against return: chart kind=scatter x=risk y=return label=name
 - parts of a total when there are too many for a pie: chart kind=treemap
+- a pressed bar or slice filters the rest: chart bind=picked
 - how amounts flow from sources to where they end up: chart kind=sankey from=source to=target
 - one score against its range, such as a health score: meter kind=gauge bands="60,85"
 - many rows with several columns: table items=rows holding table-column field=name
