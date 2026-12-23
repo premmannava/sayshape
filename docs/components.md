@@ -490,12 +490,14 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
 
 ### `chart-line`
 
-Under a bar or line chart: another field of the same items drawn as a line on top, on the same scale, such as a forecast or last year over this year's bars. Name the chart's own bars in the legend with its labels=, like labels="This year".
+Under a bar or line chart: another field of the same items as a line, such as a forecast or last year over this year's bars, or another unit on its own scale, such as margin % over revenue. Name the chart's own bars in the legend with its labels=, like labels="This year".
 
 | Prop | Type | Description |
 |---|---|---|
 | `"text"` | text | Its name in the legend. Defaults to the field name. |
 | `y` | name, required | The field holding each item's number, e.g. y=forecast. |
+| `axis` | `left` / `right` | left (the chart's scale) or right (its own). Default: right for another format, or numbers far from the chart's in size. |
+| `format` | `number` / `money` / `percent` | How a right axis reads, like the chart's format=. |
 
 Only inside: `chart`.
 
