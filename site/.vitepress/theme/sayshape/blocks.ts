@@ -18,8 +18,11 @@ class BlockView {
   private engine: SayShape | null = null;
   private stop: (() => void) | null = null;
   private gone = false;
+  private found: Diagnostic[] = [];
+  /** The document's line that opens this block. */
+  private line = 0;
 
-  constructor() {
+  constructor(private readonly goToLine: (line: number) => void) {
     const wrap = document.createElement("div");
     wrap.className = "sayshape-canvas-wrap";
     const canvas = document.createElement("canvas");
@@ -39,11 +42,12 @@ class BlockView {
       const offs = [
         watchSiteTheme(engine, { light: mods.lightTheme, dark: mods.darkTheme }),
         engine.on("open", ({ url }) => { window.open(url, "_blank", "noopener"); }),
-        engine.on("diagnostics", (found) => this.showProblems(found.filter(mods.needsFix))),
+        engine.on("diagnostics", (found) => { this.found = found.filter(mods.needsFix); this.showProblems(); }),
       ];
       this.stop = () => offs.forEach((off) => off());
       engine.setSpec(this.spec);
-      this.showProblems(engine.diagnostics.filter(mods.needsFix));
+      this.found = engine.diagnostics.filter(mods.needsFix);
+      this.showProblems();
     } catch (e) {
       // The block's own text shows instead.
       this.root.closest(`.${BLOCK_CLASS}`)?.classList.remove("drawn");
@@ -51,8 +55,9 @@ class BlockView {
     }
   }
 
-  /** Lines SayShape couldn't read, listed under the interface. The rest is still drawn. */
-  private showProblems(found: Diagnostic[]) {
+  /** Lines SayShape couldn't read, by their number in the document, listed under the interface. The rest is still drawn. */
+  private showProblems() {
+    const found = this.found;
     this.problems.hidden = found.length === 0;
     const lines = new Set(found.map((d) => d.line)).size;
     const summary = document.createElement("summary");
@@ -60,15 +65,25 @@ class BlockView {
     const list = document.createElement("ul");
     for (const d of found) {
       const item = document.createElement("li");
-      item.textContent = `Line ${d.line} of this block: ${d.message}`;
+      const line = this.line + d.line;
+      const go = document.createElement("button");
+      go.type = "button";
+      go.textContent = `Line ${line}`;
+      go.addEventListener("click", () => this.goToLine(line));
+      item.append(go, `: ${d.message}`);
       list.append(item);
     }
     this.problems.replaceChildren(summary, list);
   }
 
-  place(host: Element, spec: string) {
+  place(host: HTMLElement, spec: string) {
     host.append(this.root);
     host.classList.add("drawn");
+    const line = Number(host.dataset.line) || 0;
+    if (line !== this.line) {
+      this.line = line;
+      this.showProblems();
+    }
     if (spec !== this.spec) {
       this.spec = spec;
       this.engine?.setSpec(spec);
@@ -88,14 +103,17 @@ class BlockView {
 export class Blocks {
   private views: BlockView[] = [];
 
+  /** `goToLine` shows a line of the document's text, when a problem on it is pressed. */
+  constructor(private readonly goToLine: (line: number) => void) {}
+
   /** Draw every block in a document that was just rendered. Returns how many there are. */
   update(doc: ParentNode): number {
-    const hosts = [...doc.querySelectorAll(`.${BLOCK_CLASS}`)];
+    const hosts = [...doc.querySelectorAll<HTMLElement>(`.${BLOCK_CLASS}`)];
     const specs = hosts.map((h) => h.textContent ?? "");
     const old = this.views;
     const from = matchBlocks(old.map((v) => v.spec), specs);
     this.views = hosts.map((host, i) => {
-      const view = from[i] === null ? new BlockView() : old[from[i]!]!;
+      const view = from[i] === null ? new BlockView(this.goToLine) : old[from[i]!]!;
       view.place(host, specs[i]!);
       return view;
     });

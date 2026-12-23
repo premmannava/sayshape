@@ -1,0 +1,6 @@
+.sayshape-block { margin: 1em 0; }
+.sayshape-source[hidden], .sayshape-problems[hidden] { display: none; }
+.sayshape-frame { position: relative; min-width: 0; }
+.sayshape-frame > canvas { display: block; }
+.sayshape-problems { margin-top: 6px; font-size: 0.9em; color: var(--vscode-editorWarning-foreground); }
+.sayshape-problems summary { cursor: pointer; }
