@@ -258,11 +258,13 @@ const CENTER_WEIGHT = 600;
  * right. As many equal columns as the widest entry allows, at least one;
  * when one column is too narrow, the name is cut first, then the numbers.
  */
-function gridLegend(entries: Array<{ label: string; detail: string; color: number }>, width: number, top: number, ctx: Ctx, left = 0, maxCols = Infinity): { items: LegendItem[]; bottom: number } {
+function gridLegend(entries: Array<{ label: string; detail: string; color: number }>, width: number, top: number, ctx: Ctx, left = 0, maxCols = Infinity, px = ctx.theme.text.caption + 1): { items: LegendItem[]; bottom: number } {
   const t = ctx.theme, m = ctx.measure;
-  const font = themeFont(t, 400, t.text.caption + 1);
-  const lh = Math.round((t.text.caption + 1) * 1.7);
-  const lead = SWATCH + SWATCH_GAP, between = t.space.sm, colGap = t.space.md;
+  const font = themeFont(t, 400, px);
+  const lh = Math.round(px * 1.7);
+  // The color squares grow with words larger than usual.
+  const swatch = Math.round(SWATCH * Math.max(1, px / (t.text.caption + 1)));
+  const lead = swatch + SWATCH_GAP, between = t.space.sm, colGap = t.space.md;
   const natural = Math.max(...entries.map((e) => lead + m.width(e.label, font) + between + m.width(e.detail, font)));
   const cols = Math.max(1, Math.min(entries.length, maxCols, Math.floor((width + colGap) / (Math.min(width, natural) + colGap))));
   const colW = (width - colGap * (cols - 1)) / cols;
@@ -274,7 +276,7 @@ function gridLegend(entries: Array<{ label: string; detail: string; color: numbe
     const detail = dw + between + 24 <= room ? e.detail : fit(e.detail, room / 2, font, m);
     const labelRoom = Math.max(0, room - m.width(detail, font) - between);
     return {
-      color: e.color, swatch: { x, y: y + (lh - SWATCH) / 2, w: SWATCH, h: SWATCH },
+      color: e.color, swatch: { x, y: y + (lh - swatch) / 2, w: swatch, h: swatch },
       label: e.label, shownLabel: fit(e.label, labelRoom, font, m), labelX: x + lead,
       detail, detailX: x + colW, y: y + lh / 2,
     };
@@ -625,7 +627,9 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
   const r = size / 2;
   // The legend goes beside the ring when both fit, the pair centred; under it otherwise.
   const gap = t.space.lg;
-  const besideW = Math.min(MAX_SIDE_LEGEND, box.w - size - gap);
+  // A larger pie (scale=) has a larger legend beside it: as wide and as tall in step with the pie, as far as there's room.
+  const grow = size > MAX_ROUND_SIZE ? Math.pow(size / MAX_ROUND_SIZE, 0.6) : 1;
+  const besideW = Math.min(Math.round(MAX_SIDE_LEGEND * grow), box.w - size - gap);
   const beside = besideW >= MIN_SIDE_LEGEND;
   const left = beside ? Math.round((box.w - (size + gap + besideW)) / 2) : 0;
   const cx = beside ? left + r : box.w / 2, cy = top + r;
@@ -677,20 +681,29 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
 
   const valueTexts = legendValueTexts(slices.map((s) => s.value), format);
   const entries = slices.map((s, i) => ({ label: s.label, detail: wholePercent ? `${valueTexts[i]}` : `${valueTexts[i]} · ${shareText(s.share)}`, color: s.color }));
+  const usualPx = t.text.caption + 1;
+  let legendPx = usualPx;
+  if (grow > 1) {
+    // The largest words that keep every name and number whole.
+    const wide = beside ? besideW : box.w, biggest = Math.max(usualPx, Math.round((plainTheme(t).text.caption + 1) * grow));
+    const whole = (px: number) => { const f = themeFont(t, 400, px); return entries.every((e) => SWATCH * (px / usualPx) + SWATCH_GAP + m.width(e.label, f) + t.space.lg + m.width(e.detail, f) <= wide); };
+    for (legendPx = biggest; legendPx > usualPx && !whole(legendPx); legendPx--);
+  }
   let l: { items: LegendItem[]; bottom: number };
   if (beside) {
     // One column, centred on the ring's height.
-    const rows = gridLegend(entries, besideW, 0, ctx, left + size + gap, 1);
+    const rows = gridLegend(entries, besideW, 0, ctx, left + size + gap, 1, legendPx);
     const shift = top + Math.max(0, Math.round((size - rows.bottom) / 2));
     l = { items: rows.items.map((it) => ({ ...it, y: it.y + shift, swatch: { ...it.swatch, y: it.swatch.y + shift } })), bottom: Math.max(top + size, rows.bottom + shift) };
   } else {
-    l = gridLegend(entries, box.w, top + size + t.space.md, ctx);
+    l = gridLegend(entries, box.w, top + size + t.space.md, ctx, 0, Infinity, legendPx);
   }
   return {
     g: {
       ...base,
       plot: { x: cx - r, y: top, w: size, h: size },
       legend: l.items,
+      ...(legendPx > usualPx ? { legendFont: themeFont(t, 400, legendPx) } : {}),
       pie: { cx, cy, r, inner, slices, total: d.total, ...(center ? { center } : {}), ...(inside?.length ? { inside } : {}) },
     },
     h: l.bottom,

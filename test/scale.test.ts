@@ -32,6 +32,17 @@ describe("scale= and bars=", () => {
     expect(inside[0]!.lines).toEqual(["Direct", "60%"]);
     expect(inside.length).toBeLessThan(4); // Not on the 2% slice.
   });
+  it("grow a pie's legend with it, keeping its names and numbers whole", () => {
+    const px = (s: string, w?: number) => Number(/(\d+)px/.exec(geometry(PIE + s, w).legendFont)![1]);
+    expect(px("")).toBeLessThan(px(" scale=lg"));
+    expect(px(" scale=lg")).toBeLessThan(px(" scale=xl"));
+    for (const w of [340, 600, 900, 1400]) {
+      const g = geometry(`${PIE} scale=xl`, w);
+      expect(g.legend.map((l) => l.shownLabel)).toEqual(["Direct", "Partners", "Online", "Other"]);
+      expect(Math.max(...g.legend.map((l) => l.detailX!))).toBeLessThanOrEqual(w);
+    }
+    expect(geometry(PIE).legend[0]!.swatch.w).toBe(10);
+  });
   it("never draw a pie wider than its box", () => {
     for (const w of [240, 320, 360]) expect(geometry(`${PIE} scale=full`, w).pie!.r * 2).toBeLessThanOrEqual(chart(`${PIE} scale=full`, w).w);
   });
