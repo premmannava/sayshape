@@ -18,11 +18,12 @@
 import { easeOut, staggered } from "../../ghost";
 import {
   barPath, mutedBar, onFill, chartScale, chartSeries, flowLegend, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintLegend, paintSlotLabels, valueStyle,
-  plotHeight, preciseText, slotLabels, labelRows, fieldTitle, tickLabels, type ChartGeometry, type ChartSlot, type Rect,
+  plotHeight, preciseText, slotLabels, labelRows, fieldTitle, tickLabels, type ChartGeometry, type ChartSlot, type Rect, uprightBar,
 } from "../chart-kit";
 import { fillTint } from "../util";
 import { seriesColors } from "../../theme";
 import type { ChartKindDef } from "./types";
+import { grown } from "../../scale";
 
 /** The narrowest slot per bar before the chart says it's too narrow. */
 const MIN_STACK_SLOT = 10;
@@ -92,7 +93,7 @@ export const stacked: ChartKindDef = {
     }
     // Halves, so (max - min) can't overflow for values near the largest number.
     const y = (v: number) => plot.y + INSET + (plot.h - 2 * INSET) * (1 - (v / 2 - scale.min / 2) / (scale.max / 2 - scale.min / 2));
-    const barW = Math.min(slotW * 0.6, 44);
+    const barW = uprightBar(slotW, t);
     const placed = slotLabels(d.slots.map((s) => s.label), plot, box.w, labelFont, ctx);
     const showValues = input.extra.values === "true";
     // values=true: a total over every bar it fits over, measured, not only up to 8 wide bars.
@@ -200,7 +201,7 @@ export const stacked: ChartKindDef = {
         }
         if (seg.text && h >= SEGMENT_TEXT_H && grow >= 1) {
           g.save();
-          g.font = ctx.font(600, 11);
+          g.font = ctx.font(600, grown(11, ctx.theme));
           g.textAlign = "center";
           g.textBaseline = "middle";
           g.fillStyle = onFill(theme, fill);
@@ -215,7 +216,7 @@ export const stacked: ChartKindDef = {
         if (ty >= d.plot.y + 2 && ty <= d.plot.y + d.plot.h - 2) {
           g.save();
           g.globalAlpha = base * fade * 0.9;
-          g.font = ctx.font(600, 11);
+          g.font = ctx.font(600, grown(11, ctx.theme));
           g.textAlign = "center";
           g.textBaseline = "middle";
           g.fillStyle = c.muted;

@@ -581,6 +581,16 @@ image "Lake at dawn" src="/lake.jpg" ratio=16:9 zoom=slow
 - **`shape=rounded|square|circle`.** The outline (rounded is the default and follows the theme's corners; `circle` is fully rounded, so `ratio=1:1` gives a round avatar). `fit=cover` (default) crops the edges to fill the space and `fit=contain` shows the whole picture.
 - **`zoom=slow`.** The photo drifts about 10% closer over several seconds, once, when it comes into sight. It changes how the picture is painted, never where anything sits. With reduced motion or `animate: false` the picture stays still.
 
+## Larger charts and text
+
+`scale=lg|xl|full` on `text` and `chart` draws it larger, for a poster, a menu or a wall screen. A chart's labels grow with it, and large text shrinks to fit a narrow screen. `bars=thin|thick` sets how heavy the bars are on a bar chart (`bar`, `hbar`, `stacked`, `waterfall`). Like pictures, these are kept out of the default model guide; the parser accepts them either way, and a guide option (`scale: true`, [model.md](model.md)) tells the model about them. There are no pixel sizes.
+
+```sayshape
+state sales=[{month: "Jan", total: 42}, {month: "Feb", total: 55}, {month: "Mar", total: 61}]
+text "First quarter" style=display scale=xl
+chart "Monthly sales" kind=bar items=sales x=month y=total bars=thick scale=lg
+```
+
 ## Rules (experimental)
 
 Off unless the host turns on behavior ([the engine](engine.md#behavior-experimental-off-by-default)); without it, `every` is an unknown element. A rule changes state by itself on an interval, while its condition holds:

@@ -204,7 +204,29 @@ export interface ThemeSizes {
   emptyPad: number;
   /** The shortest a chart's plot gets. */
   plotMin: number;
+  /** How large charts are drawn. Missing: CHART_SIZES. Set by scale= and bars= (src/scale.ts). */
+  chart?: Partial<ChartSizes>;
 }
+
+/** How large a chart is drawn, in pixels and shares of its width. */
+export interface ChartSizes {
+  /** The tallest a plot gets, and its height as a share of the chart's width. */
+  plotMax: number;
+  plotShare: number;
+  /** The largest a pie or donut is drawn, and its size as a share of the chart's width. */
+  roundMax: number;
+  roundShare: number;
+  /** The thickest an upright bar gets, and its share of its slot. */
+  barMax: number;
+  barShare: number;
+  /** A sideways bar's thickness, times the usual. */
+  barAcross: number;
+}
+
+/** The sizes every chart has unless its theme or its spec says otherwise. */
+export const CHART_SIZES: Readonly<ChartSizes> = Object.freeze({
+  plotMax: 238, plotShare: 0.42, roundMax: 160, roundShare: 0.45, barMax: 44, barShare: 0.6, barAcross: 1,
+});
 
 /** The sizes every theme has unless it says otherwise: the ones components drew with before these were tokens. */
 export const DEFAULT_SIZES: Readonly<ThemeSizes> = Object.freeze({

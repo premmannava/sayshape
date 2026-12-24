@@ -113,6 +113,12 @@ export interface GuideOptions {
    */
   pictures?: boolean;
   /**
+   * Explain the larger sizes (scale= on text and chart, bars= on bar charts),
+   * for posters, menus, wall screens and requests for bigger. Off (default),
+   * the guide is exactly what it was; the parser accepts them either way.
+   */
+  scale?: boolean;
+  /**
    * Opt-in (src/capabilities.ts): build the guide for just these building blocks
    * (capabilities such as "forms" or "calculations", element names, or both)
    * instead of every element. See assembleGuide and docs/capabilities.md. Left
@@ -135,6 +141,12 @@ export function picturesGuide(mode: "full" | "compact"): string {
 ${Object.entries(PICTURE_PROPS).map(([n, d]) => propLine(n, d)).join("\n")}
 - Indent elements under an image to lay them over it: image "Mountain lake at dawn" src=... ratio=16:9, then text style=title and a button under it. The picture is at least as tall as its ratio and grows to hold them. A caption is not shown on such an image: put the words in a text line over it.
 - The app darkens the picture so the words stay readable on any photo, and draws them light. Never choose colors, overlays or shades.`;
+}
+
+/** What the guide says about larger text and charts (GuideOptions.scale): the same in both modes. */
+export function scaleGuide(mode: "full" | "compact"): string {
+  const text = "scale=lg|xl|full on text and chart makes it larger (labels grow too): for a poster, a menu, a wall screen, or when asked for bigger. bars=thin|thick on bar charts when asked. Otherwise leave both out. Never pixel sizes.";
+  return mode === "compact" ? `SIZE (optional): ${text}` : `SIZE (optional)\n- ${text}`;
 }
 
 /** What the guide says about entrance motion (GuideOptions.motion), from MOTION_PROPS. */
@@ -498,6 +510,7 @@ ${opts.layoutFirst ? LAYOUT_FIRST_FULL : `- Declare state first, at the top, uni
   if (opts.look) add("look", lookGuide("full"));
   if (opts.motion) add("motion", motionGuide("full"));
   if (opts.pictures && has("image")) add("pictures", picturesGuide("full"));
+  if (opts.scale && (has("chart") || has("text"))) add("scale", scaleGuide("full"));
   if (has("each")) add("data", dataSection(ctx));
   if (opts.behavior) add("behavior", behaviorSection(has("scene")));
   if (opts.actions?.length) {
@@ -526,7 +539,7 @@ ${comps.map((c) => componentBlock(c, examples && ctx.valid(componentExampleSpec(
   ];
   if (has("screen")) rules.push("- For several screens, write the starting screen first: it shows as soon as it arrives.");
   rules.push("- Screen readers read your labels aloud: give every control a label and every chart a title, or a text just above it.");
-  rules.push(...userFacingRules(has, "full"));
+  rules.push(...userFacingRules(has, "full", opts.scale));
   if (has("image")) rules.push(imageRules(opts.imageHosts ?? []));
   add("rules", `RULES\n${rules.join("\n")}`);
   if (opts.notes?.trim()) add("notes", `ABOUT THIS APP\n${opts.notes.trim()}`);
@@ -590,6 +603,7 @@ ${has("each") ? "- A key can be a path into an item: toggle:t.done, inc:item.qty
   if (opts.look) add("look", lookGuide("compact"));
   if (opts.motion) add("motion", motionGuide("compact"));
   if (opts.pictures && has("image")) add("pictures", picturesGuide("compact"));
+  if (opts.scale && (has("chart") || has("text"))) add("scale", scaleGuide("compact"));
   if (opts.behavior) add("behavior", `CHANGING BY ITSELF: every 1s if={running} do=dec:left (unindented; 16ms-60s; while if= holds)
 - do= only inc/dec/toggle/set/add/remove/clear, in order, each seeing the last; dec stops at 0; sin cos sqrt clamp lerp work. Add a pause: if={running}, button on=toggle:running. Never to show data`);
   if (has("each")) {
@@ -609,7 +623,7 @@ ${comps.map((c) => `- ${compactLine(c)}${showExample(c) ? `\n    example:\n${ind
   const picks = pickList(comps);
   if (picks) add("picks", `${PICKS_HEADING}\n${picks}`);
   const rules = [
-    "- Use only these elements and props. No colors, sizes or fonts: choose roles with tone=, variant= and style=; for \"red\" or \"big\", use the closest role.",
+    `- Use only these elements and props. No colors, sizes or fonts: choose roles with tone=, variant= and style=; for "red"${opts.scale ? "" : ' or "big"'}, use the closest role.`,
     `- ${has("card") ? "Cards group related content, never a card inside a card; leave page titles outside cards. " : ""}One task per screen, short labels, realistic values.`,
     ...(has("stat") && has("chart") ? ["- Dashboards: title, filters under it, 3-4 KPIs, one main chart, then detail (smaller chart or table). Styling is built in."] : []),
     ...(has("stat") ? [`- Headline stats get detail="Across 50 renewals"${has("meter") || has("progress") ? `; a percentage sits beside a ${[has("meter") ? "meter" : "", has("progress") ? "progress" : ""].filter(Boolean).join(" or ")}` : ""}.`] : []),
@@ -617,7 +631,7 @@ ${comps.map((c) => `- ${compactLine(c)}${showExample(c) ? `\n    example:\n${ind
     ...(has("grid") || has("stat") ? [`- Screens may be narrow.${has("grid") ? " Side-by-side figures: grid min=140, not row." : ""}${has("stat") ? " Short stat values: compact() for large numbers." : ""}`] : []),
     ...(has("screen") ? ["- For several screens, write the starting screen first."] : []),
     "- Label every control and title every chart (or put a text just above it): screen readers read them.",
-    ...userFacingRules(has, "compact"),
+    ...userFacingRules(has, "compact", opts.scale),
   ];
   add("rules", `RULES\n${rules.join("\n")}`);
   for (const n of workedExamples(ctx)) add(`example-${n}`, `EXAMPLE (${n})\n${WORKED_EXAMPLES[n]}`);
@@ -642,7 +656,7 @@ export interface GuideSection {
  * as the chart's title, raw numbers, the wrong control for a fixed choice,
  * pre-filled "add" forms, and restyle requests written into the interface.
  */
-function userFacingRules(has: (type: string) => boolean, mode: "full" | "compact"): string[] {
+function userFacingRules(has: (type: string) => boolean, mode: "full" | "compact", scale = false): string[] {
   const titled = has("chart") || has("table");
   const choice = has("segmented") || has("select");
   const controls = [
@@ -659,7 +673,7 @@ function userFacingRules(has: (type: string) => boolean, mode: "full" | "compact
         ...(has("input") ? ["add forms start empty, with placeholder="] : []),
         ...(has("check") && has("each") ? ["habits × days: a grid of checks, not a long list"] : []),
       ].join("; ")}.`] : []),
-      "- Restyle requests (dark mode, bigger text) aren't for the interface: the theme follows the app. Never write them into it.",
+      `- Restyle requests (dark mode${scale ? "" : ", bigger text"}) aren't for the interface: the theme follows the app. Never write them into it.`,
     ];
   }
   return [
@@ -667,7 +681,7 @@ function userFacingRules(has: (type: string) => boolean, mode: "full" | "compact
     ...(titled ? ["- A heading and the chart or table right under it share one title: don't repeat the heading as its title."] : []),
     "- Write numbers as people do: thousands separators (number(37000), money()), whole dollars for large amounts (\"${number(round(total))}\" or compact(total, 'USD')), 1.41B rather than 1411M (compact()), and plural(n, 'cup') so one reads 1 cup.",
     ...(controls.length ? [`- ${controls.join("; ").replace(/^./, (c) => c.toUpperCase())}.`] : []),
-    "- A request to restyle (dark mode, bigger text) isn't for the interface: its theme and sizes follow the app. Keep the interface as it was and never write the request into it.",
+    `- A request to restyle (dark mode${scale ? "" : ", bigger text"}) isn't for the interface: its theme and sizes follow the app. Keep the interface as it was and never write the request into it.`,
   ];
 }
 
@@ -699,13 +713,16 @@ export function describeGuide(registry: Registry, opts: GuideOptions = {}): Guid
   return { mode: opts.mode ?? "full", profile: profile.name, components: profile.types, chars, estimatedTokens: Math.round(chars / 4) };
 }
 
-/** A component as a host with these features on sees it: props of features that are off left out. */
+/**
+ * A component as a host with these features on sees it: props of features that are off left out.
+ * pictures shows only image's quiet props; chart's and text's are explained by the scale section.
+ */
 function withProps(c: ComponentDef, behavior: boolean, pictures = false): ComponentDef {
   let props = propsFor(c.props, behavior);
   // Props said once on another element aren't repeated here.
   if (Object.values(props).some((d) => d.unlisted)) props = Object.fromEntries(Object.entries(props).filter(([, d]) => !d.unlisted));
   // Props (and children) a component keeps quiet are left out until a guide asks for them.
-  const quiet = pictures ? [] : c.quiet ?? [];
+  const quiet = pictures && c.type === "image" ? [] : c.quiet ?? [];
   if (quiet.length) props = Object.fromEntries(Object.entries(props).filter(([n]) => !quiet.includes(n)));
   const hideKids = quiet.includes("children");
   if (props === c.props && !hideKids) return c;

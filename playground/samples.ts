@@ -663,4 +663,17 @@ card
   button "Send request" on="emit:request:{item}" disabled={item == '' || needBy == ''}
 `,
   },
+  biggerCharts: {
+    label: "Bigger charts",
+    prompt: "A wall-screen sales board with a big heading and big charts.",
+    spec: `state months=[{month: "Jan", revenue: 42000}, {month: "Feb", revenue: 47500}, {month: "Mar", revenue: 53000}, {month: "Apr", revenue: 49800}, {month: "May", revenue: 61200}, {month: "Jun", revenue: 68400}]
+state sources=[{name: "Direct", revenue: 142000}, {name: "Partners", revenue: 96000}, {name: "Online", revenue: 61000}, {name: "Other", revenue: 22900}]
+text "Half-year sales" style=display scale=xl
+chart "Revenue by source" kind=pie items=sources x=name y=revenue format=money scale=xl
+chart "Monthly revenue" kind=bar items=months x=month y=revenue format=money bars=thick scale=lg
+chart "Sources ranked" kind=hbar items={sort(sources, 'revenue', 'desc')} x=name y=revenue format=money bars=thick
+text "For comparison, at the usual size" tone=muted
+chart "Monthly revenue, usual size" kind=bar items=months x=month y=revenue format=money
+`,
+  },
 };

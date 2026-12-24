@@ -38,6 +38,8 @@ export interface PropDef {
    * guide and the docs act as if the prop weren't there (scene drag= needs behavior).
    */
   needs?: "behavior";
+  /** Left out of the "Known props" a diagnostic lists: a model hears of it only from a host that asks (scale=, bars=). */
+  optIn?: boolean;
   /**
    * Accepted and checked like any prop, but left out of the guide and docs for
    * this element: it's described once, in full, on another element (a scene's

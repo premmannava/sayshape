@@ -12,11 +12,25 @@ import { detailProp, fillTint, iconBefore, iconProblems, iconProp, paintPill, pa
 import { drawIcon, ICON_NAMES, isIconName, type IconName } from "../icons";
 import { looksRich, parseRich, plainOf, wrapRich, type RichLine, type RichStyle, type Run } from "../rich";
 import type { PartSemantics } from "../a11y/semantics";
+import { plainTheme, SCALE_PROP, textTheme } from "../scale";
 
 const ALIGN = ["left", "center", "right"] as const;
 
 /** stat weight= options for the figure. */
 const STAT_WEIGHTS = ["light", "regular", "semibold"] as const;
+
+/** Larger words (scale=) step back until the longest one fits, so a big heading never breaks a word on a phone. */
+function fitted(m: ReturnType<typeof textMetrics>, box: Box, ctx: LayoutContext, p: PropReader): ReturnType<typeof textMetrics> {
+  const usual = plainTheme(ctx.theme);
+  if (usual === ctx.theme || box.w <= 0) return m;
+  const shown = p.bool("rich") ? parseRich(p.template(), (t) => p.fill(t)).map((r) => r.text).join("") : p.text();
+  const longest = Math.max(0, ...shown.split(/\s+/).map((w) => ctx.measure.width(w, `${m.weight} ${m.size}px ${m.family}`)));
+  const room = box.w / (textIcon(p.str("icon"), m.size) ? 1.4 : 1);
+  if (longest <= room) return m;
+  // Never smaller than it would be without scale=.
+  const size = Math.max(textMetrics(usual, p.oneOf("style", TEXT_STYLES, "body")).size, Math.floor((m.size * room) / longest));
+  return { ...m, size, lineHeight: Math.round(((m.lineHeight * size) / m.size) * 10) / 10 };
+}
 
 export const text: ComponentDef = {
   type: "text",
@@ -30,6 +44,7 @@ export const text: ComponentDef = {
     align: { type: "enum", values: ALIGN, default: "left", description: "left, center or right." },
     strike: { type: "boolean", default: false, description: "Draw a line through the text, e.g. for an old price." },
     icon: iconProp,
+    scale: SCALE_PROP,
     rich: { type: "boolean", default: false, description: "true reads inline formatting in the words: **bold**, *italic*, `code` and links [words](https://…). A link is pressed by the person and sent to you as emit:link with its address; SayShape never opens it. One paragraph per text line." },
   },
   example: `state guests=2 nights=3
@@ -39,6 +54,8 @@ text "$160" tone=muted strike=true
 text "Payment received" icon=check-circle tone=good
 text "**Free** cancellation until *2 days* before; see [the terms](https://northwind.example/terms)." rich=true`,
   check: (props) => iconProblems(props.icon, "icon"),
+  quiet: ["scale"],
+  theme: textTheme,
   semantics(box, ctx) {
     const p = ctx.props(box.node);
     const rich = box.data && (box.data as { rich?: RichText }).rich;
@@ -62,7 +79,7 @@ text "**Free** cancellation until *2 days* before; see [the terms](https://north
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    const m = textMetrics(ctx.theme, p.oneOf("style", TEXT_STYLES, "body"), p.has("weight") ? p.oneOf("weight", TEXT_WEIGHTS, "regular") : undefined);
+    const m = fitted(textMetrics(ctx.theme, p.oneOf("style", TEXT_STYLES, "body"), p.has("weight") ? p.oneOf("weight", TEXT_WEIGHTS, "regular") : undefined), box, ctx, p);
     const f = `${m.weight} ${m.size}px ${m.family}`;
     const icon = textIcon(p.str("icon"), m.size);
     const width = Math.max(0, box.w - (icon ? icon.indent : 0));

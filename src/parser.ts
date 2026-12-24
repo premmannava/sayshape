@@ -991,7 +991,7 @@ function parseSpec(src: string, registry: Registry, opts: ParseOptions = {}): Pa
     for (const [name, rawValue] of Object.entries(tok.props)) {
       const pdef = def.props[name] ?? universalProp(name);
       if (!pdef) {
-        const known = [...Object.keys(def.props), ...Object.keys(COMMON_PROPS)];
+        const known = [...Object.keys(def.props).filter((n) => !def.props[n]!.optIn), ...Object.keys(COMMON_PROPS)];
         diagnostics.push({ line: lineNo, severity: "warning", message: `"${shownType}" has no prop "${name}". Known props: ${known.join(", ")}` });
         continue;
       }
