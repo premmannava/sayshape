@@ -42,7 +42,8 @@ Places children side by side, splitting the width equally, or with justify=start
 | `align` | `top` / `center` / `bottom` | Vertical alignment of children: top, center or bottom. |
 | `wrap` | boolean | Move children onto more lines when they don't fit side by side (default true). Set false to always keep them on one line. |
 | `fit` | boolean | Keep children at their natural width. |
-| `justify` | `start` / `end` / `between` | Where children sit: start (together, short text, steppers and ratings at their own width too), end, or between (spread). Implies fit. |
+| `justify` | `start` / `center` / `end` / `between` | Where children sit: start (together, short text, steppers and ratings at their own width too), center, end, or between (spread). Implies fit. |
+| `split` | string | Uneven widths, a part per child: 1:2 makes the second twice as wide as the first. Children stack where a part would be too narrow. |
 | `stretch` | boolean | Cards side by side share the tallest one's height, for panels that should line up. |
 
 Children: any elements.
@@ -297,6 +298,7 @@ A paragraph or heading that wraps to the available width. Use {expressions} to s
 | `align` | `left` / `center` / `right` | left, center or right. |
 | `strike` | boolean | Draw a line through the text, e.g. for an old price. |
 | `icon` | string | An icon before the text, by name from icon's list, e.g. icon=check-circle. |
+| `scale` | `lg` / `xl` / `full` | Draws it larger: lg, xl or full (the largest). For a poster, a menu, a wall screen, or when asked for bigger; leave it out otherwise. |
 | `rich` | boolean | true reads inline formatting in the words: **bold**, *italic*, `code` and links [words](https://…). A link is pressed by the person and sent to you as emit:link with its address; SayShape never opens it. One paragraph per text line. |
 
 ```
@@ -480,6 +482,8 @@ A chart of a list of records: bar or line for one or more numbers per item, such
 | `highlight` | string | bar, hbar, stacked: one item's x value, e.g. highlight="Mar"; its bar keeps full color, the others fade. |
 | `curve` | `straight` / `smooth` | line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only. |
 | `format` | `number` / `money` / `percent` | How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number. |
+| `scale` | `lg` / `xl` / `full` | Draws it larger: lg, xl or full (the largest). For a poster, a menu, a wall screen, or when asked for bigger; leave it out otherwise. |
+| `bars` | `thin` / `thick` | bar, hbar, stacked and waterfall: thinner or thicker bars than usual. |
 | `bind` | state | State that holds the pressed item's x value (bar, hbar, line, area, stacked, pie, donut); pressing it again clears it. Filter others by it: items={picked ? filter(sales, 'region', picked) : sales}. |
 | `on` | action | Actions to run after a press, e.g. emit:changed. Separate several with ; |
 

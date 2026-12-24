@@ -71,6 +71,7 @@ export function shareWidths(space: number, mins: readonly number[]): number[] {
  * widths where everything fits, every child gets an equal share, as before.
  */
 export function row(box: Box, ctx: LayoutContext, pad: number, gap: number, align: (typeof ROW_ALIGN)[number], wrap = false, fit?: RowFit): void {
+  if (fit?.split) return splitRow(box, ctx, pad, gap, align, wrap, fit);
   if (fit && (fit.fit || fit.justify)) return fitRow(box, ctx, pad, gap, align, wrap, fit);
   const kids = ctx.visibleChildren(box.node);
   const innerW = Math.max(0, box.w - pad * 2);
@@ -133,9 +134,71 @@ function alignLine(placed: Box[], tallest: number, align: (typeof ROW_ALIGN)[num
   return bottom;
 }
 
-export const ROW_JUSTIFY = ["start", "end", "between"] as const;
+export const ROW_JUSTIFY = ["start", "center", "end", "between"] as const;
 /** stretch: cards in a line share its height. aligned: align= was written, so a line of cards follows it. */
-export interface RowFit { fit: boolean; justify?: (typeof ROW_JUSTIFY)[number]; stretch?: boolean; aligned?: boolean }
+export interface RowFit { fit: boolean; justify?: (typeof ROW_JUSTIFY)[number]; stretch?: boolean; aligned?: boolean; split?: number[] }
+
+/** row's split=1:2, as numbers: two to four parts from 1 to 9, or undefined when it isn't that. */
+export function splitParts(raw: string): number[] | undefined {
+  return /^[1-9](:[1-9]){1,3}$/.test(raw.trim()) ? raw.trim().split(":").map(Number) : undefined;
+}
+
+/** Narrower than this, a part of a split row reads badly, so its children go one under another. */
+const MIN_SPLIT_PART = 140;
+
+/**
+ * A row with split=: each child takes its part of the width (a child past the last part counts
+ * as 1). When a part would be too narrow, or narrower than its child needs, every child gets a
+ * line of its own, unless wrap=false.
+ */
+function splitRow(box: Box, ctx: LayoutContext, pad: number, gap: number, align: (typeof ROW_ALIGN)[number], wrap: boolean, fit: RowFit): void {
+  const kids = ctx.visibleChildren(box.node);
+  const innerW = Math.max(0, box.w - pad * 2), left = box.x + pad, top = box.y + pad;
+  const parts = kids.map((_k, i) => fit.split![i] ?? 1);
+  const unit = Math.max(0, innerW - gap * Math.max(0, kids.length - 1)) / Math.max(1, parts.reduce((t, p) => t + p, 0));
+  if (wrap && kids.length > 1 && kids.some((k, i) => parts[i]! * unit < Math.max(MIN_SPLIT_PART, ctx.minWidth(k)))) return stack(box, ctx, pad, gap);
+  let x = left, tallest = 0;
+  const placed = kids.map((k, i) => {
+    const kb = ctx.layout(k, x, top, parts[i]! * unit);
+    x += parts[i]! * unit + gap;
+    tallest = Math.max(tallest, kb.h);
+    return kb;
+  });
+  box.children.push(...placed);
+  if (!cardLine(placed, tallest, align, fit) && align !== "top") tallest = alignLine(placed, tallest, align, ctx);
+  box.h = tallest + pad * 2;
+}
+
+/**
+ * How wide an element is with all the room it wants: its own naturalWidth, a column of such
+ * elements, or a row that keeps them together. Undefined for anything that fills its share.
+ */
+function ownWidth(node: SayShapeNode, ctx: LayoutContext): number | undefined {
+  const own = ctx.naturalWidth(node);
+  if (own !== undefined || (node.type !== "column" && node.type !== "row")) return own;
+  const p = ctx.props(node);
+  const justify = p.str("justify");
+  if (node.type === "row" && justify !== "start" && justify !== "center" && justify !== "end") return undefined;
+  const kids = ctx.visibleChildren(node);
+  let total = 0, widest = 0;
+  for (const k of kids) {
+    let w = ownWidth(k, ctx);
+    if (w === undefined) {
+      // A button or a badge comes back narrower than the room it's offered.
+      const drawn = ctx.layout(k, 0, 0, ROOMY).w;
+      if (drawn >= ROOMY - 1) return undefined;
+      w = Math.ceil(drawn);
+    }
+    w = Math.max(w, ctx.minWidth(k));
+    total += w;
+    widest = Math.max(widest, w);
+  }
+  if (!kids.length) return undefined;
+  const gap = p.num("gap", ctx.theme.gaps?.row ?? 10);
+  return (node.type === "row" ? total + gap * (kids.length - 1) : widest) + p.num("pad", 0) * 2;
+}
+/** More room than anything that hugs its content takes. */
+const ROOMY = 4000;
 
 /**
  * A line of a row that holds only cards: with stretch, every card takes the
@@ -156,7 +219,9 @@ function cardLine(placed: Box[], tallest: number, align: (typeof ROW_ALIGN)[numb
  * Each child is first laid out with the whole row to itself: one that hugs its
  * content (a button, a badge) comes back narrower and keeps that width; the
  * rest (text, cards) share what is left. Lines wrap on those widths, then each
- * line is placed by justify (start, end, or between: spare room between children).
+ * line is placed by justify (start, center, end, or between: spare room between children).
+ * start, center and end hold text and other elements with a width of their own to it; between
+ * holds only a line's last one, so a price ends at the row's right edge.
  */
 function fitRow(box: Box, ctx: LayoutContext, pad: number, gap: number, align: (typeof ROW_ALIGN)[number], wrap: boolean, fit: RowFit): void {
   const kids = ctx.visibleChildren(box.node);
@@ -182,19 +247,23 @@ function fitRow(box: Box, ctx: LayoutContext, pad: number, gap: number, align: (
     const space = innerW - gap * Math.max(0, idx.length - 1);
     const fill = idx.filter((i) => !hugs[i]);
     const hugW = idx.reduce((t, i) => t + (hugs[i] ? need[i]! : 0), 0);
-    const shares = fit.justify === "start"
-      ? naturalShares(Math.max(0, space - hugW), fill.map((i) => mins[i]!), fill.map((i) => ctx.naturalWidth(kids[i]!)))
-      : shareWidths(Math.max(0, space - hugW), fill.map((i) => mins[i]!));
+    const room = Math.max(0, space - hugW), fillMins = fill.map((i) => mins[i]!);
+    const shares = !fit.justify ? shareWidths(room, fillMins)
+      : fit.justify === "between" ? betweenShares(room, fillMins, fill.map((i) => kids[i]!), idx.length > 1 && !hugs[idx[idx.length - 1]!], ctx)
+      : naturalShares(room, fillMins, fill.map((i) => (fit.justify === "start" ? ctx.naturalWidth(kids[i]!) : ownWidth(kids[i]!, ctx))));
     const width = (i: number) => (hugs[i] ? trial[i]!.w : shares[fill.indexOf(i)]!);
     const total = idx.reduce((t, i) => t + width(i), 0) + gap * Math.max(0, idx.length - 1);
     const spare = Math.max(0, innerW - total);
-    const between = fit.justify === "between" && idx.length > 1 ? spare / (idx.length - 1) : 0;
-    let x = left + (fit.justify === "end" ? spare : 0);
+    // A last child held to its own width goes to the edge, and the others keep their places.
+    const toEdge = fit.justify === "between" && idx.length > 1 && !hugs[idx[idx.length - 1]!];
+    const between = fit.justify === "between" && idx.length > 1 && !toEdge ? spare / (idx.length - 1) : 0;
+    let x = left + (fit.justify === "end" ? spare : fit.justify === "center" ? spare / 2 : 0);
     if (!fit.justify && !fill.length && idx.every((i) => kids[i]!.type === "tile")) x = left + spare / 2;
     let tallest = 0;
     const placed: Box[] = [];
-    idx.forEach((i) => {
+    idx.forEach((i, j) => {
       const w = width(i);
+      if (toEdge && j === idx.length - 1) x = left + innerW - w;
       const kb = hugs[i] ? trial[i]! : ctx.layout(kids[i]!, x, y, w);
       if (hugs[i]) ctx.shift(kb, x - kb.x, y - kb.y);
       else if (Math.abs(kb.x - x) > 0.01) ctx.shift(kb, x - kb.x, 0);
@@ -214,7 +283,25 @@ function fitRow(box: Box, ctx: LayoutContext, pad: number, gap: number, align: (
 }
 
 /**
- * A row with justify=start: shares of its width, where an element with a natural width
+ * A row with justify=between: equal shares, except that a last child with a width of its own
+ * (a price, a time, a link) takes just that, so it can end at the right edge. Beside one other
+ * child, that one gets the room it leaves.
+ */
+function betweenShares(space: number, mins: readonly number[], kids: readonly SayShapeNode[], endsInOne: boolean, ctx: LayoutContext): number[] {
+  const shares = shareWidths(space, mins);
+  const last = kids.length - 1;
+  const own = endsInOne ? ownWidth(kids[last]!, ctx) : undefined;
+  if (own === undefined) return shares;
+  const w = Math.max(own, mins[last]!);
+  const first = kids.length === 2 && w > shares[1]! ? ownWidth(kids[0]!, ctx) : undefined;
+  if (w > shares[last]! && !(first !== undefined && first + w <= space)) return shares;
+  shares[last] = w;
+  if (kids.length === 2) shares[0] = space - w;
+  return shares;
+}
+
+/**
+ * A row with justify=start (and center and end): shares of its width, where an element with a natural width
  * (text, a stepper) takes no more than that, and the rest share what it leaves. When every
  * one is held to its own, the room left over stays at the end, so they sit together.
  */

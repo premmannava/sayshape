@@ -879,6 +879,7 @@ export const link: ComponentDef = {
     box.h = Math.round(ctx.theme.text.body * 1.35);
   },
   minWidth: (node, ctx) => Math.min(120, textWidth(ctx, ctx.props(node).text(), 600, ctx.theme.text.body) + linkIconW(ctx.props(node), ctx.theme)),
+  naturalWidth: (node, ctx) => Math.ceil(textWidth(ctx, ctx.props(node).text(), 600, ctx.theme.text.body) + linkIconW(ctx.props(node), ctx.theme)) + 1,
   paint(box, ctx) {
     const p = ctx.props(box.node);
     const { g, theme } = ctx;

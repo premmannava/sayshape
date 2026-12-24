@@ -13,7 +13,7 @@ import { currencyOf, currencyOptions, isMoney, type CurrencyCode } from "../curr
 import type { ComponentDef, LayoutContext } from "../component";
 import { fitLines, wrapText, type TextMeasurer } from "../text";
 import { fieldOf, isList, isRecord } from "../data";
-import { isDark, isDarkTheme, mixColors, sizesOf, type Theme } from "../theme";
+import { CHART_SIZES, type ChartSizes, isDark, isDarkTheme, mixColors, sizesOf, type Theme } from "../theme";
 import type { Value } from "../types";
 import { fillTint, themeFont } from "./util";
 
@@ -78,6 +78,8 @@ export interface LegendItem {
   detailX?: number;
   /** Centre line of the entry's text. */
   y: number;
+  /** A pie's slice the person left out: drawn struck through. */
+  out?: boolean;
 }
 
 export interface PieSlice {
@@ -91,6 +93,8 @@ export interface PieSlice {
   color: number;
   /** True for the slice that sums the smallest items. */
   other?: boolean;
+  /** Left out by the person, from the legend (pie-hide.ts): no share, and nothing drawn. */
+  out?: boolean;
 }
 
 /** Layers written under a bar or line chart (chart-layers.ts), placed on its plot. */
@@ -168,9 +172,15 @@ export type ChartGeometry = {
     /** 0 for a pie; the hole's radius for a donut. */
     inner: number;
     slices: PieSlice[];
+    /** Its legend rows can be pressed to leave slices out (pie-hide.ts). */
+    canHide?: boolean;
+    /** How many are left out, in words, under the legend. */
+    note?: { text: string; font: string; x: number; y: number };
     total: number;
     /** Donut: the total in the middle, as drawn, and its font. */
     center?: { text: string; font: string; caption: string; captionFont: string; lh: number };
+    /** A pie or donut drawn larger (scale=): words on the slices with room for them, each a name and share or a share alone. */
+    inside?: Array<{ lines: string[]; x: number; y: number; color: number }>;
   };
 };
 
@@ -407,8 +417,17 @@ export function shareText(share: number): string {
 /** Room inside the plot so dots at the top and bottom stay within it. */
 export const INSET = 5;
 
+/** How large this theme draws charts: CHART_SIZES, with the theme's own or scale= and bars= over them (src/scale.ts). */
+export function chartSizes(theme: Theme): ChartSizes {
+  const own = sizesOf(theme).chart;
+  return own ? { ...CHART_SIZES, ...own } : CHART_SIZES;
+}
+
 /** Plot height for a width: wide enough to read, not taller than a phone screen wants, and never shorter than the theme's plotMin. */
-export const plotHeight = (w: number, theme: Theme) => Math.round(Math.max(sizesOf(theme).plotMin, Math.min(238, w * 0.42)));
+export const plotHeight = (w: number, theme: Theme) => Math.round(Math.max(sizesOf(theme).plotMin, Math.min(chartSizes(theme).plotMax, w * chartSizes(theme).plotShare)));
+
+/** How wide an upright bar is in a slot this wide. */
+export const uprightBar = (slotW: number, theme: Theme) => { const c = chartSizes(theme); return Math.min(slotW * c.barShare, c.barMax); };
 
 /** Legend swatches: size, and the space between a swatch and its name. */
 export const SWATCH = 10;
@@ -499,10 +518,19 @@ export function paintLegend(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: num
   g.textBaseline = "middle";
   for (const it of d.legend) {
     ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, 3);
-    g.fillStyle = colorOf(it.color);
-    g.fill();
+    if (it.out) {
+      // Left out by the person: an empty square and a line through the name, both still easy to read.
+      g.strokeStyle = c.muted;
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.fillStyle = c.muted;
+      g.fillRect(ox + it.labelX, oy + it.y - 0.5, g.measureText(it.shownLabel).width, 1);
+    } else {
+      g.fillStyle = colorOf(it.color);
+      g.fill();
+    }
     g.textAlign = "left";
-    g.fillStyle = d.pie ? c.ink : c.muted;
+    g.fillStyle = d.pie && !it.out ? c.ink : c.muted;
     if (it.shownLabel) g.fillText(it.shownLabel, ox + it.labelX, oy + it.y);
     if (it.detail && it.detailX !== undefined) {
       g.textAlign = "right";

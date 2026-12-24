@@ -7,7 +7,7 @@ import { contrastRatio, isForcedColors } from "../scrim";
 import { GLASS_BLUR, glassAlpha, glassTheme } from "../glass";
 import { MOTION } from "../design";
 import { FILLS, fillGradient, fillSource, isFillName, onFillTheme, type FillName } from "../fills";
-import { chevron, detailProp, fillTint, gapProp, iconProblems, iconProp, onProp, padProp, paintPill, partBox, PILL_TONES, pillWidth, row as rowLayout, ROW_ALIGN, ROW_JUSTIFY, rowMinWidth, runOn, stack, themeFont, toneColor } from "./util";
+import { chevron, detailProp, fillTint, gapProp, iconProblems, iconProp, onProp, padProp, paintPill, partBox, PILL_TONES, pillWidth, row as rowLayout, splitParts, ROW_ALIGN, ROW_JUSTIFY, rowMinWidth, runOn, stack, themeFont, toneColor } from "./util";
 
 /** A parent card is already the frame; let nested tables and lists use its surface (a list keeps only its row lines). */
 function markTablesInsideCard(box: Box): void {
@@ -95,9 +95,14 @@ export const row: ComponentDef = {
     align: { type: "enum", values: ROW_ALIGN, default: "center", description: "Vertical alignment of children: top, center or bottom." },
     wrap: { type: "boolean", default: true, description: "Move children onto more lines when they don't fit side by side (default true). Set false to always keep them on one line." },
     fit: { type: "boolean", default: false, description: "Keep children at their natural width." },
-    justify: { type: "enum", values: ROW_JUSTIFY, description: "Where children sit: start (together, short text, steppers and ratings at their own width too), end, or between (spread). Implies fit." },
+    justify: { type: "enum", values: ROW_JUSTIFY, description: "Where children sit: start (together, short text, steppers and ratings at their own width too), center, end, or between (spread). Implies fit." },
+    split: { type: "string", optIn: true, description: "Uneven widths, a part per child: 1:2 makes the second twice as wide as the first. Children stack where a part would be too narrow." },
     stretch: STRETCH,
   },
+  quiet: ["split"],
+  check: (props) => (props.split !== undefined && !props.split.includes("{") && !splitParts(props.split)
+    ? [`The split "${props.split}" isn't widths like 1:2. Write two to four numbers from 1 to 9 with colons between them, one per child`]
+    : []),
   children: "any",
   example: `row gap=10
   button "Cancel" variant=secondary
@@ -105,7 +110,11 @@ export const row: ComponentDef = {
   semantics: () => null,
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    rowLayout(box, ctx, p.num("pad", 0), p.num("gap", ctx.theme.gaps?.row ?? 10), p.oneOf("align", ROW_ALIGN, "center"), p.bool("wrap", true), {
+    // Parts of a page side by side: lined up at the top, with twice a row's usual gap, unless the spec says otherwise.
+    const split = p.has("split") ? splitParts(p.str("split")) : undefined;
+    const gap = ctx.theme.gaps?.row ?? 10;
+    rowLayout(box, ctx, p.num("pad", 0), p.num("gap", split ? gap * 2 : gap), p.oneOf("align", ROW_ALIGN, split ? "top" : "center"), p.bool("wrap", true), {
+      split,
       fit: p.bool("fit", false),
       justify: ROW_JUSTIFY.find((v) => v === p.str("justify")),
       stretch: p.bool("stretch", ctx.theme.stretchCards ?? false),

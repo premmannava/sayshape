@@ -43,7 +43,7 @@ const canvas = document.querySelector<HTMLCanvasElement>("#sayshape")!;
  * declared in the handshake, so before connect(); elsewhere the handshake is what it always was.
  */
 const continueOn = viewOptions.continueInterface === true;
-const app = new App({ name: "SayShape", version: "1.2.0" }, continueOn ? { tools: {} } : {}, { autoResize: true });
+const app = new App({ name: "SayShape", version: "1.3.0" }, continueOn ? { tools: {} } : {}, { autoResize: true });
 
 let sayshape: SayShape | null = null;
 let themePicker: SayShape | null = null;

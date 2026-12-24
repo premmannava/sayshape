@@ -20,9 +20,10 @@ import { easeOut, staggered } from "../../ghost";
 import { accentFillOf } from "../../theme";
 import {
   barPath, chartData, preciseText, chartScale, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintPremiumBar, paintSlotLabels, plotHeight,
-  slotLabels, labelRows, tickLabels, valueStyle, valueText, type ChartGeometry, type ChartSlot, type Format, type Rect,
+  slotLabels, labelRows, tickLabels, valueStyle, valueText, type ChartGeometry, type ChartSlot, type Format, type Rect, uprightBar,
 } from "../chart-kit";
 import type { ChartKindDef } from "./types";
+import { grown } from "../../scale";
 
 /** The narrowest slot per bar before the chart says it's too narrow. */
 const MIN_WATERFALL_SLOT = 12;
@@ -93,7 +94,7 @@ export const waterfall: ChartKindDef = {
 
     // Halves, so (max - min) can't overflow for values near the largest number.
     const y = (v: number) => plot.y + INSET + (plot.h - 2 * INSET) * (1 - (v / 2 - scale.min / 2) / (scale.max / 2 - scale.min / 2));
-    const barW = Math.min(slotW * 0.6, 44);
+    const barW = uprightBar(slotW, t);
     const placed = slotLabels(entries.map((e) => e.label), plot, box.w, labelFont, ctx);
     // Values by the bars only when every one has room to be read.
     const showValues = n <= 8 && slotW >= 54;
@@ -194,7 +195,7 @@ export const waterfall: ChartKindDef = {
       if (bar.label) {
         g.save();
         g.globalAlpha = base * fade * 0.9;
-        g.font = ctx.font(600, 11);
+        g.font = ctx.font(600, grown(11, ctx.theme));
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillStyle = c.muted;

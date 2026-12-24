@@ -49,7 +49,10 @@ import type { ComponentDef, LayoutContext, PropReader } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
 import { bareExpression, isBlank } from "../expr";
 import { ellipsize } from "../text";
-import { SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf, PHONE_WIDTH } from "../theme";
+import { isLegendDetail, leftOut, paintLegendRows, pressLegend } from "./pie-hide";
+import { CHART_SIZES, SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf, PHONE_WIDTH } from "../theme";
+import { contrastRatio } from "../contrast";
+import { BARS_PROP, chartTheme, grown, plainTheme, SCALE_PROP } from "../scale";
 import { ICON_TAP } from "./input";
 import type { Box, SayShapeNode, Value } from "../types";
 import { easeOut, paintGhost, staggered } from "../ghost";
@@ -59,7 +62,7 @@ import { CHART_KINDS, paintSankeyHover, sankeyLinkAt, type SankeyGeometry } from
 import {
   mutedBar, onFill, barPath, chartData, smoothLineControls, traceLine, baselineGradient, chartSeries, chartScale, INSET, labelOf, numberAt, FORMATS, paintAxisGrid, paintMessage, paintSlotLabels, paintTitle, slotLabels, labelRows, fieldTitle, fit, flowLegend, header, KINDS, LOCALE, MAX_CHART_ITEMS, paintLegend, paintPremiumBar,
   legendValueTexts, plotHeight, shareText, shortText, SWATCH, SWATCH_GAP, tickLabels, valueStyle, valueText, valueTextIn,
-  formatter, type ChartData, type ChartGeometry, type ChartSlot, type SeriesData, type Ctx, type Format, type Kind, type LegendItem, type PaintCtx, type PieSlice, type Rect,
+  formatter, type ChartData, type ChartGeometry, type ChartSlot, type SeriesData, type Ctx, type Format, type Kind, type LegendItem, type PaintCtx, type PieSlice, type Rect, chartSizes, uprightBar,
 } from "./chart-kit";
 
 // Kept importable from here, where they have always been.
@@ -236,13 +239,19 @@ export function pieData(items: Value | undefined, x: string, y: string): PieData
 
 
 /** The largest a pie or donut is drawn, in pixels: bigger only adds empty ring, not information. */
-export const MAX_ROUND_SIZE = 160;
+export const MAX_ROUND_SIZE = CHART_SIZES.roundMax;
+/** Clear space between words on a ring and its rims. */
+const RIM_GAP = 4;
 /** The narrowest legend that goes beside a pie or donut; narrower, it goes under. */
 const MIN_SIDE_LEGEND = 160;
 /** The widest a legend beside a pie or donut grows, so values stay near their names. */
 const MAX_SIDE_LEGEND = 280;
 /** A pie's diameter for a width: a little smaller than a plot, at most MAX_ROUND_SIZE, and never wider than the box. */
-const pieSize = (w: number) => Math.min(w, MAX_ROUND_SIZE, Math.round(Math.max(140, Math.min(220, w * 0.45))));
+const pieSize = (w: number, t: Theme) => {
+  const { roundMax, roundShare } = chartSizes(t);
+  // Drawn larger on purpose (scale=), it may take most of a narrow box.
+  return Math.min(w, roundMax, Math.round(Math.max(roundMax > MAX_ROUND_SIZE ? 240 : 140, w * roundShare)));
+};
 /** A donut's hole as a share of its radius: a slim ring reads as more refined than a thick one. */
 const DONUT_INNER = 0.68;
 /** A donut's centre total is semibold, as a stat's figure is. */
@@ -252,11 +261,13 @@ const CENTER_WEIGHT = 600;
  * right. As many equal columns as the widest entry allows, at least one;
  * when one column is too narrow, the name is cut first, then the numbers.
  */
-function gridLegend(entries: Array<{ label: string; detail: string; color: number }>, width: number, top: number, ctx: Ctx, left = 0, maxCols = Infinity): { items: LegendItem[]; bottom: number } {
+function gridLegend(entries: Array<{ label: string; detail: string; color: number; out?: boolean }>, width: number, top: number, ctx: Ctx, left = 0, maxCols = Infinity, px = ctx.theme.text.caption + 1): { items: LegendItem[]; bottom: number } {
   const t = ctx.theme, m = ctx.measure;
-  const font = themeFont(t, 400, t.text.caption + 1);
-  const lh = Math.round((t.text.caption + 1) * 1.7);
-  const lead = SWATCH + SWATCH_GAP, between = t.space.sm, colGap = t.space.md;
+  const font = themeFont(t, 400, px);
+  const lh = Math.round(px * 1.7);
+  // The color squares grow with words larger than usual.
+  const swatch = Math.round(SWATCH * Math.max(1, px / (t.text.caption + 1)));
+  const lead = swatch + SWATCH_GAP, between = t.space.sm, colGap = t.space.md;
   const natural = Math.max(...entries.map((e) => lead + m.width(e.label, font) + between + m.width(e.detail, font)));
   const cols = Math.max(1, Math.min(entries.length, maxCols, Math.floor((width + colGap) / (Math.min(width, natural) + colGap))));
   const colW = (width - colGap * (cols - 1)) / cols;
@@ -268,9 +279,9 @@ function gridLegend(entries: Array<{ label: string; detail: string; color: numbe
     const detail = dw + between + 24 <= room ? e.detail : fit(e.detail, room / 2, font, m);
     const labelRoom = Math.max(0, room - m.width(detail, font) - between);
     return {
-      color: e.color, swatch: { x, y: y + (lh - SWATCH) / 2, w: SWATCH, h: SWATCH },
+      color: e.color, swatch: { x, y: y + (lh - swatch) / 2, w: swatch, h: swatch },
       label: e.label, shownLabel: fit(e.label, labelRoom, font, m), labelX: x + lead,
-      detail, detailX: x + colW, y: y + lh / 2,
+      detail, detailX: x + colW, y: y + lh / 2, ...(e.out ? { out: true } : {}),
     };
   });
   return { items, bottom: top + Math.ceil(entries.length / cols) * lh };
@@ -323,8 +334,10 @@ function axisGeometry(
   const yRight = (v: number) => plot.y + INSET + (plot.h - 2 * INSET) * (1 - (v / 2 - rMin / 2) / (rMax / 2 - rMin / 2));
 
   const placed = slotLabels(d.slots.map((s) => s.label), plot, box.w, labelFont, ctx);
-  const barW = Math.min(slotW * 0.6, 44);
-  const group = grouped ? Math.min(slotW * 0.74, ns * 34 + (ns - 1) * BAR_GAP) : barW;
+  const barW = uprightBar(slotW, t);
+  // Side by side, the bars share a little more of the slot, each a little slimmer.
+  const cs = chartSizes(t), wide = cs === CHART_SIZES ? slotW * 0.74 : Math.max(ns * MIN_GROUP_BAR + (ns - 1) * BAR_GAP, slotW * Math.min(0.9, cs.barShare + 0.14));
+  const group = grouped ? Math.min(wide, ns * 34 * (cs.barMax / CHART_SIZES.barMax) + (ns - 1) * BAR_GAP) : barW;
   const each = grouped ? (group - (ns - 1) * BAR_GAP) / ns : barW;
 
   const slots: ChartSlot[] = d.slots.map((s, i) => {
@@ -399,7 +412,8 @@ function axisGeometry(
 
 /** Horizontal bars: how thick each bar is and how tall each row is, for ns series side by side. */
 export function hbarRows(t: Theme, ns: number): { rowH: number; barH: number; group: number } {
-  const barH = ns === 1 ? Math.round(t.text.caption * 1.25) : t.text.caption;
+  const across = chartSizes(t).barAcross;
+  const barH = Math.max(3, Math.round((ns === 1 ? Math.round(t.text.caption * 1.25) : t.text.caption) * across));
   const group = ns * barH + (ns - 1) * BAR_GAP;
   return { barH, group, rowH: Math.max(Math.round((t.control.height * 2) / 3), group + t.space.sm) };
 }
@@ -443,9 +457,11 @@ export function inTimeOrder(items: Value | undefined, x: string): boolean {
  * hbarGeometry has the last word: when it can't fit them either, the bars
  * stay vertical.
  */
+/** How much taller scale= and bars= make each row: the room rows may take grows with them, so a chart doesn't turn because it was made bigger. */
+const taller = (t: Theme, ns: number) => (plainTheme(t) === t ? 1 : Math.max(1, hbarRows(t, ns).rowH / hbarRows(plainTheme(t), ns).rowH));
 function barsAcross(w: number, d: SeriesData, ns: number, layers: number, items: Value | undefined, x: string, t: Theme): boolean {
   if (layers > 0 || d.problem) return false;
-  if (d.slots.length * hbarRows(t, ns).rowH > (w < BARS_ACROSS_WIDTH ? MAX_HBAR_HEIGHT : MAX_ACROSS_HEIGHT)) return false;
+  if (d.slots.length * hbarRows(t, ns).rowH > (w < BARS_ACROSS_WIDTH ? MAX_HBAR_HEIGHT : MAX_ACROSS_HEIGHT) * taller(t, ns)) return false;
   return !inTimeOrder(items, x);
 }
 
@@ -520,8 +536,9 @@ function hbarGeometry(
   const ns = series.length, n = d.slots.length;
   // Blocks (one series): thicker bars, so the rows they're split into can be told apart.
   const { rowH, barH, group } = thick && ns === 1 ? { barH: thick, group: thick, rowH: thick + t.space.sm } : hbarRows(t, ns);
-  if (n * rowH > MAX_HBAR_HEIGHT) {
-    const fits = Math.floor(MAX_HBAR_HEIGHT / rowH);
+  const most = MAX_HBAR_HEIGHT * taller(t, ns);
+  if (n * rowH > most) {
+    const fits = Math.floor(most / rowH);
     ctx.warn?.(`chart on line ${line}: ${n} rows of horizontal bars are too tall to show; at most ${fits} fit. Show the top ones with take(), like items={take(sort(list, 'field', 'desc'), ${Math.min(10, fits)})}`);
     return done(say(`Too many rows to chart: at most ${fits}. Show the top ones with take()`));
   }
@@ -592,7 +609,7 @@ function hbarGeometry(
   return { g: { ...base, plot, zeroX, rowH, min: lo, max: hi, slots, series, labelY: plot.y, legend }, h };
 }
 
-function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", format: Format, title: string, line: number, ctx: Ctx): { g: ChartGeometry; h: number } {
+function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", format: Format, title: string, line: number, ctx: Ctx, pressed: (labels: string[]) => boolean[] = (l) => l.map(() => false)): { g: ChartGeometry; h: number } {
   const t = ctx.theme, m = ctx.measure;
   const { base, say, top } = header(box, kind, title, ctx);
   const done = (g: ChartGeometry) => ({ g, h: g.plot.y + g.plot.h });
@@ -609,18 +626,28 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
   if (d.problem === "overflow") return done(say("These values are too large to add up"));
   if (d.gaps) ctx.warn?.(`chart on line ${line}: ${d.gaps} items have no number in their y field, so they're left out`);
 
-  const size = pieSize(box.w);
+  const size = pieSize(box.w, t);
   const r = size / 2;
   // The legend goes beside the ring when both fit, the pair centred; under it otherwise.
   const gap = t.space.lg;
-  const besideW = Math.min(MAX_SIDE_LEGEND, box.w - size - gap);
-  const beside = besideW >= MIN_SIDE_LEGEND;
+  // A larger pie (scale=) has a larger legend beside it: as wide and as tall in step with the pie, as far as there's room.
+  const grow = size > MAX_ROUND_SIZE ? Math.pow(size / MAX_ROUND_SIZE, 0.6) : 1;
+  const besideW = Math.min(Math.round(MAX_SIDE_LEGEND * grow), box.w - size - gap);
+  // Beside a larger pie, names that would be cut go under it instead (measured with every slice in, so hiding one never moves the legend).
+  const cut = grow > 1 && legendValueTexts(d.slices.map((s) => s.value), format).some((v, i) => {
+    const f = themeFont(t, 400, t.text.caption + 1), slice = d.slices[i]!;
+    return SWATCH + SWATCH_GAP + m.width(slice.label, f) + t.space.lg + m.width(`${v} · ${shareText(slice.value / d.total)}`, f) > besideW;
+  });
+  const beside = besideW >= MIN_SIDE_LEGEND && !cut;
   const left = beside ? Math.round((box.w - (size + gap + besideW)) / 2) : 0;
   const cx = beside ? left + r : box.w / 2, cy = top + r;
   let a = 0;
+  // Slices a person left out keep their place and color, with no share of the whole (pie-hide.ts).
+  const out = pressed(d.slices.map((s) => s.label)), hidden = out.filter(Boolean).length;
+  const total = hidden ? d.slices.reduce((sum, s, i) => sum + (out[i] ? 0 : s.value), 0) : d.total;
   const slices: PieSlice[] = d.slices.map((s, i) => {
-    const share = s.value / d.total;
-    const slice: PieSlice = { label: s.label, value: s.value, share, start: a, end: i === d.slices.length - 1 ? Math.PI * 2 : a + share * Math.PI * 2, color: i, ...(s.other ? { other: true } : {}) };
+    const share = out[i] ? 0 : s.value / total;
+    const slice: PieSlice = { label: s.label, value: s.value, share, start: a, end: i === d.slices.length - 1 ? Math.PI * 2 : a + share * Math.PI * 2, color: i, ...(s.other ? { other: true } : {}), ...(out[i] ? { out: true } : {}) };
     a = slice.end;
     return slice;
   });
@@ -628,7 +655,7 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
 
   // Percentages that add up to a whole are already each slice's share: the legend would say
   // "8% · 8%", and the centre a total of "100%" that tells nobody anything.
-  const wholePercent = format === "percent" && Math.abs(d.total - 100) < 0.5;
+  const wholePercent = format === "percent" && Math.abs(total - 100) < 0.5;
   let center: NonNullable<ChartGeometry["pie"]>["center"];
   if (inner && !wholePercent) {
     const width = inner * 2 * 0.85;
@@ -638,7 +665,7 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
     const fonts = sizes.map((s) => themeFont(t, CENTER_WEIGHT, s));
     // The total in full at the largest size that holds it; shortened ($172.5K) only when no size does.
     const smallest = fonts[fonts.length - 1]!;
-    const text = valueTextIn(d.total, format, (s) => m.width(s, smallest) <= width) ?? valueText(d.total, format);
+    const text = valueTextIn(total, format, (s) => m.width(s, smallest) <= width) ?? valueText(total, format);
     const fits = fonts.findIndex((f) => m.width(text, f) <= width);
     const k = fits >= 0 ? fits : fonts.length - 1;
     const font = fonts[k]!, fontSize = sizes[k]!;
@@ -647,23 +674,66 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
     center = { text: ellipsize(text, width, font, m), font, caption, captionFont, lh: Math.round(fontSize * 1.2) };
   }
 
+  // Drawn larger, the slices have room for words: a name and its share, or the share alone.
+  let inside: Array<{ share: number; lines: string[]; x: number; y: number; color: number }> | undefined;
+  if (size > MAX_ROUND_SIZE) {
+    const font = themeFont(t, CENTER_WEIGHT, t.text.caption), lh = Math.round(t.text.caption * 1.35);
+    const mid = inner ? (r + inner) / 2 : r * 0.64, deep = inner ? r - inner : r * 0.6;
+    inside = slices.flatMap((s) => {
+      // The straight line across the slice where the words go, less some air.
+      const angle = s.end - s.start, across = (angle >= Math.PI ? 2 * mid : 2 * mid * Math.sin(angle / 2)) - 12;
+      const room = Math.min(inner ? Math.max(deep, across * 0.8) : across, across), share = shareText(s.share);
+      const a = (s.start + s.end) / 2 - Math.PI / 2;
+      // On a ring, the words' corners and nearest edge stay clear of both its rims.
+      const onRing = (w: number, h: number) => {
+        const x = Math.abs(Math.cos(a) * mid), y = Math.abs(Math.sin(a) * mid);
+        return Math.hypot(x + w / 2, y + h / 2) <= r - RIM_GAP && Math.hypot(Math.max(0, x - w / 2), Math.max(0, y - h / 2)) >= inner + RIM_GAP;
+      };
+      const fits = (lines: string[]) => {
+        const w = Math.max(...lines.map((l) => m.width(l, font)));
+        return lines.length * lh + 6 <= Math.min(deep, across) && w <= room && (!inner || onRing(w, (lines.length - 1) * lh + t.text.caption));
+      };
+      const lines = [[s.label, share], [share]].find(fits);
+      return lines ? [{ share: s.share, lines, x: cx + Math.cos(a) * mid, y: cy + Math.sin(a) * mid, color: s.color }] : [];
+    });
+    // Words on a small slice but not on a larger one read as a mistake: on a ring too narrow for both, the legend has them.
+    const least = Math.min(...inside.map((w) => w.share));
+    if (inner && slices.filter((s) => s.share >= least).length > inside.length) inside = [];
+  }
+
   const valueTexts = legendValueTexts(slices.map((s) => s.value), format);
-  const entries = slices.map((s, i) => ({ label: s.label, detail: wholePercent ? `${valueTexts[i]}` : `${valueTexts[i]} · ${shareText(s.share)}`, color: s.color }));
+  const entries = slices.map((s, i) => ({ label: s.label, detail: wholePercent || s.out ? `${valueTexts[i]}` : `${valueTexts[i]} · ${shareText(s.share)}`, color: s.color, ...(s.out ? { out: true } : {}) }));
+  const usualPx = t.text.caption + 1;
+  let legendPx = usualPx;
+  if (grow > 1) {
+    // The largest words that keep every name and number whole.
+    const wide = beside ? besideW : box.w, biggest = Math.max(usualPx, Math.round((plainTheme(t).text.caption + 1) * grow));
+    const whole = (px: number) => { const f = themeFont(t, 400, px); return entries.every((e) => SWATCH * (px / usualPx) + SWATCH_GAP + m.width(e.label, f) + t.space.lg + m.width(e.detail, f) <= wide); };
+    for (legendPx = biggest; legendPx > usualPx && !whole(legendPx); legendPx--);
+  }
   let l: { items: LegendItem[]; bottom: number };
   if (beside) {
     // One column, centred on the ring's height.
-    const rows = gridLegend(entries, besideW, 0, ctx, left + size + gap, 1);
+    const rows = gridLegend(entries, besideW, 0, ctx, left + size + gap, 1, legendPx);
     const shift = top + Math.max(0, Math.round((size - rows.bottom) / 2));
     l = { items: rows.items.map((it) => ({ ...it, y: it.y + shift, swatch: { ...it.swatch, y: it.swatch.y + shift } })), bottom: Math.max(top + size, rows.bottom + shift) };
   } else {
-    l = gridLegend(entries, box.w, top + size + t.space.md, ctx);
+    l = gridLegend(entries, box.w, top + size + t.space.md, ctx, 0, Infinity, legendPx);
+  }
+  // What was left out is said in words, under the legend: the total and shares are without it.
+  let note: NonNullable<ChartGeometry["pie"]>["note"];
+  if (hidden) {
+    const lh = Math.round(t.text.caption * 1.7), y = l.items.at(-1)!.y + Math.round(legendPx * 0.85) + lh / 2;
+    note = { text: `${hidden} hidden. Shares are of what's left.`, font: base.labelFont, x: beside ? left + size + gap : 0, y };
+    l = { items: l.items, bottom: Math.max(l.bottom, Math.ceil(y + lh / 2)) };
   }
   return {
     g: {
       ...base,
       plot: { x: cx - r, y: top, w: size, h: size },
       legend: l.items,
-      pie: { cx, cy, r, inner, slices, total: d.total, ...(center ? { center } : {}) },
+      ...(legendPx > usualPx ? { legendFont: themeFont(t, 400, legendPx) } : {}),
+      pie: { cx, cy, r, inner, slices, total, ...(note ? { note } : {}), ...(center ? { center } : {}), ...(inside?.length ? { inside } : {}) },
     },
     h: l.bottom,
   };
@@ -679,7 +749,7 @@ function loadingGeometry(box: { w: number }, kind: Kind, series: number, title: 
   const labelLH = Math.round(t.text.caption * 1.4);
   const rowH = Math.round(t.text.caption * 1.4) + t.space.xs;
   if (isRound(kind)) {
-    const size = pieSize(box.w);
+    const size = pieSize(box.w, t);
     const legendTop = top + size + t.space.md;
     return { g: { ...base, plot: { x: box.w / 2 - size / 2, y: top, w: size, h: size }, labelY: legendTop, loading: { series } }, h: legendTop + GHOST_LEGEND_ROWS * rowH };
   }
@@ -1012,7 +1082,7 @@ function chartGeometry(
     for (const f of ["label", "size", "group", "from", "to"]) if (p.has(f)) extra[f] = p.str(f);
     out = own.layout(box, { items, x, y: fields[0] ?? "", fields, labels: labelsOf(p.str("labels")), format, title: p.text(), line, extra }, ctx);
   } else if (isRound(kind)) {
-    out = roundGeometry(box, pieData(items, x, fields[0] ?? ""), kind, format, p.text(), line, ctx);
+    out = roundGeometry(box, pieData(items, x, fields[0] ?? ""), kind, format, p.text(), line, ctx, (labels) => leftOut(ctx.view?.(box.node), lineKey(box.node), labels));
   } else if (fields.length > MAX_SERIES) {
     ctx.warn?.(`chart on line ${line}: y lists ${fields.length} fields; a chart draws at most ${MAX_SERIES}`);
     const { say } = header(box, kind, p.text(), ctx);
@@ -1087,6 +1157,8 @@ export const chart: ComponentDef = {
     highlight: { type: "string", description: "bar, hbar, stacked: one item's x value, e.g. highlight=\"Mar\"; its bar keeps full color, the others fade." },
     curve: { type: "enum", values: ["straight", "smooth"], default: "straight", description: "line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only." },
     format: { type: "enum", values: FORMATS, currency: true, default: "number", description: "How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number." },
+    scale: SCALE_PROP,
+    bars: BARS_PROP,
     bind: { type: "state", description: "State that holds the pressed item's x value (bar, hbar, line, area, stacked, pie, donut); pressing it again clears it. Filter others by it: items={picked ? filter(sales, 'region', picked) : sales}." },
     on: onProp("after a press"),
   },
@@ -1109,6 +1181,9 @@ export const chart: ComponentDef = {
   example: `state sales=[{month: "Jan", revenue: 12000, last_year: 10000}, {month: "Feb", revenue: 18000, last_year: 14000}, {month: "Mar", revenue: 15000, last_year: 16000}] picked=""
 chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year labels="This year,Last year" format=money bind=picked`,
   check,
+  // Larger charts and other bar thicknesses: told to models only when a host asks (GuideOptions.scale).
+  quiet: ["scale", "bars"],
+  theme: chartTheme,
   children: LAYER_TYPES,
   minWidth: () => 200,
   layout(box, ctx) {
@@ -1177,6 +1252,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     if (size && out.g.message) out = draw(undefined);
     else if (size) out.g.shapes = { choices, button: { x: box.w - size - inset, y: 0, w: size, h: size }, barAcross: bars.barAcross };
     if (kind === written) for (const w of held) ctx.warn?.(w);
+    if (offer && out.g.pie && out.g.pie.slices.length > 1 && !p.has("bind")) out.g.pie.canHide = true;
     if (p.has("bind") && !blocks && !out.g.message && PRESS_KINDS.includes(out.g.kind)) {
       const m = chartMarks(out.g, box.w, items, x, p.bound());
       out.g.marks = m;
@@ -1193,7 +1269,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
   },
   hitTest(box, x, y, detail) {
     // The change-shape button is its own region.
-    if (detail === SHAPE_DETAIL || isBlocksDetail(detail)) return { detail };
+    if (detail === SHAPE_DETAIL || isBlocksDetail(detail) || isLegendDetail(detail)) return { detail };
     // A scatter's dot regions are for the keyboard; the pointer goes to the whole chart's region.
     if (typeof detail === "string" && (detail.startsWith("dot:") || markOf(detail) >= 0)) return null;
     const d = box.data as ChartGeometry | undefined;
@@ -1203,10 +1279,11 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     return h ? { detail: h.kind + ":" + h.index } : null;
   },
   // The plain arrow where nothing is pressed: the hover highlight and tooltip already show which mark is under it.
-  cursor: (t) => (t.detail === SHAPE_DETAIL || isBlocksDetail(t.detail) || markOf(t.detail) >= 0 ? "pointer" : "default"),
+  cursor: (t) => (t.detail === SHAPE_DETAIL || isBlocksDetail(t.detail) || isLegendDetail(t.detail) || markOf(t.detail) >= 0 ? "pointer" : "default"),
   // The change-shape button and blocks press; bars, lines and slices only with bind=, else they just show their tips.
   press(ctx) {
     if (ctx.target.detail === SHAPE_DETAIL) return void openShapes(ctx);
+    if (isLegendDetail(ctx.target.detail)) return pressLegend(ctx, lineKey(ctx.target.node));
     const d = ctx.target.box.data as ChartGeometry | undefined;
     const mark = markOf(ctx.target.detail);
     if (d?.marks && mark >= 0) return pressMark(ctx, d.marks, mark);
@@ -1217,6 +1294,11 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
   key(ctx, key) {
     if (ctx.target.detail === SHAPE_DETAIL) {
       return (key === "Enter" || key === " " || key === "ArrowDown" || key === "ArrowUp") && openShapes(ctx, key);
+    }
+    if (isLegendDetail(ctx.target.detail)) {
+      if (key !== "Enter" && key !== " ") return false;
+      pressLegend(ctx, lineKey(ctx.target.node));
+      return true;
     }
     const d = ctx.target.box.data as ChartGeometry | undefined;
     if (d?.blocks && keyBlocks(ctx, d.blocks, key)) return true;
@@ -1272,6 +1354,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     paintShapeButton(box, ctx, d);
     paintChosen(box, ctx, d);
     if (d.marks) paintMarks(box, ctx, d.marks);
+    paintLegendRows(box, ctx, d);
     const fade = easeOut(reveal * 2.5);
     const base = g.globalAlpha;
 
@@ -1334,7 +1417,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       // One style for every label, so neighbours read alike: in full when each fits its slot, else the short form ($24K).
       const shownValues = showLabels ? d.slots.flatMap((s) => s.values.flatMap((v, k) => (v != null && (k === 0 || d.values) ? [v] : []))) : [];
       g.save();
-      g.font = ctx.font(600, 11);
+      g.font = ctx.font(600, grown(11, ctx.theme));
       const labelText = valueStyle(shownValues, format, (text) => g.measureText(text).width < slotRoom);
       g.restore();
       d.slots.forEach((s, i) => {
@@ -1355,7 +1438,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
           if (showLabels && (k === 0 || d.values) && s.values[k] != null) {
             const value = s.values[k]!;
             g.save();
-            g.font = ctx.font(600, 11);
+            g.font = ctx.font(600, grown(11, ctx.theme));
             let label = labelText(value, (text) => g.measureText(text).width < slotRoom);
             const outside = up ? b.y - 9 : b.y + b.h + 9;
             const roomOutside = outside >= d.plot.y + 8 && outside <= d.plot.y + d.plot.h - 8;
@@ -1494,7 +1577,7 @@ function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
     g.fill();
   }
   // A thin surface line between slices, so neighbours read apart without relying on color.
-  if (pie.slices.length > 1) {
+  if (pie.slices.filter((s) => s.end - s.start > 1e-3).length > 1) {
     g.lineWidth = 2;
     g.lineCap = "butt";
     g.strokeStyle = c.raised;
@@ -1507,6 +1590,27 @@ function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
       g.lineTo(cx + Math.cos(a) * (pie.r + 1), cy + Math.sin(a) * (pie.r + 1));
       g.stroke();
     }
+  }
+  if (pie.inside && reveal >= 0.4) {
+    const lh = Math.round(theme.text.caption * 1.35);
+    g.globalAlpha = base * easeOut((reveal - 0.4) / 0.6);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = themeFont(theme, CENTER_WEIGHT, theme.text.caption);
+    for (const p of pie.inside) {
+      // Whichever of the theme's text and page colors reads better on this slice.
+      const on = palette[p.color % palette.length]!;
+      g.fillStyle = (contrastRatio(c.ink, on) ?? 0) >= (contrastRatio(c.surface, on) ?? 0) ? c.ink : c.surface;
+      p.lines.forEach((l, i) => g.fillText(l, ox + p.x, oy + p.y + (i - (p.lines.length - 1) / 2) * lh));
+    }
+    g.globalAlpha = base;
+  }
+  if (pie.note) {
+    g.font = pie.note.font;
+    g.fillStyle = c.muted;
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+    g.fillText(pie.note.text, ox + pie.note.x, oy + pie.note.y);
   }
   if (pie.center) {
     const m = pie.center;

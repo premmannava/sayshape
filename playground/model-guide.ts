@@ -5,6 +5,7 @@ export function playgroundGuide(imageHosts: readonly string[]): GuideOptions {
   return {
     imageHosts,
     mode: "compact",
+    scale: true,
     workedExamples: ["equipment", "calculator", "shopping"],
     notes: `Build the requested screen, not a copy of the example. Use only documented functions and props.
 Declare editable values with state; computed values with derive name={expression}, one derive per line. Never bind a control to a derived value.

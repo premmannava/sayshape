@@ -132,6 +132,12 @@ text "Showing the {lower(view)}" tone=muted`,
     const n = Math.max(1, optionsOf(ctx.props(node).str("options")).length);
     return n * 56 + INSET * 2;
   },
+  // Its track, or its label above when that's wider.
+  naturalWidth(node, ctx) {
+    const font = themeFont(ctx.theme, 600, 13), label = shownLabel(node, ctx);
+    const track = optionsOf(ctx.props(node).str("options")).reduce((t, o) => t + ctx.measure.width(o, font) + sizesOf(ctx.theme).segmentedPadX * 2, INSET * 2);
+    return Math.ceil(Math.max(track, label ? ctx.measure.width(label, themeFont(ctx.theme, 600, sizesOf(ctx.theme).label)) : 0)) + 1;
+  },
   semantics(box, ctx) {
     const p = ctx.props(box.node);
     const options = optionsOf(p.str("options"));
