@@ -6,6 +6,7 @@ import { isDarkTheme, mixColors, parseColor, PHONE_WIDTH, sizesOf, type Theme } 
 import { contrastRatio, isForcedColors } from "../scrim";
 import { GLASS_BLUR, glassAlpha, glassTheme } from "../glass";
 import { MOTION } from "../design";
+import { FORMAT_NAMES, layoutInFormat } from "./card-format";
 import { FILLS, fillGradient, fillSource, isFillName, onFillTheme, type FillName } from "../fills";
 import { chevron, detailProp, fillTint, gapProp, iconProblems, iconProp, onProp, padProp, paintPill, partBox, PILL_TONES, pillWidth, row as rowLayout, splitParts, ROW_ALIGN, ROW_JUSTIFY, rowMinWidth, runOn, stack, themeFont, toneColor } from "./util";
 
@@ -254,7 +255,9 @@ export const card: ComponentDef = {
     on: onProp("when the card is pressed"),
     tone: { type: "enum", values: PILL_TONES, description: "Color role of a left edge stripe." },
     fill: { type: "enum", values: FILLS, description: "A gradient from the theme that sets a mood, by name, never a color: card fill=sky for today's weather. Words inside switch to colors that read on it." },
+    format: { type: "enum", optIn: true, values: FORMAT_NAMES, description: "A fixed shape: business (a business card), square, portrait, story (a phone's full screen), wide or page (a letter page). A spacer inside takes the room left over." },
   },
+  quiet: ["format"],
   children: "any",
   example: `card variant=hero
   text "Order summary" style=title
@@ -284,9 +287,11 @@ card on=emit:open_order
     const p = ctx.props(box.node);
     // The host already frames the view (bareRootCard): the one top-level card adds no padding.
     // A fill or glass is the card's own content (its words take colors for it), so it keeps its surface even then.
-    const own = isFillName(box.node.props.fill) || box.node.props.variant === "glass";
+    const format = FORMAT_NAMES.find((f) => f === p.str("format"));
+    const own = isFillName(box.node.props.fill) || box.node.props.variant === "glass" || !!format;
     const bare = !own && (ctx.bare?.(box.node) ?? false);
-    stack(box, ctx, bare ? 0 : p.num("pad", ctx.theme.space.lg), p.num("gap", ctx.theme.space.md));
+    const fill = () => stack(box, ctx, bare ? 0 : p.num("pad", ctx.theme.space.lg), p.num("gap", ctx.theme.space.md));
+    if (format) layoutInFormat(box, ctx, format, fill); else fill();
     if (bare) box.data = { ...box.data, bare: true };
     markTablesInsideCard(box);
   },

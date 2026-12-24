@@ -23,9 +23,11 @@ import { CATEGORIES, COMMON_PROPS, MOTION_PROPS, PICTURE_PROPS, propsFor, type C
 import { EXPRESSION_FUNCTIONS } from "./expr";
 import { parse } from "./parser";
 import { resolveProfile, type ComponentProfile } from "./profiles";
-import type { Registry } from "./registry";
+import { Registry } from "./registry";
 import { reportGuide } from "./presets/report";
 import { lookGuide } from "./look";
+import { BACKDROP_OPTIONS, PALETTE_OPTIONS } from "./palettes";
+import { FORMAT_NAMES } from "./components/card-format";
 import { assembleGuide } from "./capabilities";
 
 /** What a model answers, alone, when the report guide (mode "report") can't show what was asked. */
@@ -119,6 +121,13 @@ export interface GuideOptions {
    */
   scale?: boolean;
   /**
+   * Opt-in: a short DESIGN section about the choices for pieces people look at
+   * (a menu, a poster, a card, an invitation): look palette= and backdrop=,
+   * image wash=, card format= and the qr element. Off (default), the guide is
+   * exactly what it was; the parser accepts them either way.
+   */
+  design?: boolean;
+  /**
    * Opt-in (src/capabilities.ts): build the guide for just these building blocks
    * (capabilities such as "forms" or "calculations", element names, or both)
    * instead of every element. See assembleGuide and docs/capabilities.md. Left
@@ -147,6 +156,18 @@ ${Object.entries(PICTURE_PROPS).map(([n, d]) => propLine(n, d)).join("\n")}
 export function scaleGuide(mode: "full" | "compact"): string {
   const text = "scale=lg|xl|full on text and chart makes it larger (labels grow too): for a poster, a menu, a wall screen, or when asked for bigger. bars=thin|thick on bar charts when asked. Otherwise leave both out. Never pixel sizes. row split=1:2 sets uneven widths, one part per child, like a narrow side column.";
   return mode === "compact" ? `SIZE (optional): ${text}` : `SIZE (optional)\n- ${text}`;
+}
+
+/** What the guide says about pieces made to be looked at (GuideOptions.design). */
+export function designGuide(_mode: "full" | "compact" = "compact"): string {
+  const names = (o: object) => Object.keys(o).join("|");
+  const lines = [
+    `look also takes palette=${names(PALETTE_OPTIONS)}, a color set, and backdrop=${names(BACKDROP_OPTIONS)}, a gradient behind the whole page. Only for a menu, poster, invitation, card, landing page or when asked; never on a working screen.`,
+    `image … wash=light lays dark words over a faded photo: put a whole menu inside one image. wash=dark (usual) is light words over a darkened one.`,
+    `card format=${FORMAT_NAMES.join("|")} keeps that shape; also on an image with elements over it. A spacer inside pushes what follows to the bottom.`,
+    `qr "https://…" label="Scan for our menu": only an address they gave.`,
+  ];
+  return `DESIGN (optional)\n${lines.map((l) => `- ${l}`).join("\n")}`;
 }
 
 /** What the guide says about entrance motion (GuideOptions.motion), from MOTION_PROPS. */
@@ -389,7 +410,9 @@ interface GuideContext {
 
 function context(registry: Registry, opts: GuideOptions): GuideContext {
   const profile = resolveProfile(registry, opts.profile);
-  const exposed = profile.registry;
+  // Elements only a host that asks hears about.
+  const hidden = !opts.design && profile.registry.all().some((c) => c.optIn);
+  const exposed = hidden ? new Registry(profile.registry.all().filter((c) => !c.optIn)) : profile.registry;
   const behavior = !!opts.behavior;
   return {
     // A feature that's off hides its props (a scene shape's drag=), as the parser does.
@@ -511,6 +534,7 @@ ${opts.layoutFirst ? LAYOUT_FIRST_FULL : `- Declare state first, at the top, uni
   if (opts.motion) add("motion", motionGuide("full"));
   if (opts.pictures && has("image")) add("pictures", picturesGuide("full"));
   if (opts.scale && (has("chart") || has("text"))) add("scale", scaleGuide("full"));
+  if (opts.design) add("design", designGuide("full"));
   if (has("each")) add("data", dataSection(ctx));
   if (opts.behavior) add("behavior", behaviorSection(has("scene")));
   if (opts.actions?.length) {
@@ -604,6 +628,7 @@ ${has("each") ? "- A key can be a path into an item: toggle:t.done, inc:item.qty
   if (opts.motion) add("motion", motionGuide("compact"));
   if (opts.pictures && has("image")) add("pictures", picturesGuide("compact"));
   if (opts.scale && (has("chart") || has("text"))) add("scale", scaleGuide("compact"));
+  if (opts.design) add("design", designGuide("compact"));
   if (opts.behavior) add("behavior", `CHANGING BY ITSELF: every 1s if={running} do=dec:left (unindented; 16ms-60s; while if= holds)
 - do= only inc/dec/toggle/set/add/remove/clear, in order, each seeing the last; dec stops at 0; sin cos sqrt clamp lerp work. Add a pause: if={running}, button on=toggle:running. Never to show data`);
   if (has("each")) {
@@ -722,7 +747,7 @@ function withProps(c: ComponentDef, behavior: boolean, pictures = false): Compon
   // Props said once on another element aren't repeated here.
   if (Object.values(props).some((d) => d.unlisted)) props = Object.fromEntries(Object.entries(props).filter(([, d]) => !d.unlisted));
   // Props (and children) a component keeps quiet are left out until a guide asks for them.
-  const quiet = pictures && c.type === "image" ? [] : c.quiet ?? [];
+  const quiet = pictures && c.type === "image" ? (c.quiet ?? []).filter((n) => c.props?.[n]?.optIn) : c.quiet ?? [];
   if (quiet.length) props = Object.fromEntries(Object.entries(props).filter(([n]) => !quiet.includes(n)));
   const hideKids = quiet.includes("children");
   if (props === c.props && !hideKids) return c;

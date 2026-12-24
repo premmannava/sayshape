@@ -19,7 +19,8 @@ import { readFileSync } from "node:fs";
 const core = new Registry(coreComponents);
 const everything = new Registry([...coreComponents, ...sceneComponents]);
 const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents];
-const names = (r: Registry) => r.all().map((c) => c.type);
+/** Every element but the ones a host has to ask for (qr: GuideOptions.design, test/design.test.ts). */
+const names = (r: Registry) => r.all().filter((c) => !c.optIn).map((c) => c.type);
 
 describe("coverage: no registered element can be missed", () => {
   for (const [label, reg] of [["core", core], ["core + scene", everything], ["slides alone", new Registry([...coreComponents.filter((c) => c.type !== "deck" && c.type !== "slide"), ...coreComponents.filter((c) => c.type === "deck" || c.type === "slide")])]] as const) {

@@ -27,7 +27,7 @@ import { PATH } from "./paths";
 import { literal } from "./actions";
 import type { Registry } from "./registry";
 import { expandPresets } from "./presets/report";
-import { LOOK_DEFAULT, LOOK_OPTIONS, LOOK_PROPS, lookOptions, type Look, type LookProp } from "./look";
+import { LOOK_DEFAULT, LOOK_EXTRA_PROPS, LOOK_PROPS, lookOptions, type Look, type LookExtra, type LookProp } from "./look";
 import type { Diagnostic, SayShapeNode, Value } from "./types";
 
 /**
@@ -1145,13 +1145,14 @@ function parseLookLine(body: string, line: number, diags: Diagnostic[]): Look {
   for (const m of t.problems) diags.push({ line, severity: "warning", message: `look: ${m}` });
   if (t.text !== undefined) diags.push({ line, severity: "warning", message: `look takes named choices, not quoted text, so "${t.text}" was ignored. Write look ${LOOK_PROPS.map((p) => `${p}=…`).join(" ")}` });
   for (const [name, raw] of Object.entries(t.props)) {
-    if (!(LOOK_PROPS as string[]).includes(name)) {
+    const extra = (LOOK_EXTRA_PROPS as string[]).includes(name);
+    if (!extra && !(LOOK_PROPS as string[]).includes(name)) {
       diags.push({ line, severity: "warning", message: NOT_LOOK.test(name)
         ? `look never sets colors, fonts or sizes (the app chooses those), so ${name}= was ignored. look takes ${known}`
         : `look has no "${name}", so it was ignored. look takes ${known}` });
       continue;
     }
-    const prop = name as LookProp;
+    const prop = name as LookProp | LookExtra;
     const options = lookOptions(prop);
     const value = raw.trim();
     if (!options.includes(value)) {
@@ -1160,7 +1161,7 @@ function parseLookLine(body: string, line: number, diags: Diagnostic[]): Look {
         : `look ${prop}=${value} isn't one of its choices, so it was ignored. Use one of: ${options.join(", ")}` });
       continue;
     }
-    if (value !== LOOK_DEFAULT && value in LOOK_OPTIONS[prop]) out[prop] = value;
+    if (value !== LOOK_DEFAULT) out[prop] = value;
   }
   return out as Look;
 }
