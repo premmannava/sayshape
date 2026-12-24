@@ -240,6 +240,8 @@ export function pieData(items: Value | undefined, x: string, y: string): PieData
 
 /** The largest a pie or donut is drawn, in pixels: bigger only adds empty ring, not information. */
 export const MAX_ROUND_SIZE = CHART_SIZES.roundMax;
+/** Clear space between words on a ring and its rims. */
+const RIM_GAP = 4;
 /** The narrowest legend that goes beside a pie or donut; narrower, it goes under. */
 const MIN_SIDE_LEGEND = 160;
 /** The widest a legend beside a pie or donut grows, so values stay near their names. */
@@ -631,7 +633,12 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
   // A larger pie (scale=) has a larger legend beside it: as wide and as tall in step with the pie, as far as there's room.
   const grow = size > MAX_ROUND_SIZE ? Math.pow(size / MAX_ROUND_SIZE, 0.6) : 1;
   const besideW = Math.min(Math.round(MAX_SIDE_LEGEND * grow), box.w - size - gap);
-  const beside = besideW >= MIN_SIDE_LEGEND;
+  // Beside a larger pie, names that would be cut go under it instead (measured with every slice in, so hiding one never moves the legend).
+  const cut = grow > 1 && legendValueTexts(d.slices.map((s) => s.value), format).some((v, i) => {
+    const f = themeFont(t, 400, t.text.caption + 1), slice = d.slices[i]!;
+    return SWATCH + SWATCH_GAP + m.width(slice.label, f) + t.space.lg + m.width(`${v} · ${shareText(slice.value / d.total)}`, f) > besideW;
+  });
+  const beside = besideW >= MIN_SIDE_LEGEND && !cut;
   const left = beside ? Math.round((box.w - (size + gap + besideW)) / 2) : 0;
   const cx = beside ? left + r : box.w / 2, cy = top + r;
   let a = 0;
@@ -668,7 +675,7 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
   }
 
   // Drawn larger, the slices have room for words: a name and its share, or the share alone.
-  let inside: NonNullable<ChartGeometry["pie"]>["inside"];
+  let inside: Array<{ share: number; lines: string[]; x: number; y: number; color: number }> | undefined;
   if (size > MAX_ROUND_SIZE) {
     const font = themeFont(t, CENTER_WEIGHT, t.text.caption), lh = Math.round(t.text.caption * 1.35);
     const mid = inner ? (r + inner) / 2 : r * 0.64, deep = inner ? r - inner : r * 0.6;
@@ -676,11 +683,22 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
       // The straight line across the slice where the words go, less some air.
       const angle = s.end - s.start, across = (angle >= Math.PI ? 2 * mid : 2 * mid * Math.sin(angle / 2)) - 12;
       const room = Math.min(inner ? Math.max(deep, across * 0.8) : across, across), share = shareText(s.share);
-      const fits = (lines: string[]) => lines.length * lh + 6 <= Math.min(deep, across) && lines.every((l) => m.width(l, font) <= Math.min(room, inner ? deep - 8 : room));
-      const lines = [[s.label, share], [share]].find(fits);
       const a = (s.start + s.end) / 2 - Math.PI / 2;
-      return lines ? [{ lines, x: cx + Math.cos(a) * mid, y: cy + Math.sin(a) * mid, color: s.color }] : [];
+      // On a ring, the words' corners and nearest edge stay clear of both its rims.
+      const onRing = (w: number, h: number) => {
+        const x = Math.abs(Math.cos(a) * mid), y = Math.abs(Math.sin(a) * mid);
+        return Math.hypot(x + w / 2, y + h / 2) <= r - RIM_GAP && Math.hypot(Math.max(0, x - w / 2), Math.max(0, y - h / 2)) >= inner + RIM_GAP;
+      };
+      const fits = (lines: string[]) => {
+        const w = Math.max(...lines.map((l) => m.width(l, font)));
+        return lines.length * lh + 6 <= Math.min(deep, across) && w <= room && (!inner || onRing(w, (lines.length - 1) * lh + t.text.caption));
+      };
+      const lines = [[s.label, share], [share]].find(fits);
+      return lines ? [{ share: s.share, lines, x: cx + Math.cos(a) * mid, y: cy + Math.sin(a) * mid, color: s.color }] : [];
     });
+    // Words on a small slice but not on a larger one read as a mistake: on a ring too narrow for both, the legend has them.
+    const least = Math.min(...inside.map((w) => w.share));
+    if (inner && slices.filter((s) => s.share >= least).length > inside.length) inside = [];
   }
 
   const valueTexts = legendValueTexts(slices.map((s) => s.value), format);

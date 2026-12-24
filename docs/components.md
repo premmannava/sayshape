@@ -42,7 +42,8 @@ Places children side by side, splitting the width equally, or with justify=start
 | `align` | `top` / `center` / `bottom` | Vertical alignment of children: top, center or bottom. |
 | `wrap` | boolean | Move children onto more lines when they don't fit side by side (default true). Set false to always keep them on one line. |
 | `fit` | boolean | Keep children at their natural width. |
-| `justify` | `start` / `end` / `between` | Where children sit: start (together, short text, steppers and ratings at their own width too), end, or between (spread). Implies fit. |
+| `justify` | `start` / `center` / `end` / `between` | Where children sit: start (together, short text, steppers and ratings at their own width too), center, end, or between (spread). Implies fit. |
+| `split` | string | Uneven widths, a part per child: 1:2 makes the second twice as wide as the first. Children stack where a part would be too narrow. |
 | `stretch` | boolean | Cards side by side share the tallest one's height, for panels that should line up. |
 
 Children: any elements.

@@ -581,6 +581,24 @@ image "Lake at dawn" src="/lake.jpg" ratio=16:9 zoom=slow
 - **`shape=rounded|square|circle`.** The outline (rounded is the default and follows the theme's corners; `circle` is fully rounded, so `ratio=1:1` gives a round avatar). `fit=cover` (default) crops the edges to fill the space and `fit=contain` shows the whole picture.
 - **`zoom=slow`.** The photo drifts about 10% closer over several seconds, once, when it comes into sight. It changes how the picture is painted, never where anything sits. With reduced motion or `animate: false` the picture stays still.
 
+## Rows: where children sit, and uneven widths
+
+A `row` splits its width equally. `justify=start|center|end` keeps children together at their own width, at the start, in the middle or at the right. `justify=between` spreads them: the last one ends at the right edge, like a price after a dish's name or a "See all" link.
+
+`split=1:2` gives children uneven widths, one part (1 to 9) each: the second here is twice as wide as the first, like a page beside a narrow side column. Up to four parts; a child without one counts as 1. Where a part would be too narrow to read, the children go one under another. Models hear about `split=` only with the `scale: true` guide option.
+
+```sayshape
+row split=1:2
+  column
+    text "Contact" weight=semibold
+    text "Phoenix, Arizona" tone=muted
+  column
+    text "Experience" weight=semibold
+    row justify=between
+      text "Lead designer"
+      text "2021 to now" tone=muted
+```
+
 ## Larger charts and text
 
 `scale=lg|xl|full` on `text` and `chart` draws it larger, for a poster, a menu or a wall screen. A chart's labels grow with it, and large text shrinks to fit a narrow screen. `bars=thin|thick` sets how heavy the bars are on a bar chart (`bar`, `hbar`, `stacked`, `waterfall`). Like pictures, these are kept out of the default model guide; the parser accepts them either way, and a guide option (`scale: true`, [model.md](model.md)) tells the model about them. There are no pixel sizes.

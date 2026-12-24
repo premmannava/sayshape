@@ -187,7 +187,7 @@ The MCP server never turns these three on in its quick start or guide, so each c
 
 ### Larger charts and text
 
-`scale: true` (`GuideOptions.scale`) adds a short SIZE section to the guide, full or compact, about `scale=lg|xl|full` and `bars=thin|thick` ([Larger charts and text](language.md#larger-charts-and-text)); off (default), the guide is exactly what it was.
+`scale: true` (`GuideOptions.scale`) adds a short SIZE section to the guide, full or compact, about `scale=lg|xl|full`, `bars=thin|thick` ([Larger charts and text](language.md#larger-charts-and-text)) and a row's `split=1:2`; off (default), the guide is exactly what it was.
 
 ### Data answers with the report preset (opt-in)
 

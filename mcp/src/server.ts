@@ -61,7 +61,7 @@ import { PRESSES_SAVED, PRESSES_SAVED_RESULT, widgetFailedText, widgetFixLead, W
 import { adapterSource, type WidgetHostName } from "./widget-hosts";
 import { loadPackedEngine, type PackedEngine } from "./widget-engine";
 
-export const VERSION = "1.2.0";
+export const VERSION = "1.3.0";
 
 /**
  * SayShape's logo, for clients and directories that show a server's icon (the MCP Registry,

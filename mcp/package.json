@@ -1,7 +1,7 @@
 {
   "name": "sayshape-mcp",
   "mcpName": "io.github.premmannava/sayshape-mcp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Free MCP server that draws charts, dashboards, tables and forms inside Claude, ChatGPT, Cursor and VS Code. Open-source generative UI. Set up with npx -y sayshape-mcp install.",
   "type": "module",
   "license": "MIT",

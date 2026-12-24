@@ -146,10 +146,95 @@ describe("row justify=start keeps short text and controls at their own width", (
     expect(boxes[0]!.w + boxes[1]!.w + 10).toBeCloseTo(280, 0);
   });
 
-  it("leaves rows without justify=start as they were", () => {
+  it("leaves rows without justify as they were", () => {
     const plain = kids(`row\n  text "$89" style=title\n  text "$120" tone=muted\n  badge "Save 25%" tone=good\n`, 600).boxes;
     expect(plain[2]!.x + plain[2]!.w).toBe(580);
     const between = kids(`row justify=between\n  text "$89" style=title\n  badge "Save 25%" tone=good\n`, 600).boxes;
     expect(between[1]!.x + between[1]!.w).toBe(580);
+  });
+});
+
+describe("row justify puts text, links and controls where it says", () => {
+  const kids = (spec: string, width = 600) => {
+    const ui = render(spec, { width });
+    expect(ui.diagnostics ?? []).toEqual([]);
+    return ui.findAll("row")[0]!.box!.children;
+  };
+  const right = (b: { x: number; w: number }) => b.x + b.w;
+  const lines = (b: { data?: unknown }) => (b.data as { lines: string[] }).lines.length;
+
+  for (const width of [600, 320]) {
+    it(`between: a price, a link or a column of figures ends at the right edge at ${width} px`, () => {
+      for (const last of ['  text "$12"', '  link "See all" on=emit:all', '  column\n    text "$12"\n    text "each" style=caption', '  row justify=end\n    link "Docs" on=emit:d\n    button "Go"']) {
+        const [name, end] = kids(`row justify=between\n  text "Corn soup"\n${last}\n`, width);
+        expect(right(end!)).toBeCloseTo(width - 20, 0);
+        expect(end!.w).toBeLessThan((width - 40) / 2);
+        // The name gets the room the price leaves.
+        expect(name!.w + 10 + end!.w).toBeCloseTo(width - 40, 0);
+      }
+    });
+  }
+
+  it("between: a value wider than half still ends at the edge on one line when both fit", () => {
+    const [, value] = kids(`row justify=between\n  text "Address"\n  text "Fourteen Harbour Street, Old Port"\n`, 400);
+    expect(lines(value!)).toBe(1);
+    expect(right(value!)).toBeCloseTo(380, 0);
+  });
+
+  it("between: with three texts, the first two keep their places", () => {
+    const b = kids(`row justify=between\n  text "Tea"\n  text "x2"\n  text "$8"\n`);
+    expect(b[1]!.x).toBeCloseTo(20 + (540 / 3 + 10), 0);
+    expect(right(b[2]!)).toBeCloseTo(580, 0);
+  });
+
+  it("between: leaves a last child that fills its share, and text too long for one line, as they were", () => {
+    const field = kids(`state q=""\nrow justify=between\n  text "Search"\n  input "Name" bind=q\n`);
+    expect(field[0]!.w).toBeCloseTo(275, 0);
+    const long = kids(`row justify=between\n  text "${"many words ".repeat(20)}"\n  text "${"more words ".repeat(20)}"\n`);
+    expect(long[0]!.w).toBeCloseTo(long[1]!.w, 0);
+  });
+
+  it("center: keeps children together in the middle", () => {
+    for (const body of ['  button "Start"\n  button "Tour"', '  text "One"\n  link "Two" on=emit:two', '  segmented bind=v options="Monthly,Yearly"', '  column\n    text "$12"\n  icon name=star']) {
+      const b = kids(`state v="Monthly"\nrow justify=center\n${body}\n`);
+      expect(b[0]!.x - 20).toBeCloseTo(580 - right(b.at(-1)!), 0);
+      expect(b[0]!.x).toBeGreaterThan(100);
+      if (b[1]) expect(b[1].x - right(b[0]!)).toBeCloseTo(10, 0);
+    }
+  });
+
+  it("end: text and links go to the right edge", () => {
+    const b = kids(`row justify=end\n  text "Total"\n  text "$45"\n`);
+    expect(right(b[1]!)).toBeCloseTo(580, 0);
+    expect(b[1]!.x - right(b[0]!)).toBeCloseTo(10, 0);
+  });
+});
+
+describe("row split", () => {
+  const kids = (spec: string, width = 600) => render(spec, { width }).find("row").box!.children;
+
+  it("gives each child its part of the width, top-aligned", () => {
+    const [a, b] = kids(`row split=1:2 gap=20\n  text "Side"\n  text "${"Main words ".repeat(40)}"\n`, 640);
+    expect(b!.w).toBeCloseTo(a!.w * 2, 0);
+    expect(a!.w + 20 + b!.w).toBeCloseTo(600, 0);
+    expect(a!.y).toBe(b!.y);
+  });
+
+  it("stacks where a part would be too narrow, unless wrap=false", () => {
+    const [a, b] = kids(`row split=1:3\n  text "Side"\n  text "Main"\n`, 360);
+    expect(a!.w).toBe(320);
+    expect(b!.y).toBeGreaterThan(a!.y);
+    const kept = kids(`row split=1:3 wrap=false\n  text "Side"\n  text "Main"\n`, 360);
+    expect(kept[1]!.y).toBe(kept[0]!.y);
+  });
+
+  it("counts a missing part as 1, and warns about a split it can't read, ignoring it", () => {
+    const three = kids(`row split=1:2 gap=0\n  text "a"\n  text "b"\n  text "c"\n`, 840);
+    expect(three.map((k) => Math.round(k.w))).toEqual([200, 400, 200]);
+    for (const bad of ["30%", "1:200", "2", "a:b"]) {
+      const r = parse(`row split=${bad}\n  text "a"\n  text "b"\n`, reg);
+      expect(r.diagnostics).toHaveLength(1);
+      expect(r.diagnostics[0]!.message).toContain("split");
+    }
   });
 });

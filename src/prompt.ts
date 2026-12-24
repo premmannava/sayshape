@@ -145,7 +145,7 @@ ${Object.entries(PICTURE_PROPS).map(([n, d]) => propLine(n, d)).join("\n")}
 
 /** What the guide says about larger text and charts (GuideOptions.scale): the same in both modes. */
 export function scaleGuide(mode: "full" | "compact"): string {
-  const text = "scale=lg|xl|full on text and chart makes it larger (labels grow too): for a poster, a menu, a wall screen, or when asked for bigger. bars=thin|thick on bar charts when asked. Otherwise leave both out. Never pixel sizes.";
+  const text = "scale=lg|xl|full on text and chart makes it larger (labels grow too): for a poster, a menu, a wall screen, or when asked for bigger. bars=thin|thick on bar charts when asked. Otherwise leave both out. Never pixel sizes. row split=1:2 sets uneven widths, one part per child, like a narrow side column.";
   return mode === "compact" ? `SIZE (optional): ${text}` : `SIZE (optional)\n- ${text}`;
 }
 

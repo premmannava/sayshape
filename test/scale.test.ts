@@ -70,6 +70,16 @@ describe("scale= and bars=", () => {
       expect(last.w).toBeGreaterThanOrEqual(3);
     }
   });
+  it("keep a ring's words clear of its rims, never on a small slice but not a larger one, and its legend's names whole", () => {
+    const spec = (scale: string) => `state s=[{n: "Direct", v: 42}, {n: "Search", v: 25}, {n: "Social", v: 18}, {n: "Email", v: 9}, {n: "Other", v: 6}]\nchart kind=donut items=s x=n y=v scale=${scale}`;
+    for (const [scale, w] of [["lg", 440], ["xl", 440], ["full", 760], ["full", 1100]] as const) {
+      const g = only("chart", spec(scale), w).data as ChartGeometry;
+      const words = g.pie!.inside ?? [];
+      expect(words.map((p) => p.color)).toEqual([0, 1, 2, 3, 4].slice(0, words.length));
+      for (const p of words) expect(Math.hypot(p.x - g.pie!.cx, p.y - g.pie!.cy)).toBeLessThan(g.pie!.r);
+      expect(g.legend!.map((l) => l.shownLabel)).toEqual(["Direct", "Search", "Social", "Email", "Other"]);
+    }
+  });
   it("make words larger, and step back where the longest doesn't fit", () => {
     const size = (s: string, w?: number) => Number(/(\d+)px/.exec((only("text", `text "Congratulations everyone" style=display${s}`, w).data as { font: string }).font)![1]);
     expect(size(" scale=xl")).toBeGreaterThan(size("") * 2);

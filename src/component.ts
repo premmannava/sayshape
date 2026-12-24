@@ -464,8 +464,8 @@ export interface ComponentDef {
   minWidth?(node: SayShapeNode, ctx: LayoutContext): number;
   /**
    * How wide it is with all the room it wants, in pixels: a line of text unwrapped, a stepper
-   * and its label. A row with justify=start gives it no more, so it sits beside its
-   * neighbours instead of spreading them apart. Leave it out for elements that fill their share.
+   * and its label. A row with justify=start, center or end gives it no more, so it sits beside
+   * its neighbours instead of spreading them apart; with between, so does its last child. Leave it out for elements that fill their share.
    */
   naturalWidth?(node: SayShapeNode, ctx: LayoutContext): number;
   /** Paint before children. */
