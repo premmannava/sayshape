@@ -11,7 +11,7 @@
  * that does, for the colors the words can have.
  */
 import { darkTheme, isDark, mixColors, parseColor, type Theme } from "./theme";
-import { contrastRatio, luminance, lumOf } from "./contrast";
+import { contrastRatio, liftUntil, luminance, lumOf } from "./contrast";
 
 // Kept here too: other modules and tests import them from the scrim.
 export { contrastRatio, luminance };
@@ -36,20 +36,22 @@ export function blendOver(scrim: string, alpha: number, level: number): [number,
 }
 
 /** Whether these text colors keep SCRIM_CONTRAST over the blackest and the whitest photo under a scrim of this strength. */
-function readsOver(scrim: string, alpha: number, texts: readonly string[]): boolean {
+function readsOver(scrim: string, alpha: number, texts: readonly string[], pale = false): boolean {
   const lums = texts.map(lumOf);
   if (lums.some((l) => l === null)) return false;
   return [0, 255].every((level) => {
     const [r, g, b] = blendOver(scrim, alpha, level);
     const bg = luminance(r, g, b);
+    // Dark words on a pale scrim: the same, the other way round.
+    if (pale) return lums.every((t) => t! <= bg && (bg + 0.05) / (t! + 0.05) >= SCRIM_CONTRAST);
     // The words stay lighter than anything under them, so no pixel can cross their luminance.
     return lums.every((t) => t! >= bg && (t! + 0.05) / (bg + 0.05) >= SCRIM_CONTRAST);
   });
 }
 
 /** The weakest alpha, in hundredths, at which these text colors read over any photo; 1 when nothing weaker works. */
-function weakest(scrim: string, texts: readonly string[]): number {
-  for (let pct = 0; pct <= 100; pct++) if (readsOver(scrim, pct / 100, texts)) return pct / 100;
+function weakest(scrim: string, texts: readonly string[], pale = false): number {
+  for (let pct = 0; pct <= 100; pct++) if (readsOver(scrim, pct / 100, texts, pale)) return pct / 100;
   return 1;
 }
 
@@ -150,6 +152,8 @@ function build(theme: Theme): Theme {
 
 /** Extra strength over what the main text needs, so the quieter colors keep a little of their own. */
 const SCRIM_HEADROOM = 0.05;
+/** A pale scrim fades more than it has to: small dark words over a busy photo need a quieter one than light words do. */
+const PALE_HEADROOM = 0.18;
 
 /**
  * The theme over a picture, from dark colors: the scrim is the weakest that
@@ -157,14 +161,49 @@ const SCRIM_HEADROOM = 0.05;
  * accent, good, warn, bad) is lifted toward the main text just far enough to
  * keep AA at that strength, so each keeps as much of its own color as it can.
  */
-function finish(theme: Theme, base: Theme["colors"]): Theme {
+function finish(theme: Theme, base: Theme["colors"], pale = false): Theme {
   const colors = { ...base };
   const scrim = colors.surface;
-  const alpha = Math.min(1, weakest(scrim, [colors.ink]) + SCRIM_HEADROOM);
+  const alpha = Math.min(1, weakest(scrim, [colors.ink], pale) + (pale ? PALE_HEADROOM : SCRIM_HEADROOM));
   for (const key of ["muted", "accent", "good", "warn", "bad"] as const) {
-    for (let t = 0; t <= 1 && !readsOver(scrim, alpha, [colors[key]]); t += 0.05) colors[key] = mixColors(base[key], colors.ink, Math.min(1, t + 0.05)) ?? colors.ink;
+    for (let t = 0; t <= 1 && !readsOver(scrim, alpha, [colors[key]], pale); t += 0.05) colors[key] = mixColors(base[key], colors.ink, Math.min(1, t + 0.05)) ?? colors.ink;
   }
-  const out: Theme = { ...theme, name: `${theme.name}-over-image`, colors };
+  const out: Theme = { ...theme, name: `${theme.name}-over-${pale ? "pale-" : ""}image`, colors };
   chosen.set(out, alpha);
+  return out;
+}
+
+const pale = new WeakMap<Theme, Theme>();
+
+/**
+ * The theme for dark words on a faded picture (image wash=light): the light
+ * side of the theme's own colors as the scrim, its dark side as the text, and
+ * the other colors moved toward the text until they read. The scrim is again
+ * the weakest that keeps AA over any photo, here with an all-black one as the
+ * worst case. Forced colors, and colors that can't be mixed, are left alone.
+ */
+export function overPaleImageTheme(theme: Theme): Theme {
+  const cached = pale.get(theme);
+  if (cached) return cached;
+  const c = theme.colors;
+  const [light, dark] = isDark(c.surface) ? [c.ink, c.surface] : [c.surface, c.ink];
+  let out = theme;
+  if (!isForcedColors(theme) && !isDark(light) && isDark(dark) && mixColors(dark, light, 0.5) !== null) {
+    const raised = mixColors(light, "#FFFFFF", 0.5) ?? light, on = [light, raised];
+    const text = (k: string) => liftUntil(k, dark, on, 4.5), show = (k: string) => liftUntil(k, dark, on, 3);
+    const accent = text(c.accent);
+    const onAccent = (contrastRatio("#FFFFFF", accent) ?? 0) >= (contrastRatio(dark, accent) ?? 0) ? "#FFFFFF" : dark;
+    const colors: Theme["colors"] = {
+      ...c, surface: light, raised, ink: dark, muted: text(mixColors(dark, light, 0.35) ?? dark), line: mixColors(light, dark, 0.2) ?? c.line,
+      control: show(mixColors(light, dark, 0.45) ?? dark), accent, accent2: accent, onAccent,
+      good: text(c.good), warn: text(c.warn), bad: text(c.bad), warnFill: show(c.warnFill), focus: show(c.focus),
+      series1: show(c.series1), series2: show(c.series2), series3: show(c.series3), series4: show(c.series4), series5: show(c.series5), series6: show(c.series6),
+      shadow: "rgba(0, 0, 0, 0.08)",
+    };
+    if (colors.accentFill !== undefined) colors.accentFill = accent;
+    out = finish(theme, colors, true);
+    out.colors.accent2 = out.colors.accent;
+  }
+  pale.set(theme, out);
   return out;
 }

@@ -4,7 +4,7 @@
 | Category | Components |
 |---|---|
 | Layout | [`column`](#column), [`row`](#row), [`overlap`](#overlap), [`grid`](#grid), [`card`](#card), [`list`](#list), [`list-item`](#list-item), [`accordion`](#accordion), [`divider`](#divider), [`spacer`](#spacer), [`each`](#each), [`timeline`](#timeline), [`step`](#step), [`carousel`](#carousel), [`scroll`](#scroll), [`deck`](#deck), [`slide`](#slide) |
-| Content | [`text`](#text), [`image`](#image), [`code`](#code), [`badge`](#badge), [`avatar`](#avatar), [`callout`](#callout), [`icon`](#icon), [`tile`](#tile) |
+| Content | [`text`](#text), [`image`](#image), [`code`](#code), [`badge`](#badge), [`avatar`](#avatar), [`callout`](#callout), [`icon`](#icon), [`tile`](#tile), [`qr`](#qr) |
 | Data | [`stat`](#stat), [`rating`](#rating), [`chart`](#chart), [`chart-line`](#chart-line), [`chart-rule`](#chart-rule), [`chart-band`](#chart-band), [`chart-note`](#chart-note), [`meter`](#meter), [`table`](#table), [`table-column`](#table-column), [`compare`](#compare), [`compare-row`](#compare-row), [`details`](#details), [`detail`](#detail), [`schedule`](#schedule), [`board`](#board), [`tree`](#tree), [`flow`](#flow) |
 | Input | [`button`](#button), [`link`](#link), [`check`](#check), [`switch`](#switch), [`radio`](#radio), [`select`](#select), [`date-picker`](#date-picker), [`stepper`](#stepper), [`slider`](#slider), [`input`](#input), [`segmented`](#segmented), [`menu`](#menu), [`menu-item`](#menu-item) |
 | Navigation | [`screen`](#screen), [`tabs`](#tabs), [`tab`](#tab), [`breadcrumb`](#breadcrumb), [`pagination`](#pagination) |
@@ -105,6 +105,7 @@ A surface that groups related content, stacked vertically. Give it on= to make t
 | `on` | action | Actions to run when the card is pressed, e.g. emit:changed. Separate several with ; |
 | `tone` | `accent` / `good` / `warn` / `bad` / `muted` | Color role of a left edge stripe. |
 | `fill` | `sky` / `sunset` / `dusk` / `night` / `accent` | A gradient from the theme that sets a mood, by name, never a color: card fill=sky for today's weather. Words inside switch to colors that read on it. |
+| `format` | `business` / `square` / `portrait` / `story` / `wide` / `page` | A fixed shape: business (a business card), square, portrait, story (a phone's full screen), wide or page (a letter page). A spacer inside takes the room left over. |
 
 Children: any elements.
 
@@ -323,6 +324,8 @@ A picture, such as a product photo. The quoted text says what it shows, and is d
 | `caption` | string | A muted line under the image. |
 | `shape` | `rounded` / `square` / `circle` | The picture's outline: rounded (default), square, or circle (fully rounded; use ratio=1:1 for a round avatar). |
 | `zoom` | `none` / `slow` | slow: the picture drifts slowly closer, once, when it comes into sight. The app sets the timing; with reduced motion it stays still. |
+| `wash` | `dark` / `light` | With elements laid over it: dark (light words on a darkened picture) or light (dark words on a faded one, for a menu over pale flowers). |
+| `format` | `business` / `square` / `portrait` / `story` / `wide` / `page` | With elements laid over it, a fixed shape, as on a card: business, square, portrait, story, wide or page. |
 
 Children: any elements.
 
@@ -1299,5 +1302,19 @@ slide "What we do next"
   list
     list-item "Hire two in support"
     list-item "Open the Denver office"
+```
+
+### `qr`
+
+A QR code a phone's camera can read, for a menu, a business card, a poster or an invitation. What it holds is written under it.
+
+| Prop | Type | Description |
+|---|---|---|
+| `"text"` | text, required | What it holds: a web address, or up to 200 characters. |
+| `label` | string | A short line under the code, like Scan for our menu. |
+| `size` | `sm` / `md` / `lg` | sm, md or lg. |
+
+```
+qr "https://example.com/menu" label="Scan for our menu"
 ```
 <!-- COMPONENTS:END -->

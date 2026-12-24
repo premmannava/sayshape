@@ -10,7 +10,7 @@ describe("languageGuide", () => {
   const guide = languageGuide(reg);
 
   it("documents every registered component", () => {
-    for (const c of coreComponents) expect(guide).toContain(`  ${c.type}`);
+    for (const c of coreComponents.filter((d) => !d.optIn)) expect(guide).toContain(`  ${c.type}`);
   });
 
   it("contains an example that parses cleanly", () => {
@@ -39,7 +39,7 @@ describe("languageGuide options", () => {
     expect(indexAt).toBeGreaterThan(0);
     expect(detailsAt).toBeGreaterThan(indexAt);
     const index = guide.slice(indexAt, detailsAt);
-    for (const c of coreComponents) expect(index, c.type).toMatch(new RegExp(`\\b${c.type}\\b`));
+    for (const c of coreComponents.filter((d) => !d.optIn)) expect(index, c.type).toMatch(new RegExp(`\\b${c.type}\\b`));
     expect(index).toMatch(/- navigation: screen, tabs, tab, breadcrumb, pagination/);
   });
 

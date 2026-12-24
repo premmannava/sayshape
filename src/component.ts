@@ -508,6 +508,8 @@ export interface ComponentDef {
    * GuideOptions.pictures).
    */
   quiet?: readonly string[];
+  /** Left out of the guide unless a host asks for it (qr, with GuideOptions.design). Specs can use it either way. */
+  optIn?: boolean;
   /**
    * Drawn by its parent, with no box of its own (a table-column, a detail row, a menu-item): the
    * parser warns that tip= on it isn't shown.

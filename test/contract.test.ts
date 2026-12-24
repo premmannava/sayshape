@@ -187,7 +187,8 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
   describe.each(THEMES.map((t) => [t.name, t] as const))("painted in %s", (_name, theme) => {
     it("uses only theme colors and the theme font", () => {
       const ui = render(exampleSpec(def), { components: ALL, theme });
-      const palette = new Set<string>(Object.values(theme.colors));
+      // A QR code is dark on white in every theme, so phones can read it.
+      const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : [])]);
       const ops = ui.drawOps;
       if (def.paint || def.paintOver) expect(ops.length, "painting the example should draw something").toBeGreaterThan(0);
       for (const op of ops) {

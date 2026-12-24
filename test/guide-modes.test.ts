@@ -88,7 +88,8 @@ describe.each(MODES)("%s guide, per profile", (mode) => {
   });
 
   it.each(PROFILE_NAMES)("profile %s: describes exactly its elements and never shows another one", (profile) => {
-    const { types } = resolveProfile(all, profile);
+    // An element a host has to ask for (qr) is in no guide until it does.
+    const types = resolveProfile(all, profile).types.filter((t) => !all.get(t)!.optIn);
     const guide = languageGuide(all, { ...playground, mode, profile });
     const others = all.all().map((c) => c.type).filter((t) => !types.includes(t));
     for (const t of types) expect(guide, t).toMatch(mode === "compact" ? new RegExp(`^- ${t}\\b`, "m") : new RegExp(`^  ${t}\\b`, "m"));
@@ -142,7 +143,7 @@ describe("compact guide", () => {
   });
 
   it("keeps every prop, its type, enum values, required marks and nesting", () => {
-    for (const c of all.all()) {
+    for (const c of all.all().filter((d) => !d.optIn)) {
       const line = elementLine(c.type);
       expect(line, c.type).toBeDefined();
       for (const [name, def] of Object.entries(c.props)) {

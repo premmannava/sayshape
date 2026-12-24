@@ -1,6 +1,7 @@
+import { FORMAT_NAMES, layoutInFormat } from "./card-format";
 import { PICTURE_PROPS, PICTURE_SHAPES, type ComponentDef, type PaintContext } from "../component";
 import type { Box } from "../types";
-import { isForcedColors, overImageTheme, scrimAlpha, scrimProfile } from "../scrim";
+import { isForcedColors, overImageTheme, overPaleImageTheme, scrimAlpha, scrimProfile } from "../scrim";
 import { parseColor } from "../theme";
 import { fillTint, themeFont } from "./util";
 import { fitLines } from "../text";
@@ -71,6 +72,9 @@ function placeholder(box: Box, ctx: PaintContext, alt: string): void {
   g.fillText(fitText(g, alt, Math.max(0, box.w - 24)), box.x + box.w / 2, box.y + box.h / 2 + 18);
 }
 
+/** What is laid between a picture and the words over it. */
+const WASHES = ["dark", "light"] as const;
+
 export const image: ComponentDef = {
   type: "image",
   category: "content",
@@ -82,11 +86,13 @@ export const image: ComponentDef = {
     fit: { type: "enum", values: FITS, default: "cover", description: "cover fills the space and crops the edges; contain shows the whole image." },
     caption: { type: "string", description: "A muted line under the image." },
     ...PICTURE_PROPS,
+    wash: { type: "enum", optIn: true, values: WASHES, default: "dark", description: "With elements laid over it: dark (light words on a darkened picture) or light (dark words on a faded one, for a menu over pale flowers)." },
+    format: { type: "enum", optIn: true, values: FORMAT_NAMES, description: "With elements laid over it, a fixed shape, as on a card: business, square, portrait, story, wide or page." },
   },
   // Elements indented under an image are laid over it, on a scrim the engine makes readable.
   children: "any",
-  quiet: [...Object.keys(PICTURE_PROPS), "children"],
-  theme: (theme, node) => (node.children.length ? overImageTheme(theme) : theme),
+  quiet: [...Object.keys(PICTURE_PROPS), "wash", "format", "children"],
+  theme: (theme, node) => (!node.children.length ? theme : node.props.wash === "light" ? overPaleImageTheme(theme) : overImageTheme(theme)),
   example: `image "Ridgeline trail runners, side view" src="/images/ridgeline.jpg" ratio=4:3`,
   semantics(box, ctx) {
     const caption = ctx.props(box.node).str("caption");
@@ -104,14 +110,23 @@ export const image: ComponentDef = {
       if (p.has("caption")) ctx.warn?.("A caption is not shown under an image that has elements laid over it. Put the words in a text line over the image");
       const pad = t.space.lg, gap = t.space.md;
       const kids = ctx.visibleChildren(box.node);
-      let y = box.y + pad;
-      kids.forEach((k, i) => {
-        if (i) y += gap;
-        const kb = ctx.layout(k, box.x + pad, y, Math.max(0, box.w - pad * 2));
-        box.children.push(kb);
-        y += kb.h;
-      });
-      const contentH = y - box.y + pad;
+      const lay = () => {
+        let y = box.y + pad;
+        kids.forEach((k, i) => {
+          if (i) y += gap;
+          const kb = ctx.layout(k, box.x + pad, y, Math.max(0, box.w - pad * 2));
+          box.children.push(kb);
+          y += kb.h;
+        });
+        return y - box.y + pad;
+      };
+      const format = FORMAT_NAMES.find((f) => f === p.str("format"));
+      if (format) {
+        layoutInFormat(box, ctx, format, () => { box.h = lay(); });
+        box.data = { pictureH: box.h, caption: [], lh: 0 };
+        return;
+      }
+      const contentH = lay();
       box.h = Math.max(pictureH, contentH);
       const spare = Math.floor((box.h - contentH) / 2);
       if (spare > 0) for (const kb of box.children) ctx.shift(kb, 0, spare);

@@ -14,6 +14,8 @@
  * Inside slides, density, shape and type sizes don't apply (a slide has a
  * fixed design size); mood and type's faces do.
  */
+import { BACKDROP_OPTIONS, onBackdrop, PALETTE_OPTIONS, paintsPage, palettePatch, type PaletteName } from "./palettes";
+import type { FillName } from "./fills";
 import { extendTheme, isDark, mixColors, parseColor, SYSTEM_FONT, type DeepPartial, type Theme, type ThemeSizes } from "./theme";
 
 /** The options each look prop takes, with what each does: the guide and the docs read these. */
@@ -47,18 +49,26 @@ export const LOOK_PROP_DESCRIPTIONS: Record<LookProp, string> = {
   density: "how much room things get",
 };
 
+/**
+ * Two more choices, opt-in: accepted from any spec, but named in the guide only
+ * with GuideOptions.design. A color set and a page gradient, both by name.
+ */
+export const LOOK_EXTRAS = { palette: PALETTE_OPTIONS, backdrop: BACKDROP_OPTIONS } as const;
+export type LookExtra = keyof typeof LOOK_EXTRAS;
+export const LOOK_EXTRA_PROPS = Object.keys(LOOK_EXTRAS) as LookExtra[];
+
 export type LookProp = keyof typeof LOOK_OPTIONS;
 export type LookOption<P extends LookProp> = keyof (typeof LOOK_OPTIONS)[P] & string;
 /** The choices a look line made; a prop left out (or written as default) keeps the host's. */
-export type Look = { [P in LookProp]?: LookOption<P> };
+export type Look = { [P in LookProp]?: LookOption<P> } & { palette?: PaletteName; backdrop?: FillName };
 
 export const LOOK_PROPS = Object.keys(LOOK_OPTIONS) as LookProp[];
 /** Accepted for every prop: the host theme's own, the same as leaving the prop out. */
 export const LOOK_DEFAULT = "default";
 
 /** The options a prop takes, default first. */
-export function lookOptions(prop: LookProp): string[] {
-  return [LOOK_DEFAULT, ...Object.keys(LOOK_OPTIONS[prop])];
+export function lookOptions(prop: LookProp | LookExtra): string[] {
+  return [LOOK_DEFAULT, ...Object.keys(prop in LOOK_EXTRAS ? LOOK_EXTRAS[prop as LookExtra] : LOOK_OPTIONS[prop as LookProp])];
 }
 
 /**
@@ -206,7 +216,7 @@ export function linesPatch(t: Theme): DeepPartial<Theme> {
 /** A look as a short key, for telling whether it changed ("" for none). */
 export function lookKey(look: AppliedLook | null | undefined): string {
   if (!look) return "";
-  const keys = [...LOOK_PROPS, "surface", "screen"] as const;
+  const keys = [...LOOK_PROPS, ...LOOK_EXTRA_PROPS, "surface", "screen"] as const;
   return keys.filter((p) => look[p]).map((p) => `${p}=${look[p]}`).join(" ");
 }
 
@@ -232,8 +242,13 @@ export function applyLook(theme: Theme, look: AppliedLook | null | undefined): T
   if (!byKey) made.set(base, (byKey = new Map()));
   let out = byKey.get(key);
   if (!out) {
-    out = extendTheme(base, lookPatch(base, look));
+    // A color set goes on first, so the rest of the look is worked out from its colors.
+    const colors = look.palette ? palettePatch(base, look.palette) : null;
+    const dressed = colors ? extendTheme(base, colors) : base;
+    out = extendTheme(dressed, lookPatch(dressed, look));
     if (look.screen === "phone" && out.phone) out = extendTheme(out, out.phone);
+    if (look.backdrop) out = onBackdrop(out, look.backdrop);
+    else if (colors) out = paintsPage(out);
     baseOf.set(out, base);
     byKey.set(key, out);
   }

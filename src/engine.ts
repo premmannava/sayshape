@@ -33,6 +33,8 @@ import { PUT_BACK, WHAT_IF, whatIfLine, whatIfNode, whatIfText } from "./compone
 import { CanvasMeasurer, ellipsize, font as fontString, wrapText } from "./text";
 import { defaultTheme, forcedColorsTheme, isDarkTheme, PHONE_WIDTH, themeFromCSS, type Theme } from "./theme";
 import { applyLook, CHAT_DENSITY, lookKey, type AppliedLook, type Look } from "./look";
+import { fillGradient } from "./fills";
+import { pageOf } from "./palettes";
 import { Inspector } from "./inspector";
 import { browserImageLoader, ImageCache, type ImageLoader, type ImagePolicy } from "./images";
 import { domAccessibilityHost } from "./a11y/dom";
@@ -226,6 +228,10 @@ export interface SayShapeOptions {
   context?: "chat";
 }
 
+/** The page gradient runs mostly down, a little across. */
+const PAGE_ANGLE = 160;
+/** The least room between a painted page\'s edge and what is on it. */
+const PAGE_PAD = 20;
 /** The padding around the whole screen in a chat (context "chat"): room for focus rings and card shadows, no more. */
 export const CHAT_PADDING = 12;
 
@@ -694,6 +700,8 @@ export class SayShape {
       this.theme = this.resolveTheme();
     }
     this.parsed.root.props.gap = String(this.theme.space.md);
+    // Nothing touches the edge of a page that's painted.
+    if (pageOf(this.theme)) this.parsed.root.props.pad = String(Math.max(PAGE_PAD, Number(this.parsed.root.props.pad) || 0));
     for (const { key, value } of this.parsed.state) this.state.declare(key, value);
     this.warned.clear();
     this.state.derive(this.parsed.derived);
@@ -887,6 +895,16 @@ export class SayShape {
     return true;
   }
 
+  /** The page itself, only for a look with a palette or a backdrop: otherwise the canvas stays clear, and the host's page shows. */
+  private paintPage(g: CanvasRenderingContext2D): void {
+    const page = pageOf(this.theme);
+    if (!page) return;
+    const { width: w, height: h } = this.metrics;
+    g.fillStyle = (page.fill && fillGradient(g, page.base, page.fill, { x: 0, y: 0, w, h }, PAGE_ANGLE)) || this.theme.colors.surface;
+    // In a chat it's a panel among messages; anywhere else it's the whole page.
+    if (this.opts.context === "chat") { themedRectPath(g, this.theme, 0, 0, w, h, Math.max(this.theme.radius.lg, 12)); g.fill(); } else g.fillRect(0, 0, w + 1, h + 1); // Past a fraction of a pixel at the edges.
+  }
+
   private runPaint(): void {
     if (!this.rootBox) return;
     // Clear the flag first: painting can ask for another frame (a fade, a pulse),
@@ -897,6 +915,7 @@ export class SayShape {
     const dpr = this.canvas.width / Math.max(1, this.metrics.width);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, this.metrics.width, this.metrics.height);
+    this.paintPage(g);
     this.hits = [];
     this.grew = false;
     this.clips = [];

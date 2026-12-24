@@ -9,6 +9,7 @@ import { empty, skeleton } from "./feedback";
 import { button, check, input, link, radio, rating, slider, stepper, switchToggle } from "./input";
 import { accordion, card, column, divider, each, grid, list, listItem, row, spacer, overlap } from "./layout";
 import { image } from "./media";
+import { qr } from "./qr";
 import { breadcrumb, pagination, screen, tab, tabs } from "./navigation";
 import { callout } from "./callout";
 import { step, timeline } from "./timeline";
@@ -46,6 +47,7 @@ export {
   menuItem,
   deck,
   slide,
+  qr,
 };
 
 /** The built-in components (everything except the opt-in scenes and devices). */
@@ -67,4 +69,5 @@ export const coreComponents: ComponentDef[] = [
   menuItem,
   deck,
   slide,
+  qr,
 ];

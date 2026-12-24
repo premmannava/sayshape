@@ -599,6 +599,28 @@ row split=1:2
       text "2021 to now" tone=muted
 ```
 
+## Pieces to look at: color sets, backdrops, shapes and QR codes
+
+For a menu, a poster, an invitation, a business card or a post. All opt-in: nothing changes for a spec that doesn't use them, and models hear about them only with the `design: true` guide option.
+
+```sayshape
+look palette=gold type=editorial
+image "Pale flowers" src=/images/flowers.jpg wash=light
+  text "Casa Flora" style=display
+  row justify=between
+    text "Corn soup"
+    text "$9"
+  qr "https://example.com/menu" label="Scan to order" size=sm
+```
+
+- **`look palette=`** `warm`, `bold`, `soft`, `cool`, `gold` or `mono`: a set of colors kept in the engine, each with a light and a dark side (the app's own side is used). A spec still names a set, never a color. The page is painted in the set's own background. Status colors (good, warn, bad) stay the app's.
+- **`look backdrop=`** `sky`, `sunset`, `dusk`, `night` or `accent`: a gradient behind the whole page. Words, lines and charts take colors that read on every part of it. An app's own `Theme.fills` win.
+- **`wash=light`** on an `image` with elements over it: dark words on a faded photo, instead of light words on a darkened one. The fade is strong enough for AA over any photo.
+- **`format=`** `business`, `square`, `portrait`, `story`, `wide` or `page`, on a `card` or an `image` with elements over it: a fixed shape, up to a set width. A `spacer` directly inside takes the room left over; without one the content sits in the middle. Content too tall for the shape makes it wider while there's room, then taller: words are never cut.
+- **`qr "https://…"`** with `label=` and `size=sm|md|lg`: up to about 200 characters, always dark on white so phones can read it. What it holds is written under it.
+
+A host that turns looks off (`look: false`) turns `palette` and `backdrop` off with them, and a person's forced colors win over all of it.
+
 ## Larger charts and text
 
 `scale=lg|xl|full` on `text` and `chart` draws it larger, for a poster, a menu or a wall screen. A chart's labels grow with it, and large text shrinks to fit a narrow screen. `bars=thin|thick` sets how heavy the bars are on a bar chart (`bar`, `hbar`, `stacked`, `waterfall`). Like pictures, these are kept out of the default model guide; the parser accepts them either way, and a guide option (`scale: true`, [model.md](model.md)) tells the model about them. There are no pixel sizes.

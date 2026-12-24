@@ -151,7 +151,7 @@ export function capabilityElements(registry: Registry, name: string): string[] {
   if (!def) return [];
   const scene = new Set(sceneElements(registry));
   const own = new Set([...(def.elements ?? []), ...(def.details ?? []), ...(def.name === "scenes" ? scene : [])]);
-  return registry.all()
+  return registry.all().filter((c) => !c.optIn)
     .filter((c) => own.has(c.type) || (!!def.categories?.includes(c.category) && !scene.has(c.type) && !def.except?.includes(c.type)))
     .map((c) => c.type);
 }
@@ -251,7 +251,7 @@ export function assembleGuide(registry: Registry, topics: readonly string[], opt
   const { capabilities: _ignored, ...rest } = opts;
   const offered = availableCapabilities(registry, rest);
   const allNames = CAPABILITIES.map((c) => c.name);
-  const elements = registry.all().map((c) => c.type);
+  const elements = registry.all().filter((c) => !c.optIn).map((c) => c.type);
   const caps = new Set<string>();
   const named = new Set<string>();
   const problems: TopicProblem[] = [];
@@ -337,7 +337,7 @@ export function languageMap(registry: Registry, opts: MapOptions = {}): string {
     ...offered.map((c) => `- ${c.name}: ${c.when}${c.name === "report" && report ? " (written as below, nothing more to ask)" : ""}`),
     `- ${FULL_GUIDE_TOPIC}: the whole guide, when nothing narrower fits`,
   ];
-  const comps = registry.all().filter((c) => !scenes.has(c.type) || c.type === "scene");
+  const comps = registry.all().filter((c) => !c.optIn && (!scenes.has(c.type) || c.type === "scene"));
   const parts = [how.join("\n"), caps.join("\n"), `ELEMENTS (ask for one by name for its props and example)\n${elementIndex(comps)}`];
   if (report) parts.push(`A REPORT, ready to write\n${reportSyntax()}`);
   parts.push(opts.ask ?? DEFAULT_ASK);
