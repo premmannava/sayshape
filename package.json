@@ -1,6 +1,6 @@
 {
   "name": "sayshape",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Free, open-source generative UI library: your AI draws charts, dashboards, forms and tables inside your chatbot, line by line as it writes. React, Vue, Svelte, Angular or plain JavaScript. Zero dependencies.",
   "type": "module",
   "license": "MIT",
