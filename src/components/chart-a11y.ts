@@ -9,6 +9,7 @@ import { markParts } from "./chart-press";
 import { layersSummary } from "./chart-layers";
 import { chartShape, currentChoice, shapeParts } from "./chart-shape";
 import { blocksParts } from "./chart-blocks";
+import { legendParts } from "./pie-hide";
 import type { ElementSemantics, PartSemantics, SemanticsContext } from "../a11y/semantics";
 import { fieldOf, isList, isRecord } from "../data";
 import type { Box } from "../types";
@@ -68,7 +69,7 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
   // The change-shape button and its list come first, where it's drawn.
   const geo = box.data as ChartGeometry | undefined;
   // Blocks, when chosen, come next: a button per block and the lines under the chart.
-  const shapeButton = [...shapeParts(box, ctx, currentChoice(box.node, p, ctx.view?.(box.node))), ...(geo?.blocks ? blocksParts(geo.blocks, ctx.view?.(box.node)) : [])];
+  const shapeButton = [...shapeParts(box, ctx, currentChoice(box.node, p, ctx.view?.(box.node))), ...(geo?.blocks ? blocksParts(geo.blocks, ctx.view?.(box.node)) : []), ...legendParts(geo)];
   const figure = (description: string | undefined, parts?: PartSemantics[]): ElementSemantics => {
     const m = geo?.marks;
     const says = (i: number) => {
@@ -171,8 +172,12 @@ export function chartSemantics(box: Box, ctx: SemanticsContext): ElementSemantic
       const folded = (geo?.custom as { folded?: number } | undefined)?.folded ?? 0;
       summary = `${positive.length} ${positive.length === 1 ? "part" : "parts"}, total ${v(total)}. Largest: ${top.map((s) => `${s.label}, ${v(s.value)} (${shareText(total ? s.value / total : 0)})`).join("; ")}.${folded ? ` The smallest ${folded} are drawn together as one.` : ""}`;
     } else if (kind === "pie" || kind === "donut") {
-      const total = known.reduce((a, s) => a + Math.max(0, s.value), 0);
-      summary = `${items_}, total ${v(total)}. Largest: ${hi.label}, ${v(hi.value)} (${shareText(total ? hi.value / total : 0)}).`;
+      // Without what the person left out, as the total and shares drawn are.
+      const gone = geo?.pie?.slices.filter((s) => s.out).map((s) => s.label) ?? [];
+      const left = gone.length ? known.filter((s) => !gone.includes(s.label)) : known;
+      const hi = extremes(left.length ? left : known).hi;
+      const total = gone.length ? geo!.pie!.total : known.reduce((a, s) => a + Math.max(0, s.value), 0);
+      summary = `${items_}, total ${v(total)}. Largest: ${hi.label}, ${v(hi.value)} (${shareText(total ? hi.value / total : 0)}).${gone.length ? ` Hidden, and left out of the total: ${gone.join(", ")}.` : ""}`;
     } else if (kind === "funnel") {
       const a = known[0]!, b = known[known.length - 1]!;
       summary = `${n} stages, from ${a.label} (${v(a.value)}) to ${b.label} (${v(b.value)}), ${shareText(a.value ? b.value / a.value : 0)} of the first.`;

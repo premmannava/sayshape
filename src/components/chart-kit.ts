@@ -78,6 +78,8 @@ export interface LegendItem {
   detailX?: number;
   /** Centre line of the entry's text. */
   y: number;
+  /** A pie's slice the person left out: drawn struck through. */
+  out?: boolean;
 }
 
 export interface PieSlice {
@@ -91,6 +93,8 @@ export interface PieSlice {
   color: number;
   /** True for the slice that sums the smallest items. */
   other?: boolean;
+  /** Left out by the person, from the legend (pie-hide.ts): no share, and nothing drawn. */
+  out?: boolean;
 }
 
 /** Layers written under a bar or line chart (chart-layers.ts), placed on its plot. */
@@ -168,6 +172,10 @@ export type ChartGeometry = {
     /** 0 for a pie; the hole's radius for a donut. */
     inner: number;
     slices: PieSlice[];
+    /** Its legend rows can be pressed to leave slices out (pie-hide.ts). */
+    canHide?: boolean;
+    /** How many are left out, in words, under the legend. */
+    note?: { text: string; font: string; x: number; y: number };
     total: number;
     /** Donut: the total in the middle, as drawn, and its font. */
     center?: { text: string; font: string; caption: string; captionFont: string; lh: number };
@@ -510,10 +518,19 @@ export function paintLegend(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: num
   g.textBaseline = "middle";
   for (const it of d.legend) {
     ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, 3);
-    g.fillStyle = colorOf(it.color);
-    g.fill();
+    if (it.out) {
+      // Left out by the person: an empty square and a line through the name, both still easy to read.
+      g.strokeStyle = c.muted;
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.fillStyle = c.muted;
+      g.fillRect(ox + it.labelX, oy + it.y - 0.5, g.measureText(it.shownLabel).width, 1);
+    } else {
+      g.fillStyle = colorOf(it.color);
+      g.fill();
+    }
     g.textAlign = "left";
-    g.fillStyle = d.pie ? c.ink : c.muted;
+    g.fillStyle = d.pie && !it.out ? c.ink : c.muted;
     if (it.shownLabel) g.fillText(it.shownLabel, ox + it.labelX, oy + it.y);
     if (it.detail && it.detailX !== undefined) {
       g.textAlign = "right";
