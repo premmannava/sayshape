@@ -272,7 +272,7 @@ export function quickStart(withData = false, withMcp = false, textOnly = false, 
     `- Functions (no others exist): ${EXPRESSION_FUNCTIONS.join(", ")}. The best row: first(sort(rows, 'revenue', 'desc')).month; a total: sum(rows, 'revenue'); within a budget: filter(rows, 'price', {to: budget})`,
     "- Rows from a formula, not by hand: derive rows={map(range(1, n + 1), 'i', {n: i, total: i * price})} feeds a table or chart",
     ...(behaviorFor(textOnly, fileMode) ? [sectionText("compact", "behavior")] : []),
-    `ELEMENTS\n${elementIndex(components.filter((c) => !arrivesWithParent(c)))}`,
+    `ELEMENTS\n${elementIndex(components.filter((c) => !c.optIn && !arrivesWithParent(c)))}`,
     // The same heading as the guides', in fewer words: this text goes out with every call.
     // Picks without their "such as …" examples or their "(…)" notes, except notes that teach a
     // prop (kind=org): the guides and sayshape_docs keep them all, and this text goes out with
@@ -368,7 +368,7 @@ export function docsText(elements: readonly string[], topicNames: readonly strin
     if (text) parts.push(`ELEMENTS\n${text}`);
     // Which hosts work, so a model asking about image doesn't write URLs the view can't load.
     if (imageHosts.length && elements.includes("image")) parts.push(sectionText("compact", "images"));
-    if (unknown.length) parts.push(`No element called ${unknown.join(", ")}. The elements are:\n${elementIndex(components)}`);
+    if (unknown.length) parts.push(`No element called ${unknown.join(", ")}. The elements are:\n${elementIndex(components.filter((c) => !c.optIn))}`);
   }
   for (const name of topicNames) {
     const body = t[name];
