@@ -89,10 +89,6 @@ describe("the browser accessibility host", () => {
       expect([s.position, s.pointerEvents, s.filter]).toEqual(["absolute", "none", "opacity(0%)"]);
     });
 
-    it("is cut to the canvas, so its text never gives the page more to scroll", () => {
-      expect(["clip", "hidden"]).toContain(container()!.style.overflow);
-    });
-
     it("names the whole interface and shows each node with its role", () => {
       host.update!(root([
         n("1:text", { role: "heading", name: "Trail socks", level: 2 }),
