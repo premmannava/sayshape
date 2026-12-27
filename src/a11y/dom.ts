@@ -59,8 +59,13 @@ export function domAccessibilityHost(canvas: HTMLCanvasElement): AccessibilityHo
   container.setAttribute(A11Y_MARK, "");
   Object.assign(container.style, {
     position: "absolute", left: "0", top: "0", width: "0", height: "0", margin: "0", padding: "0",
-    pointerEvents: "none", filter: "opacity(0%)", color: "transparent", overflow: "visible",
+    pointerEvents: "none", filter: "opacity(0%)", color: "transparent", overflow: "hidden",
   } satisfies Partial<CSSStyleDeclaration>);
+  // Cut to the canvas: the nodes' text is in the page's own font, so it can wrap onto more lines than the canvas
+  // drew and hang below it. Those few hidden pixels would make the page (or a chat app's frame around it)
+  // scrollable, and on a phone a swipe over the interface would go to them, not to the page. Screen readers still
+  // read what's cut. "clip" can't be scrolled by moving focus; browsers without it keep "hidden".
+  container.style.overflow = "clip";
 
   const region = (politeness: Politeness): HTMLElement => {
     const el = document.createElement("div");
