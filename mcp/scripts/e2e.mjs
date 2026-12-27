@@ -225,6 +225,12 @@ try {
   const phoneFrame = phonePage.frames().find((f) => f !== phonePage.mainFrame());
   const hiddenScroll = await phoneFrame.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
   check(hiddenScroll === 0, `at its reported height the view has nothing left to scroll (${hiddenScroll}px)`);
+  const layersOff = await phoneFrame.evaluate(() => {
+    const at = document.querySelector("#sayshape").getBoundingClientRect();
+    return Math.max(...[...document.querySelectorAll("#screen > div")].map((d) => Math.abs(d.getBoundingClientRect().top - at.top)));
+  });
+  check(layersOff < 1, `the invisible layers sit exactly over the interface (${layersOff}px off)`);
+  console.log("TEMP uncut:", await phoneFrame.evaluate(() => { const d = document.querySelector("#screen > [data-sayshape-a11y]"), was = d.style.overflow; d.style.overflow = "visible"; const px = document.documentElement.scrollHeight - document.documentElement.clientHeight; d.style.overflow = was; return `${px}px, cut is ${was}`; }));
   const finger = await phonePage.context().newCDPSession(phonePage);
   await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 190, y: 400 }] });
   for (let y = 380; y >= 200; y -= 20) {
