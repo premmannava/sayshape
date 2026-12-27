@@ -212,6 +212,31 @@ try {
   await page.addStyleTag({ content: "iframe { max-height: none !important; }" });
 
 
+  // On a phone, a finger swipe over the interface must scroll the chat around it. A swipe belongs to the first
+  // thing that can scroll, for the whole gesture, so a frame with even a few hidden pixels to scroll traps it.
+  const phonePage = await (await browser.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
+  phonePage.on("pageerror", (e) => errors.push(e.message));
+  await phonePage.setContent(`<!doctype html><meta name="viewport" content="width=device-width"><style>iframe { width: 356px !important }</style><body style="margin:16px"><script>${hostJs}</script></body>`);
+  await phonePage.evaluate((html) => window.TestHost.mount(html, "light"), uiHtml);
+  await phonePage.evaluate(() => window.host.ready);
+  await phonePage.evaluate((spec) => window.host.bridge.sendToolInput({ arguments: { spec } }), `${SPEC}text "Weights are what the makers list for each item, so weigh your own gear before you pack, and add a little for food, fuel and wet clothes on the way back." tone=muted\n`);
+  await phonePage.waitForTimeout(700);
+  await phonePage.evaluate(() => { const rest = document.createElement("div"); rest.style.height = "1500px"; document.body.append(rest); });
+  const phoneFrame = phonePage.frames().find((f) => f !== phonePage.mainFrame());
+  const hiddenScroll = await phoneFrame.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+  check(hiddenScroll === 0, `at its reported height the view has nothing left to scroll (${hiddenScroll}px)`);
+  const finger = await phonePage.context().newCDPSession(phonePage);
+  await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 190, y: 400 }] });
+  for (let y = 380; y >= 200; y -= 20) {
+    await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 190, y }] });
+    await phonePage.waitForTimeout(16);
+  }
+  await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await phonePage.waitForTimeout(300);
+  const chatMoved = await phonePage.evaluate(() => window.scrollY);
+  check(chatMoved > 100, `a finger swipe over the interface scrolls the chat around it (${chatMoved}px)`);
+  await phonePage.context().close();
+
   // A host that sends its own design tokens, as Claude and ChatGPT do, with light-dark() values.
   const styled = await browser.newPage({ viewport: { width: 680, height: 900 }, deviceScaleFactor: 2 });
   styled.on("pageerror", (e) => errors.push(e.message));
