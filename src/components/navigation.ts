@@ -29,7 +29,7 @@ function selectedTab(tabs: SayShapeNode[], current: Value | undefined, props: (n
 interface TabCell { node: SayShapeNode; label: string; value: Value; x: number; w: number; badge: string; pillW: number; /** Narrower than its label (one tab wider than the whole strip): only then is its label cut. */ squeezed: boolean }
 
 /** What layout leaves for paint: the tabs at their own widths, and how far the strip scrolls when they don't fit. */
-interface TabsData { cells: TabCell[]; font: string; selected?: string; scroll?: { max: number }; /** The capsule's width: around its tabs, up to the whole strip. */ width: number; /** A photo or gradient is behind it, to blur. */ blur: boolean }
+interface TabsData { cells: TabCell[]; font: string; selected?: string; scroll?: { max: number }; /** The capsule's width: around its tabs, up to the whole strip. */ width: number; /** A photo or gradient is behind it, to blur. */ blur: boolean; /** On its way from one tab's height to another's. */ gliding?: boolean }
 
 /** How far the edge fade reaches over tabs scrolled out of sight. */
 const TAB_FADE = 32;
@@ -112,10 +112,11 @@ tabs bind=view
     const data: TabsData = { cells, font, selected: selected?.id, width: Math.min(total, box.w), blur: hasBackdrop(box.node, ctx), ...(total > box.w + 0.5 ? { scroll: { max: total - box.w } } : {}) };
     box.data = data as unknown as Box["data"];
     const v = ctx.view?.(box.node);
+    let changed = false;
     if (v) {
       const at = selected ? cells.findIndex((c) => c.node.id === selected.id) : -1;
       // A newly selected tab (pressed, or set from state) is scrolled into view; otherwise the strip stays where it was put.
-      if (at >= 0 && v.sel !== at) { v.sel = at; revealTab(v, data, cells[at]!, box.x, box.w); }
+      if (at >= 0 && v.sel !== at) { changed = v.sel !== undefined; v.sel = at; revealTab(v, data, cells[at]!, box.x, box.w); }
       tabOffset(v, data);
     }
     const top = box.y + BAR_H + 14;
@@ -131,7 +132,16 @@ tabs bind=view
       }
     }
     box.h = h;
+    if (v) {
+      // From one tab to the next the height glides, so what's below does too. Any other change of height is at once.
+      if (changed) { v.turn = (v.turn ?? 0) + 1; v.fromH = v.lastH ?? h; }
+      const turn = v.turn ?? 0, moved = Math.max(0, Math.min(1, (ctx.tween?.(box.node, "tabs:turn", turn) ?? turn) - (turn - 1)));
+      if (moved < 1) { box.h = v.fromH! + (h - v.fromH!) * moved; data.gliding = true; }
+      v.lastH = box.h;
+    }
   },
+  // A taller tab on its way open shows as far as it has got, instead of over what's below.
+  clipChildren: (box) => ((box.data as unknown as TabsData | undefined)?.gliding ? { x: box.x - 8, y: box.y, w: box.w + 16, h: box.h } : null),
   paint(box, ctx) {
     const { g, theme } = ctx;
     const c = theme.colors;

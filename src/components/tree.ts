@@ -22,6 +22,7 @@ import { fieldOf, isList, isRecord, toNumber } from "../data";
 import { ellipsize, fitLines } from "../text";
 import type { Box, Value } from "../types";
 import { initials, personColors } from "./content";
+import { arriving, buildIn, drawnTo } from "./build-in";
 import { fillPanel, isSoft, softCorners } from "./soft";
 import { chevron, fillTint, onProp, partBox, runOn, themeFont } from "./util";
 
@@ -59,6 +60,11 @@ interface Row {
   h: number;
   open: boolean;
   lines: string[];
+  /** How far its own branch has unfolded, 0 to 1. */
+  shown: number;
+  /** In a branch on its way open or shut: it shows only above this, and this strongly. */
+  cut?: number;
+  fade?: number;
 }
 
 interface OrgBox {
@@ -81,7 +87,7 @@ export interface TreeGeometry {
   rows: Row[];
   boxes: OrgBox[];
   /** Org: lines from each parent to its children, within the content. */
-  links: Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  links: Array<{ x1: number; y1: number; x2: number; y2: number; depth: number }>;
   contentW: number;
   viewW: number;
   bodyH: number;
@@ -187,7 +193,7 @@ const isOpen = (v: Record<string, number> | undefined, n: TNode, openDepth: numb
 
 // ---------------------------------------------------------------- layout
 
-type LayoutCtx = Pick<LayoutContext, "theme" | "measure" | "warn" | "props" | "isLoading" | "view">;
+type LayoutCtx = Pick<LayoutContext, "theme" | "measure" | "warn" | "props" | "isLoading" | "view" | "tween">;
 
 export function treeLayout(box: Box, ctx: LayoutCtx): TreeGeometry {
   const p = ctx.props(box.node);
@@ -287,12 +293,19 @@ function listLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[]
     const textW = Math.max(40, box.w - x - t.space.sm - valueW - faceW);
     const lines = fitLines(n.label, textW, base.fonts.label, m, 2);
     const h = Math.max(base.rowH, lines.length * lineH + (n.detail ? Math.round((t.text.caption + 1) * 1.4) : 0) + 2 * t.space.sm);
-    rows.push({ node: n, value, y, h, open, lines });
+    // A branch slides open and shut: laid out whole, and shown as far as it has unfolded.
+    const shown = n.children.length ? ctx.tween?.(box.node, `tree:open:${n.id}`, open ? 1 : 0) ?? (open ? 1 : 0) : 0;
+    rows.push({ node: n, value, y, h, open, lines, shown });
     y += h;
-    if (open) n.children.forEach(visit);
+    if (shown <= 0) return;
+    const from = rows.length, start = y;
+    n.children.forEach(visit);
+    if (shown >= 1) return;
+    y = start + (y - start) * shown;
+    for (const r of rows.slice(from)) { r.cut = Math.min(r.cut ?? Infinity, y); r.fade = (r.fade ?? 1) * shown; }
   };
   roots.forEach(visit);
-  return { ...base, rows, bodyH: y - base.top, ...(face ? { face } : {}) };
+  return { ...base, rows: rows.filter((r) => r.cut === undefined || r.y < r.cut), bodyH: y - base.top, ...(face ? { face } : {}) };
 }
 
 function orgLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[]): TreeGeometry {
@@ -332,7 +345,7 @@ function orgLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[])
     let cx = left + (w - kidsW) / 2;
     for (const c of n.children) {
       const cw = widthOf.get(c)!;
-      links.push({ x1: x + boxW / 2, y1: y + boxH, x2: cx + cw / 2, y2: y + boxH + gapY });
+      links.push({ x1: x + boxW / 2, y1: y + boxH, x2: cx + cw / 2, y2: y + boxH + gapY, depth });
       place(c, cx, depth + 1);
       cx += cw + gapX;
     }
@@ -426,7 +439,14 @@ function paintList(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNod
     g.restore();
   };
   d.rows.forEach((r, i) => {
-    const y = oy + r.y;
+    const y = oy + r.y, moving = r.cut !== undefined;
+    if (moving) {
+      g.save();
+      g.beginPath();
+      g.rect(ox, y, box.w, Math.min(r.h, oy + r.cut! - y));
+      g.clip();
+      g.globalAlpha *= r.fade ?? 1;
+    }
     const x = ox + indentOf(r.node);
     const sel = isSel(r.node), hover = ctx.isHovered(box.node, nodeDetail(r.node));
     if (sel || hover) {
@@ -460,7 +480,13 @@ function paintList(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNod
     }
     const markY = y + theme.space.sm + lineH / 2;
     if (r.node.children.length) {
-      chevron(g, x + d.indent / 2, linkY, 9, r.open ? "down" : "right", c.muted);
+      if (r.shown > 0 && r.shown < 1) {
+        g.save();
+        g.translate(x + d.indent / 2, linkY);
+        g.rotate((Math.PI / 2) * r.shown);
+        chevron(g, 0, 0, 9, "right", c.muted);
+        g.restore();
+      } else chevron(g, x + d.indent / 2, linkY, 9, r.open ? "down" : "right", c.muted);
       ctx.addHit(part(box, x, y, d.indent, r.h), { detail: toggleDetail(r.node), focusable: false });
     } else if (!(soft && d.face)) {
       g.beginPath();
@@ -496,6 +522,7 @@ function paintList(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNod
       g.lineWidth = 2;
       g.stroke();
     }
+    if (moving) g.restore();
   });
 }
 
@@ -532,7 +559,12 @@ function paintOrg(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNode
   g.lineWidth = 1.25;
   const soft = isSoft(theme), nested = !!(box.data as { nested?: boolean } | undefined)?.nested;
   if (soft) { g.save(); g.globalAlpha *= LINK_ALPHA; g.lineWidth = 1.5; }
+  // The first time it's seen it draws itself, level by level.
+  const build = buildIn(box, ctx, Math.max(...d.boxes.map((b) => b.node.depth), 0) + 1);
   for (const l of d.links) {
+    const p = build ? build.line(l.depth, l.depth + 1) : 1;
+    if (p <= 0) continue;
+    if (p < 1) { const my = (l.y1 + l.y2) / 2; drawnTo(g, [{ x: l.x1, y: l.y1 }, { x: l.x1, y: my }, { x: l.x2, y: my }, { x: l.x2, y: l.y2 }], p); } else if (build) g.setLineDash([]);
     if (soft) {
       const mid = oy + (l.y1 + l.y2) / 2, x1 = cx(l.x1), x2 = cx(l.x2);
       g.beginPath();
@@ -548,54 +580,57 @@ function paintOrg(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNode
     g.lineTo(Math.round(cx(l.x2)) + 0.5, oy + l.y2);
     g.stroke();
   }
+  if (build) g.setLineDash([]);
   if (soft) g.restore();
   const pad = theme.space.sm + 2;
   const labelLH = Math.round(theme.text.body * 1.35);
   for (const b of d.boxes) {
     const x = cx(b.x), y = oy + b.y;
     if (x + b.w < left - 1 || x > right + 1) continue;
-    const sel = isSel(b.node), hover = d.pressable && ctx.isHovered(box.node, nodeDetail(b.node));
-    if (hover) {
-      ctx.roundRect(x, y + 2, b.w, b.h, theme.radius.md);
-      g.fillStyle = c.shadow;
-      g.fill();
-    }
-    ctx.roundRect(x + 0.5, y + 0.5, b.w - 1, b.h - 1, theme.radius.md);
-    const free = fillPanel(g, theme, nested);
-    if (!free) { g.fillStyle = c.raised; g.fill(); }
-    if (sel) fillTint(g, c.accent, 0.1);
-    g.strokeStyle = sel ? c.accent : c.line;
-    g.lineWidth = sel ? 1.5 : 1;
-    if (sel || !free) g.stroke();
-    // A band of the accent along the top of the top-level boxes, so the chart reads from the top.
-    if (b.node.depth === 0 && !soft) {
-      g.save();
-      ctx.roundRect(x, y, b.w, b.h, theme.radius.md);
-      g.clip();
-      g.fillStyle = c.accent;
-      g.fillRect(x, y, b.w, 3);
-      g.restore();
-    }
-    // Words only when the whole box shows, so none run past the tree's edges.
-    if (x >= left - 0.5 && x + b.w <= right + 0.5) {
-      const under = d.face ? d.face + ORG_FACE_GAP : 0;
-      if (d.face) paintFace(ctx, b.node.label, x + b.w / 2, y + pad + d.face / 2, d.face);
-      g.textAlign = "center";
-      g.font = d.fonts.label;
-      g.fillStyle = c.ink;
-      g.fillText(b.label, x + b.w / 2, y + under + pad + 1 + labelLH / 2);
-      if (b.detail) {
-        g.font = d.fonts.small;
-        g.fillStyle = c.muted;
-        g.fillText(b.detail, x + b.w / 2, y + under + pad + 1 + labelLH + Math.round((theme.text.caption + 1) * 0.7));
+    arriving(g, { x, y, w: b.w, h: b.h }, build ? build.box(b.node.depth) : 1, () => {
+      const sel = isSel(b.node), hover = d.pressable && ctx.isHovered(box.node, nodeDetail(b.node));
+      if (hover) {
+        ctx.roundRect(x, y + 2, b.w, b.h, theme.radius.md);
+        g.fillStyle = c.shadow;
+        g.fill();
       }
-    }
-    if (ctx.isFocused(box.node, nodeDetail(b.node))) {
-      ctx.roundRect(x - 2, y - 2, b.w + 4, b.h + 4, theme.radius.md + 2);
-      g.strokeStyle = c.focus;
-      g.lineWidth = 2;
-      g.stroke();
-    }
+      ctx.roundRect(x + 0.5, y + 0.5, b.w - 1, b.h - 1, theme.radius.md);
+      const free = fillPanel(g, theme, nested);
+      if (!free) { g.fillStyle = c.raised; g.fill(); }
+      if (sel) fillTint(g, c.accent, 0.1);
+      g.strokeStyle = sel ? c.accent : c.line;
+      g.lineWidth = sel ? 1.5 : 1;
+      if (sel || !free) g.stroke();
+      // A band of the accent along the top of the top-level boxes, so the chart reads from the top.
+      if (b.node.depth === 0 && !soft) {
+        g.save();
+        ctx.roundRect(x, y, b.w, b.h, theme.radius.md);
+        g.clip();
+        g.fillStyle = c.accent;
+        g.fillRect(x, y, b.w, 3);
+        g.restore();
+      }
+      // Words only when the whole box shows, so none run past the tree's edges.
+      if (x >= left - 0.5 && x + b.w <= right + 0.5) {
+        const under = d.face ? d.face + ORG_FACE_GAP : 0;
+        if (d.face) paintFace(ctx, b.node.label, x + b.w / 2, y + pad + d.face / 2, d.face);
+        g.textAlign = "center";
+        g.font = d.fonts.label;
+        g.fillStyle = c.ink;
+        g.fillText(b.label, x + b.w / 2, y + under + pad + 1 + labelLH / 2);
+        if (b.detail) {
+          g.font = d.fonts.small;
+          g.fillStyle = c.muted;
+          g.fillText(b.detail, x + b.w / 2, y + under + pad + 1 + labelLH + Math.round((theme.text.caption + 1) * 0.7));
+        }
+      }
+      if (ctx.isFocused(box.node, nodeDetail(b.node))) {
+        ctx.roundRect(x - 2, y - 2, b.w + 4, b.h + 4, theme.radius.md + 2);
+        g.strokeStyle = c.focus;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+    });
   }
   g.restore();
   if (d.pressable) {
