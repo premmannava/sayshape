@@ -75,6 +75,11 @@ tabs bind=view
     text "Light, quick-drying trail runners."
   tab "Specs" value=specs
     text "280 g, 6 mm drop."`,
+  showing(box) {
+    const d = box.data as unknown as TabsData | undefined;
+    const index = d?.cells.findIndex((c) => c.node.id === d.selected) ?? -1;
+    return index < 0 ? null : { id: d!.selected!, index };
+  },
   semantics(box) {
     const { cells, selected } = (box.data as { cells: TabCell[]; selected?: string } | undefined) ?? { cells: [] };
     // A tablist holds only its tabs; the selected tab's panel follows it.

@@ -491,6 +491,11 @@ export interface ComponentDef {
    */
   clipChildren?(box: Box): Rect | null;
   /**
+   * For an element that shows one of its children at a time (tabs): which one,
+   * and its place among them. When it changes, the engine eases the new one in.
+   */
+  showing?(box: Box): { id: string; index: number } | null;
+  /**
    * For an element that lays its children out at a size
    * of its own and draws them scaled to fit its box. Maps a point where the
    * children were laid out to the screen: screen = point * scale + (dx, dy).
