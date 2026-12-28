@@ -302,7 +302,7 @@ function paintCalendar(owner: Box, area: Rect, ctx: PaintContext, state: PopupSt
     if (chosen) { circle(); g.fillStyle = c.accent; g.fill(); }
     else if (isFocus && enabled) { circle(); fillTint(g, c.accent, 0.16); }
     else if (enabled && ctx.isHovered(owner.node, detail)) { circle(); fillTint(g, c.ink, 0.06); }
-    if (isFocus) { circle(); g.strokeStyle = c.focus; g.lineWidth = 2; g.stroke(); }
+    if (isFocus && ctx.isFocused(owner.node)) { circle(); g.strokeStyle = c.focus; g.lineWidth = 2; g.stroke(); }
     const isToday = !!today && compareDates(day, today) === 0;
     g.font = ctx.font(chosen || isToday ? 700 : 400, 14);
     g.fillStyle = chosen ? c.onAccent : !enabled ? c.line : isToday ? c.accent : c.ink;
@@ -441,8 +441,8 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
       g.fillText(fitText(g, label, box.w), box.x, box.y);
     }
     ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
-    const focus = ctx.tween(box.node, "date:field:focus", isOpen || ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
-    const hover = ctx.tween(box.node, "date:field:hover", !disabled && ctx.isHovered(box.node) ? 1 : 0, MOTION.hover);
+    const focus = ctx.tween(box.node, "date:field:focus", ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
+    const hover = ctx.tween(box.node, "date:field:hover", !disabled && (isOpen || ctx.isHovered(box.node)) ? 1 : 0, MOTION.hover);
     paintField(g, theme, focus, hover);
     const shownAs = r ?? v;
     const text = r?.kind === "range" ? displayRange(r.from, r.to)

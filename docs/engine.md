@@ -194,7 +194,7 @@ Images load with CORS (`crossOrigin="anonymous"`), so their server must send `Ac
 
 ## Keyboard
 
-The canvas is focusable. Tab and Shift+Tab move between interactive elements, Enter or Space presses the focused one, and a focus ring is drawn on the canvas. A focused `slider` also moves with the arrow keys, Page Up and Page Down, Home and End. A focused `select` or `date-picker` opens with Enter, Space or the up and down arrows; its popup then takes the keys (see [Popups](#popups)). Delete or Backspace clears a focused `date-picker` unless it has `required=true`.
+The canvas is focusable. Tab and Shift+Tab move between interactive elements, Enter or Space presses the focused one, and a focus ring is drawn on the canvas. Only the keyboard shows it: a tap or a click never does. A focused `slider` also moves with the arrow keys, Page Up and Page Down, Home and End. A focused `select` or `date-picker` opens with Enter, Space or the up and down arrows; its popup then takes the keys (see [Popups](#popups)). Delete or Backspace clears a focused `date-picker` unless it has `required=true`.
 
 On touch screens, vertical swipes still scroll the page and pinches still zoom, while horizontal drags go to the canvas, so sliders can be dragged.
 

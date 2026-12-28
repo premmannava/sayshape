@@ -1026,8 +1026,10 @@ slider "Up to \${maxPrice}" bind=maxPrice min=20 max=300 step=10`,
 
 /**
  * Fill and outline a field whose path is current, so input, select and date-picker look the same.
+ * The accent marks where the keyboard is (Tab), never a press: a field pressed to type in or open only
+ * firms up, as it does under the pointer (callers pass that as `hot`).
  * Raised surfaces: an inset fill with a hairline border that firms up under the pointer, and an
- * accent border with a soft halo while it's being typed in. Hairline surfaces (lines): no fill,
+ * accent border with a soft halo in keyboard focus. Hairline surfaces (lines): no fill,
  * a 1 px control outline that firms toward ink under the pointer, and a 2 px accent outline in focus.
  */
 export function paintField(g: CanvasRenderingContext2D, theme: Theme, active: boolean | number, hot: boolean | number): void {
@@ -1249,8 +1251,8 @@ text "{plural(len(todos), 'item')}" tone=muted`,
       g.fillText(fitText(g, label, box.w), box.x, box.y);
     }
     ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
-    const focus = ctx.tween(box.node, "field:focus", !disabled && (editing || ctx.isFocused(box.node)) ? 1 : 0, MOTION.selection);
-    const hover = ctx.tween(box.node, "field:hover", hot ? 1 : 0, MOTION.hover);
+    const focus = ctx.tween(box.node, "field:focus", !disabled && ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
+    const hover = ctx.tween(box.node, "field:hover", hot || editing ? 1 : 0, MOTION.hover);
     paintField(g, theme, focus, hover);
     if (d?.problem) {
       // A field with a problem is outlined in the bad color, with the message under it.
