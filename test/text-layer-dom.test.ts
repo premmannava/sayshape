@@ -44,6 +44,13 @@ describe("the browser text layer", () => {
     expect(b!.style.top).toBe("44px");
   });
 
+  it("ends every line with a break, so a long press in Safari can't take the word drawn above too", () => {
+    host.update([line("a", "Espresso", 0, 0), line("b", "Flat white", 0, 30)], info);
+    for (const n of nodes()) expect(n.lastChild!.nodeName).toBe("BR");
+    host.update([line("a", "Espresso!", 0, 0), line("b", "Flat white", 0, 30)], info);
+    for (const n of nodes()) expect(n.childNodes).toHaveLength(2);
+  });
+
   it("adds no controls, buttons or inputs, and no interactive roles", () => {
     host.update([line("a", "Hello", 0, 0)], info);
     expect(layer().querySelectorAll("button, input, select, textarea, a, [role], [tabindex]")).toHaveLength(0);
