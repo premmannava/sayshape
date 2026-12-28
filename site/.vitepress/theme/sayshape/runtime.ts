@@ -76,6 +76,8 @@ export async function createSayShape(canvas: HTMLCanvasElement, opts: CreateOpti
     imageHosts: opts.images ? [...m.COMMON_IMAGE_HOSTS] : [],
     onWarning: opts.onWarning ?? (() => {}),
     today: opts.today ? () => opts.today! : undefined,
+    // Press and hold selects words on a phone, as on any page.
+    selectTouch: true,
     padding: opts.padding === "auto" ? (window.matchMedia("(max-width: 560px)").matches ? 4 : undefined) : opts.padding,
     ...(opts.presets ? { presets: true } : {}),
     ...(opts.behavior ? { behavior: true } : {}),
