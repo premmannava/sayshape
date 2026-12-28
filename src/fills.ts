@@ -203,7 +203,8 @@ function buildOnFill(theme: Theme, name: FillName): Theme {
     series1: lift(c.series1, UI_CONTRAST), series2: lift(c.series2, UI_CONTRAST), series3: lift(c.series3, UI_CONTRAST),
     series4: lift(c.series4, UI_CONTRAST), series5: lift(c.series5, UI_CONTRAST), series6: lift(c.series6, UI_CONTRAST),
   };
-  return { ...theme, colors };
+  // Controls keep the plain colors measured against this gradient.
+  return { ...theme, ...(theme.shapes ? { shapes: { ...theme.shapes, depth: "flat" as const } } : {}), colors };
 }
 
 /**

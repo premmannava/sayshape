@@ -1,7 +1,9 @@
 import type { ComponentDef, PaintContext } from "../component";
 import type { Box, SayShapeNode } from "../types";
 import { ellipsize, fitLines, wrapText } from "../text";
-import { drawIcon, isIconName } from "../icons";
+import { drawIcon, isIconName, type IconName } from "../icons";
+import { fillSoftly, iconTile, isSoft, nestedFill, outlineFree } from "./soft";
+import { shaded } from "./chart-kit";
 import { isDarkTheme, mixColors, parseColor, PHONE_WIDTH, sizesOf, type Theme } from "../theme";
 import { contrastRatio, isForcedColors } from "../scrim";
 import { GLASS_BLUR, glassAlpha, glassTheme } from "../glass";
@@ -15,6 +17,14 @@ function markTablesInsideCard(box: Box): void {
   for (const child of box.children) {
     if (child.node.type === "table" || child.node.type === "list") child.data = { ...child.data, embeddedInCard: true };
     markTablesInsideCard(child);
+  }
+}
+
+/** Cards inside a filled card: they step away from it by a tint, since an outline-free one would vanish on its own color. */
+function markNestedCards(box: Box): void {
+  for (const child of box.children) {
+    if (child.node.type === "card") child.data = { ...child.data, nested: true };
+    markNestedCards(child);
   }
 }
 
@@ -294,6 +304,7 @@ card on=emit:open_order
     if (format) layoutInFormat(box, ctx, format, fill); else fill();
     if (bare) box.data = { ...box.data, bare: true };
     markTablesInsideCard(box);
+    if (!bare && box.node.props.variant !== "outline") markNestedCards(box);
   },
   surface(box, ctx) {
     // A bold hero's own wash is drawn in the host's colors, not the lifted ones its words use.
@@ -305,6 +316,7 @@ card on=emit:open_order
     const variant = ctx.props(box.node).oneOf("variant", CARD_VARIANTS, "raised");
     // An outline card has no fill: what's in it sits on the page.
     if (variant === "outline") return c.surface;
+    if (variant === "raised" && box.data?.nested && outlineFree(ctx.theme)) return nestedFill(ctx.theme);
     const tint = cardTint(variant, isDarkTheme(ctx.theme), isBold(ctx.theme));
     if (!tint) return undefined;
     // Children sit on the middle of the wash.
@@ -335,8 +347,16 @@ card on=emit:open_order
     const press = ctx.tween(box.node, "card:press", pressable && ctx.isPressed(box.node) ? 1 : 0, MOTION.press);
     ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.lg);
     const tint = fill ? null : cardTint(variant, isDarkTheme(theme), isBold(theme));
+    // The soft look: light and shade tell a card from the page, with no line round it.
+    const soft = variant === "raised" && outlineFree(theme);
+    const nested = soft && !fill && !!box.data?.nested;
     if (hairline) {
       // Nothing under the line: the card's inside is the page (raised is the surface color here).
+    } else if (nested) {
+      g.fillStyle = nestedFill(theme);
+      g.fill();
+    } else if (soft) {
+      fillSoftly(g, theme, (fill && fillGradient(g, fill.base, fill.name, box)) || c.raised, lift, press);
     } else if (variant === "raised" || variant === "hero") {
       // A close, crisp shadow and a faint wide one: the card sits just above the page. Both stay
       // inside the screen's 20px padding. A pressable card lifts a little more under the pointer.
@@ -379,7 +399,7 @@ card on=emit:open_order
     }
     if (press > 0) fillTint(g, c.ink, 0.035 * press);
     // A fine upper highlight adds depth without a second container or extra layout.
-    if (!hairline && (variant === "raised" || variant === "hero" || variant === "glass") && box.w > 36 && box.h > 10) {
+    if (!hairline && !soft && (variant === "raised" || variant === "hero" || variant === "glass") && box.w > 36 && box.h > 10) {
       g.save();
       g.beginPath();
       g.moveTo(box.x + 16, box.y + 1.5);
@@ -393,7 +413,7 @@ card on=emit:open_order
       // highlight (which drew a short dark line across the top, with gaps at the corners).
       ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.lg);
     }
-    if (variant !== "tinted") {
+    if (variant !== "tinted" && !soft) {
       g.strokeStyle = variant === "hero" ? c.accent : c.line;
       g.lineWidth = 1;
       // Softer perimeter; elevation and spacing separate cards from the canvas.
@@ -588,6 +608,7 @@ export const list: ComponentDef = {
       g.fill();
       return;
     }
+    if (outlineFree(theme)) { fillSoftly(g, theme, theme.colors.raised); return; }
     // Inset (grouped): the rows sit on one raised card, with a card's close shadow and faint wide one.
     g.save();
     g.shadowColor = theme.colors.shadow;
@@ -613,7 +634,7 @@ export const list: ComponentDef = {
       g.fillRect(box.x + x, r.y, box.w - x, 1);
     });
     g.restore();
-    if (box.data?.embeddedInCard) return;
+    if (box.data?.embeddedInCard || (inset && outlineFree(theme))) return;
     ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, inset ? theme.radius.lg : theme.radius.md);
     g.strokeStyle = theme.colors.line;
     g.lineWidth = 1;
@@ -623,6 +644,9 @@ export const list: ComponentDef = {
 
 /** The theme's lists are inset grouped (theme.shapes.lists, the system theme): one raised card, every row at least ITEM_TAP tall. */
 const isInset = (theme: Theme) => theme.shapes?.lists === "inset";
+
+/** In the soft look a row's icon sits on a tile this much larger than it. */
+const TILE_ROOM = 8;
 
 /** Between the title and the detail when they share a line (theme.listInline). */
 const ITEM_INLINE_GAP = 10;
@@ -681,7 +705,8 @@ list-item "Groceries" detail="Food" trailing="$142"
     const pillW = p.has("tone") && trailing ? pillWidth(ctx, trailing, null) : 0;
     const trailingW = trailing ? (pillW || ctx.measure.width(trailing, titleFont)) + 12 : 0;
     const chevronW = p.has("on") ? 20 : 0;
-    const iconW = isIconName(p.str("icon")) ? listIcon + listIconGap : 0;
+    const iconSize = listIcon + (isSoft(t) ? TILE_ROOM : 0);
+    const iconW = isIconName(p.str("icon")) ? iconSize + listIconGap : 0;
     // Icon-only buttons (a remove, an edit) go at the right end, before any chevron; everything else goes under the title.
     const kids = ctx.visibleChildren(box.node);
     let actions = kids.filter((k) => isRowAction(k, ctx)).slice(0, ITEM_ACTIONS);
@@ -701,7 +726,7 @@ list-item "Groceries" detail="Food" trailing="$142"
     const inline = titleW > 0 && titleW + ITEM_INLINE_GAP + ctx.measure.width(p.str("detail"), detailFont) <= textW;
     const title = inline ? [p.text()] : wrapText(p.text(), textW, titleFont, ctx.measure);
     const detail = inline ? [p.str("detail")] : p.has("detail") ? wrapText(p.str("detail"), textW, detailFont, ctx.measure) : [];
-    const data = { title, detail, titleFont, detailFont, titleLH, detailLH, trailing, iconW, pillW, actionsW, padX, top: padY, icon: listIcon, ...(under ? { actionsUnder: true } : {}), ...(inline ? { detailX: titleW + ITEM_INLINE_GAP } : {}) };
+    const data = { title, detail, titleFont, detailFont, titleLH, detailLH, trailing, iconW, pillW, actionsW, padX, top: padY, icon: iconSize, ...(under ? { actionsUnder: true } : {}), ...(inline ? { detailX: titleW + ITEM_INLINE_GAP } : {}) };
     box.data = data;
     let y = box.y + padY + title.length * titleLH + (detail.length && !inline ? 2 + detail.length * detailLH : 0);
     // Elements inside go under the text, lined up with it.
@@ -757,7 +782,17 @@ list-item "Groceries" detail="Food" trailing="$142"
     }
     // A leading icon in the accent, level with the title's first line.
     const name = p.str("icon");
-    if (d.iconW && isIconName(name)) drawIcon(g, name, box.x + d.padX, box.y + d.top + (d.titleLH - d.icon) / 2, d.icon, c.accent);
+    if (d.iconW && isIconName(name) && isSoft(theme)) {
+      // On a tile beside the words, in the middle of a title and its detail line.
+      const words = d.title.length * d.titleLH + (d.detail.length && d.detailX === undefined ? 2 + d.detail.length * d.detailLH : 0);
+      const middle = d.title.length === 1 && d.detail.length < 2 ? words / 2 : d.titleLH / 2;
+      const ix = box.x + d.padX, iy = box.y + d.top + middle - d.icon / 2, glyph = d.icon - 11;
+      const tile = iconTile(theme, name as IconName);
+      ctx.roundRect(ix, iy, d.icon, d.icon, d.icon * 0.27);
+      g.fillStyle = shaded(g, theme, tile.fill, 0, iy, 0, iy + d.icon);
+      g.fill();
+      drawIcon(g, name, ix + (d.icon - glyph) / 2, iy + (d.icon - glyph) / 2, glyph, tile.ink);
+    } else if (d.iconW && isIconName(name)) drawIcon(g, name, box.x + d.padX, box.y + d.top + (d.titleLH - d.icon) / 2, d.icon, c.accent);
     const tx = box.x + d.padX + d.iconW;
     g.textAlign = "left";
     g.textBaseline = "middle";

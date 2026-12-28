@@ -3,6 +3,8 @@
  * new component is checked against the project rules (CLAUDE.md) without
  * anyone writing tests for it first.
  */
+import { buttonTop, iconTile, noticeColors } from "../src/components/soft";
+import { ICON_NAMES } from "../src/icons";
 import { accessibleKey, type AccessibleNode } from "../src/a11y/semantics";
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "../src/component";
@@ -195,6 +197,10 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
       // the muted color, moved toward ink until it reads on the glass. A breadcrumb step is lifted the same way
       // for a page, and each person's avatar is mixed from a series color.
       const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : []), quietOnTrack(theme), ...Object.values(dialogTheme(theme).colors),
+        // The soft look's shades, each worked out from theme colors (src/components/soft.ts).
+        ...[theme.colors.accent, theme.colors.bad].map((c) => buttonTop(theme, c, theme.colors.onAccent)),
+        ...(def.type === "list-item" ? ICON_NAMES.map((n) => iconTile(theme, n).top) : []),
+        ...(def.type === "callout" ? Object.values(noticeColors(theme, theme.colors.accent)) : []),
         ...(def.type === "breadcrumb" ? [quietCrumb(theme)] : []),
         ...(def.type === "avatar" ? ["Ada Lovelace", "Jordan Reyes"].flatMap((n) => Object.values(personColors(theme, n) ?? {})) : [])]);
       const ops = ui.drawOps;

@@ -168,7 +168,8 @@ function finish(theme: Theme, base: Theme["colors"], pale = false): Theme {
   for (const key of ["muted", "accent", "good", "warn", "bad"] as const) {
     for (let t = 0; t <= 1 && !readsOver(scrim, alpha, [colors[key]], pale); t += 0.05) colors[key] = mixColors(base[key], colors.ink, Math.min(1, t + 0.05)) ?? colors.ink;
   }
-  const out: Theme = { ...theme, name: `${theme.name}-over-${pale ? "pale-" : ""}image`, colors };
+  // Its button and surface colors were measured against the photo as they are: no shades between them.
+  const out: Theme = { ...theme, ...(theme.shapes ? { shapes: { ...theme.shapes, depth: "flat" as const } } : {}), name: `${theme.name}-over-${pale ? "pale-" : ""}image`, colors };
   chosen.set(out, alpha);
   return out;
 }

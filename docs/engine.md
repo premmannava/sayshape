@@ -267,12 +267,12 @@ Components never use literal colors or sizes. They read design tokens from the t
 
 - **Font:** the device's own interface font. Each platform shows its own (Segoe UI on Windows, Roboto on Android, and so on); nothing is shipped or fetched.
 - **Surfaces:** a grey grouped page with white cards; in dark, a black page with `#1C1C1E` cards.
-- **Shapes:** continuous corners, pill buttons, native-style switches and segmented controls, and inset grouped lists.
+- **Shapes:** continuous corners, pill buttons, native-style switches and segmented controls, and inset grouped lists. Cards, lists and tables are told from the page by light and a soft shadow, not outlines (unless the page is the same color, or `surfaces: "lines"`); `shapes: { depth: "flat" }` brings the outlines back.
 - **Colors:** bright system colors, darkened only where text needs 4.5:1, or where a chart series needs 3:1 and needs to stay distinct for color-blind viewers.
 
 The blue is split in two. `accentFill` (`#007AFF`) fills what carries no text: switches, checked boxes, sliders, progress bars and a chart's first series. The deeper `accent` (`#0066CC`) carries text, links and labelled buttons, because white on `#007AFF` reads at only 4:1.
 
-`accentFill` is optional in any theme, and without it those fills use the accent. A rebrand that sets only `accent` drops it. The shapes are named traits in `Theme.shapes` (`corners: "continuous"`, `buttons: "pill"`, `controls: "native"`, `lists: "inset"`, `charts: "shaded"`), so a host can take any of them into its own theme with `extendTheme`. A theme without a trait draws as the default themes do.
+`accentFill` is optional in any theme, and without it those fills use the accent. A rebrand that sets only `accent` drops it. The shapes are named traits in `Theme.shapes` (`corners: "continuous"`, `buttons: "pill"`, `controls: "native"`, `lists: "inset"`, `charts: "shaded"`, `depth: "soft"`), so a host can take any of them into its own theme with `extendTheme`. A theme without a trait draws as the default themes do.
 
 A spec's look line (`look mood=bold type=editorial shape=soft density=airy`, [Look](language.md#look)) lays its choices over whatever theme you pass: it scales your spacing, corners, control height and heading sizes, picks a heading face from a fixed list of font stacks that fall back to system faces (or your own mono), and touches only the accent's gradient end and the shadow. It never brings colors of its own, and Windows Contrast Themes still win over it. `look: false` keeps your theme exactly as it is; `sayshape.look` holds the choices in use.
 

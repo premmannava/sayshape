@@ -9,6 +9,7 @@ import { accentFillOf, isDark, isDarkTheme, mixColors, sizesOf, smallControlOf, 
 import { MOTION } from "../design";
 import { detailProp, fillTint, iconBefore, iconProblems, labelLines, onProp, partBox, readsName, runOn, siblingsOf, textWidth, themeFont } from "./util";
 import { drawIcon, isIconName, type IconName } from "../icons";
+import { buttonTop, isSoft, QUIET_FILL } from "./soft";
 import { isOpenableUrl } from "../actions";
 import { fitLines, wrapText } from "../text";
 import { EMAIL } from "../text-checks";
@@ -75,7 +76,7 @@ export const button: ComponentDef = {
   text: { description: "The button label. Leave it out for an icon-only button, with icon= and label=." },
   props: {
     on: { type: "action", description: "What happens when pressed, e.g. inc:count, set:done:true, emit:book. Separate several with ;" },
-    variant: { type: "enum", values: VARIANTS, default: "primary", description: "primary (filled), secondary (outlined) or danger." },
+    variant: { type: "enum", values: VARIANTS, default: "primary", description: "primary (filled), secondary (quiet) or danger." },
     disabled: { type: "condition", description: "Expression; when true the button is greyed out and can't be pressed." },
     icon: iconBefore("label"),
     size: { type: "enum", values: BUTTON_SIZES, default: "md", description: "md or sm (smaller)." },
@@ -144,6 +145,7 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
     // clearly not ready. (Fading the filled button left a pale label on a pale fill.)
     const secondary = variant === "secondary" || disabled;
     const pill = theme.shapes?.buttons === "pill";
+    const soft = isSoft(theme);
     // Micro-scale the painted button only, never its layout or hit region.
     g.save();
     const scale = 1 - pressProgress * 0.018;
@@ -153,12 +155,17 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
     ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, buttonRadius(theme, box.h - 1));
     // A close, crisp shadow lifts the button a hair off the surface; it goes while held down.
     g.save();
-    if (!disabled) {
+    // (Not under a see-through fill, where it would show.)
+    if (!disabled && !(soft && secondary)) {
       g.shadowColor = c.shadow;
       g.shadowBlur = (2 + 4 * hoverProgress) * (1 - pressProgress);
       g.shadowOffsetY = (1 + hoverProgress) * (1 - pressProgress);
     }
-    if (disabled) {
+    if (soft && secondary) {
+      // Quiet: a tint of the ink on whatever it sits on, with no outline.
+      g.fillStyle = c.ink;
+      g.globalAlpha *= disabled ? QUIET_FILL * 0.7 : QUIET_FILL;
+    } else if (disabled) {
       g.fillStyle = c.raised;
       g.fill();
       g.fillStyle = c.ink;
@@ -170,6 +177,12 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
       const finish = g.createLinearGradient(box.x, 0, box.x + box.w, 0);
       finish.addColorStop(0, c.accent);
       finish.addColorStop(1, c.accent2);
+      g.fillStyle = finish;
+    } else if (soft) {
+      // Lit from above, only as far as the label still reads on.
+      const finish = g.createLinearGradient(0, box.y, 0, box.y + box.h);
+      finish.addColorStop(0, buttonTop(theme, color, c.onAccent));
+      finish.addColorStop(1, color);
       g.fillStyle = finish;
     } else if (pill) {
       // A capsule is flat, so its label keeps all of the color's own contrast.
@@ -200,10 +213,12 @@ button icon=trash label="Remove" variant=secondary on=emit:remove`,
     // brightens on a dark one, so it always gains contrast instead of washing out.
     if (secondary) {
       if (hoverProgress || pressProgress) fillTint(g, c.ink, 0.04 * hoverProgress + 0.04 * pressProgress);
-      g.strokeStyle = c.line;
-      g.lineWidth = 1;
-      g.stroke();
-      if (hoverProgress) { g.save(); g.globalAlpha *= 0.22 * hoverProgress; g.strokeStyle = c.ink; g.stroke(); g.restore(); }
+      if (!soft) {
+        g.strokeStyle = c.line;
+        g.lineWidth = 1;
+        g.stroke();
+      }
+      if (hoverProgress && !soft) { g.save(); g.globalAlpha *= 0.22 * hoverProgress; g.strokeStyle = c.ink; g.stroke(); g.restore(); }
     } else if (hoverProgress || pressProgress) fillTint(g, c.ink, 0.12 * hoverProgress + 0.08 * pressProgress);
     const size = buttonSize(p, theme);
     g.font = ctx.font(600, size.text);

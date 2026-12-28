@@ -62,7 +62,8 @@ describe("inset lists (shapes.lists inset)", () => {
       // The card's close shadow and faint wide one: two fills of the one path, both shadowed.
       expect(fills).toHaveLength(2);
       for (const f of fills) expect(f.shadow?.color).toBe(theme.colors.shadow);
-      expect(outlines(ops, theme)).toHaveLength(1);
+      // No line round it: the shadow and its color tell it from the page.
+      expect(outlines(ops, theme)).toHaveLength(0);
     });
   }
 
@@ -76,7 +77,8 @@ describe("inset lists (shapes.lists inset)", () => {
     const { ops, list } = draw(spec, systemLightTheme);
     const seps = separators(ops, systemLightTheme);
     expect(seps).toHaveLength(3);
-    const { listPadX, listIcon, listIconGap } = sizesOf(systemLightTheme);
+    // Icons sit on tiles 8 px larger than they are.
+    const { listPadX, listIconGap } = sizesOf(systemLightTheme), listIcon = sizesOf(systemLightTheme).listIcon + 8;
     const xs = seps.map((s) => s.args[0] as number);
     // Each row's own separator, under it: past the icon under the first two, at the text's padding under the third.
     expect(xs[0]).toBe(list.x + listPadX + listIcon + listIconGap);
