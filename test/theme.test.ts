@@ -115,8 +115,9 @@ describe.each([["light", lightTheme], ["dark", darkTheme], ["system light", syst
   const series = seriesColors(theme);
   const c = theme.colors;
 
-  it("keeps series 1 as the accent (its fill version, where the theme has one)", () => {
-    expect(c.series1).toBe(accentFillOf(theme));
+  it("keeps series 1 as the accent, or as the charts' own first color, which follows a brand's accent", () => {
+    if (theme.shapes?.charts !== "shaded") expect(c.series1).toBe(accentFillOf(theme));
+    expect(extendTheme(theme, { colors: { accent: "#8A1538" } }).colors.series1).toBe("#8A1538");
   });
 
   it("reaches 3:1 against the surface and the raised card", () => {

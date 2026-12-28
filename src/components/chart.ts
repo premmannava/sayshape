@@ -51,7 +51,7 @@ import { bareExpression, isBlank } from "../expr";
 import { slicePath } from "./chart-slice";
 import { ellipsize } from "../text";
 import { isLegendDetail, leftOut, paintLegendRows, pressLegend } from "./pie-hide";
-import { CHART_SIZES, SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf, PHONE_WIDTH } from "../theme";
+import { CHART_SIZES, SERIES_COUNT, seriesColors, sliceColors, type Theme, PHONE_WIDTH } from "../theme";
 import { contrastRatio } from "../contrast";
 import { BARS_PROP, chartTheme, grown, plainTheme, SCALE_PROP } from "../scale";
 import { fitText, ICON_TAP } from "./input";
@@ -61,7 +61,7 @@ import { onProp, themeFont } from "./util";
 import { statSizes } from "./content";
 import { CHART_KINDS, paintSankeyHover, sankeyLinkAt, type SankeyGeometry } from "./chart-kinds";
 import {
-  mutedBar, onFill, barPath, chartData, smoothLineControls, traceLine, baselineGradient, paintEndDot, chartSeries, chartScale, INSET, labelOf, numberAt, FORMATS, paintAxisGrid, paintMessage, paintSlotLabels, paintTitle, slotLabels, labelRows, fieldTitle, fit, flowLegend, header, KINDS, LOCALE, MAX_CHART_ITEMS, paintLegend, paintPremiumBar,
+  mutedBar, onFill, barPath, chartData, smoothLineControls, traceLine, baselineGradient, paintEndDot, shaded, strokeLine, chartSeries, chartScale, INSET, labelOf, numberAt, FORMATS, paintAxisGrid, paintMessage, paintSlotLabels, paintTitle, slotLabels, labelRows, fieldTitle, fit, flowLegend, header, KINDS, LOCALE, MAX_CHART_ITEMS, paintLegend, paintPremiumBar,
   legendValueTexts, plotHeight, shareText, shortText, SWATCH, SWATCH_GAP, tickLabels, valueStyle, valueText, valueTextIn,
   formatter, type ChartData, type ChartGeometry, type ChartSlot, type SeriesData, type Ctx, type Format, type Kind, type LegendItem, type PaintCtx, type PieSlice, type Rect, chartSizes, uprightBar,
 } from "./chart-kit";
@@ -1365,7 +1365,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     // Segments are neutral by default; only hovered slices take the accent.
     const slices = sliceColors(theme);
     // One series draws in the accent, exactly as before series existed.
-    const colorOf = (k: number) => (d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme));
+    const colorOf = (k: number) => (d.series.length > 1 ? palette[k % palette.length]! : seriesColors(ctx.theme)[0]!);
     g.textBaseline = "middle";
 
     paintTitle(ctx, d, ox, oy);
@@ -1430,8 +1430,8 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
     paintBands(ctx, d, ox, oy, reveal);
 
     g.globalAlpha = base;
-    g.fillStyle = accentFillOf(ctx.theme);
-    g.strokeStyle = accentFillOf(ctx.theme);
+    g.fillStyle = seriesColors(ctx.theme)[0]!;
+    g.strokeStyle = seriesColors(ctx.theme)[0]!;
     if (d.kind === "bar") {
       const zero = d.zeroY ?? d.plot.y + d.plot.h;
       const hot = ctx.pointer && ctx.isHovered(box.node)
@@ -1522,7 +1522,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
             g.closePath();
             g.save();
             g.fillStyle = gradient;
-            g.globalAlpha *= 0.2;
+            g.globalAlpha *= 0.34;
             g.fill();
             g.restore();
           }
@@ -1536,8 +1536,8 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
           g.beginPath();
           traceLine(g, run, ox, oy, d.smooth);
           g.strokeStyle = colorOf(k);
-          g.lineWidth = 2.5;
-          g.stroke();
+          g.lineWidth = 2.75;
+          strokeLine(g, theme, colorOf(k));
         }
       });
       // Dots: only at each series' last point (and on a point with no neighbours, which has no
@@ -1584,7 +1584,7 @@ function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
     const on = ctx.tween(box.node, `pie:on:${i}`, hot === i ? 1 : 0, 165), off = ctx.tween(box.node, `pie:off:${i}`, hot >= 0 && hot !== i ? 1 : 0, 165);
     slicePath(g, { cx, cy, r: pie.r + 3 * on, inner: pie.inner ? pie.inner - on : 0, start: s.start, end });
     g.globalAlpha = base * (1 - 0.6 * off);
-    g.fillStyle = palette[s.color % palette.length]!;
+    g.fillStyle = shaded(g, theme, palette[s.color % palette.length]!, cx - pie.r * 0.7, cy - pie.r * 0.7, cx + pie.r * 0.7, cy + pie.r * 0.7);
     g.fill();
   }
   g.globalAlpha = base;
@@ -1710,14 +1710,14 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
     if (s.notes) {
       s.notes.forEach((text, i) => {
         const k = s.noteSeries?.[i];
-        rows.push({ text, color: k === null || k === undefined ? accentFillOf(ctx.theme) : palette[k % palette.length]! });
+        rows.push({ text, color: k === null || k === undefined ? seriesColors(ctx.theme)[0]! : palette[k % palette.length]! });
       });
     }
     else s.values.forEach((v, k) => {
       if (v !== null) {
         rows.push({
           text: (d.series.length > 1 || d.layers?.lines.length ? d.series[k]!.label : "Value") + ": " + precise(v),
-          color: d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme),
+          color: d.series.length > 1 ? palette[k % palette.length]! : seriesColors(ctx.theme)[0]!,
         });
       }
     });
@@ -1741,7 +1741,7 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
       s.points?.forEach((pt, k) => {
         if (!pt) return;
         const markerY = oy + ctx.tween(box.node, `line:${hover.index}:${k}`, pt.y, 440);
-        const color = d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme);
+        const color = d.series.length > 1 ? palette[k % palette.length]! : seriesColors(ctx.theme)[0]!;
         g.beginPath();
         g.arc(ox + pt.x, markerY, 10, 0, Math.PI * 2);
         g.fillStyle = color;
@@ -1754,7 +1754,7 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
         g.fillStyle = c.raised;
         g.fill();
         g.lineWidth = 2.5;
-        g.strokeStyle = d.series.length > 1 ? palette[k % palette.length]! : accentFillOf(ctx.theme);
+        g.strokeStyle = d.series.length > 1 ? palette[k % palette.length]! : seriesColors(ctx.theme)[0]!;
         g.stroke();
       });
     } else if (d.kind === "sankey") {

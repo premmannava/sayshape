@@ -15,10 +15,10 @@
  *   again after it.
  */
 import { easeOut } from "../../ghost";
-import { mixColors, seriesColors, accentFillOf } from "../../theme";
+import { mixColors, seriesColors } from "../../theme";
 import {
   chartScale, chartSeries, flowLegend, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintLegend, paintSlotLabels, plotHeight,
-  preciseText, slotLabels, labelRows, fieldTitle, tickLabels, traceLine, baselineGradient, paintEndDot, type ChartGeometry, type ChartSlot, type Rect,
+  preciseText, slotLabels, labelRows, fieldTitle, tickLabels, traceLine, baselineGradient, paintEndDot, strokeLine, type ChartGeometry, type ChartSlot, type Rect,
 } from "../chart-kit";
 import type { ChartKindDef } from "./types";
 
@@ -122,7 +122,7 @@ export const area: ChartKindDef = {
     const many = a.runs.length > 1;
     const palette = seriesColors(theme);
     // One series draws in the accent, as a line chart does.
-    const colorOf = (k: number) => (many ? palette[k % palette.length]! : accentFillOf(ctx.theme));
+    const colorOf = (k: number) => (many ? palette[k % palette.length]! : palette[0]!);
     const ox = box.x, oy = box.y;
     const base = g.globalAlpha;
     const fade = easeOut(reveal * 2.5);
@@ -173,8 +173,8 @@ export const area: ChartKindDef = {
         g.beginPath();
         traceLine(g, run, ox, oy, d.smooth);
         g.strokeStyle = colorOf(k);
-        g.lineWidth = 2.5;
-        g.stroke();
+        g.lineWidth = 2.75;
+        strokeLine(g, theme, colorOf(k));
       }
     });
     // A dot only at each series' last point, as a line chart has; the hovered point gets its own below.

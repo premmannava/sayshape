@@ -13,7 +13,7 @@ import { currencyOf, currencyOptions, isMoney, type CurrencyCode } from "../curr
 import type { ComponentDef, LayoutContext } from "../component";
 import { fitLines, wrapText, type TextMeasurer } from "../text";
 import { fieldOf, isList, isRecord } from "../data";
-import { CHART_SIZES, type ChartSizes, isDark, isDarkTheme, mixColors, sizesOf, type Theme } from "../theme";
+import { CHART_SIZES, type ChartSizes, isDark, isDarkTheme, mixColors, parseColor, sizesOf, type Theme } from "../theme";
 import type { Value } from "../types";
 import { fillTint, themeFont } from "./util";
 
@@ -498,17 +498,20 @@ export function flowLegend(entries: Array<{ label: string; color: number }>, wid
 export type PaintCtx = Parameters<NonNullable<ComponentDef["paint"]>>[1];
 
 /**
- * Fill the existing bar path in its series color, solid (no gradient), with a
- * soft tint and outline under the pointer. The direction is kept so callers
- * stay unchanged; a solid fill looks the same whichever way the bar grows.
+ * Fill the existing bar path in its series color, shaded along the way it
+ * grows (shaded), with a soft tint and outline under the pointer.
  */
 export function paintPremiumBar(
   ctx: PaintCtx, rect: Rect, color: string,
-  _direction: "up" | "down" | "left" | "right", hover = 0,
+  direction: "up" | "down" | "left" | "right", hover = 0,
 ): void {
   const { g, theme } = ctx;
-  // A solid fill: flat bars read cleaner at chat sizes than a fade toward the surface.
-  g.fillStyle = color;
+  const { x, y } = rect, right = x + rect.w, bottom = y + rect.h;
+  // Brightest at the end that carries the value, never fading toward the page.
+  g.fillStyle = direction === "up" ? shaded(g, theme, color, 0, y, 0, bottom)
+    : direction === "down" ? shaded(g, theme, color, 0, bottom, 0, y)
+    : direction === "right" ? shaded(g, theme, color, right, 0, x, 0)
+    : shaded(g, theme, color, x, 0, right, 0);
   g.fill();
   // Subtle edge definition and hover emphasis, without changing hit geometry.
   if (hover > 0) {
@@ -520,6 +523,40 @@ export function paintPremiumBar(
     g.stroke();
     g.restore();
   }
+}
+
+/** A deeper shade that keeps its color: darker, and a little more saturated so it never turns grey. */
+function deeper(color: string): string | null {
+  const c = parseColor(color);
+  if (!c || c[3] < 1) return null;
+  const grey = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  return "#" + [c[0], c[1], c[2]].map((v) => Math.round(Math.max(0, Math.min(255, (grey + (v - grey) * 1.2) * 0.84))).toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * A fill that eases from a color to a deeper shade of it, between two points,
+ * in themes that shade their charts; else the color itself. It starts a touch
+ * brighter only on dark pages: on light ones that would leave the 3:1 a series color is chosen for.
+ */
+export function shaded(g: CanvasRenderingContext2D, theme: Theme, color: string, x0: number, y0: number, x1: number, y1: number): CanvasGradient | string {
+  if (theme.shapes?.charts !== "shaded" || ![x0, y0, x1, y1].every(Number.isFinite)) return color;
+  const start = isDarkTheme(theme) ? mixColors(color, "#ffffff", 0.1) : color, end = deeper(color);
+  if (!start || !end) return color;
+  const fill = g.createLinearGradient(x0, y0, x1, y1);
+  fill.addColorStop(0, start);
+  fill.addColorStop(1, end);
+  return fill;
+}
+
+/** Stroke the current path as a chart's line: on a dark page, in themes that shade their charts, it gives off a little light. */
+export function strokeLine(g: CanvasRenderingContext2D, theme: Theme, color: string): void {
+  g.save();
+  if (theme.shapes?.charts === "shaded" && isDarkTheme(theme)) {
+    g.shadowColor = color;
+    g.shadowBlur = 22;
+  }
+  g.stroke();
+  g.restore();
 }
 
 export { barPath } from "../corners";
@@ -589,24 +626,32 @@ export function paintAxisGrid(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
   g.font = d.labelFont;
   g.textAlign = "right";
   g.textBaseline = "middle";
-  for (const tk of d.ticks) {
+  // Half the lines say as much with five or more, as long as both ends and 0 keep theirs.
+  const zero = d.ticks.findIndex((tk) => tk.value === 0);
+  const every = d.ticks.length > 4 && d.ticks.length % 2 === 1 && !(zero > 0 && zero % 2) ? 2 : 1;
+  for (const [i, tk] of d.ticks.entries()) {
+    if (i % every) continue;
     const ty = Math.round(oy + tk.y) + 0.5;
     g.beginPath();
     g.moveTo(px, ty);
     g.lineTo(px + pw, ty);
     g.strokeStyle = c.line;
     // Lighter than other lines: the grid is a guide, not part of the data.
-    g.save();
-    g.globalAlpha *= 0.45;
-    g.stroke();
-    g.restore();
+    if (tk.value !== 0) {
+      g.save();
+      g.lineCap = "round";
+      g.lineWidth = 1.5;
+      g.setLineDash([0.01, 7]);
+      g.stroke();
+      g.restore();
+    }
     g.fillStyle = c.muted;
     g.fillText(tk.label, px - theme.space.sm, oy + tk.y);
   }
   // The right axis shares the grid lines: only its numbers are added.
   g.textAlign = "left";
   g.fillStyle = c.muted;
-  for (const tk of d.layers?.right?.ticks ?? []) g.fillText(tk.label, px + pw + theme.space.sm, oy + tk.y);
+  for (const [i, tk] of (d.layers?.right?.ticks ?? []).entries()) if (i % every === 0) g.fillText(tk.label, px + pw + theme.space.sm, oy + tk.y);
   if (d.zeroY !== null) {
     const zy = Math.round(oy + d.zeroY) + 0.5;
     g.beginPath();
