@@ -15,9 +15,10 @@ import { liftUntil } from "../contrast";
 import { MOTION } from "../design";
 import { isFillName } from "../fills";
 import { GLASS_BLUR } from "../glass";
+import { colorAt as at } from "../glass-panel";
 import { pageOf } from "../palettes";
 import { isForcedColors, SCRIM_CONTRAST } from "../scrim";
-import { isDark, isDarkTheme, mixColors, parseColor, type Theme } from "../theme";
+import { isDark, isDarkTheme, mixColors, type Theme } from "../theme";
 import type { Box, Rect, SayShapeNode } from "../types";
 import { fillTint } from "./util";
 
@@ -31,12 +32,6 @@ const TRAIL_MS = 360;
 /** A capsule's corner radius at this height, or the theme's own small corners in a sharp look. */
 export function capsuleRadius(theme: Theme, h: number): number {
   return theme.radius.md <= SHARP_RADIUS ? Math.min(theme.radius.md, h / 2) : h / 2;
-}
-
-/** The color at an opacity, for a gradient's stops. */
-function at(color: string, alpha: number): string {
-  const c = parseColor(color);
-  return c ? `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3] * alpha})` : color;
 }
 
 /** Whether a photo or a gradient is behind an element, so there is something to blur. */

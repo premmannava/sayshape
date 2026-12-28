@@ -1,3 +1,5 @@
+import { popupTheme } from "../src/glass";
+import { mixColors, parseColor } from "../src/theme";
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
 import { chosenText, MAX_SELECT_OPTIONS, optionKey, selectOptions, VISIBLE_OPTIONS } from "../src/components/select";
@@ -422,13 +424,16 @@ describe("themes", () => {
     ui.tab();
     ui.key("ArrowDown");
     const c = theme.colors;
-    const allowed = new Set(Object.values(c));
-    for (const o of ui.drawOps) expect(allowed.has(o.op.startsWith("fill") ? o.fillStyle : o.strokeStyle), `${o.op}`).toBe(true);
+    // The panel's own colors are the theme's, lifted where they must read on glass; a gradient's stop may be one at an opacity.
+    const inside = popupTheme(theme).colors;
+    const allowed = new Set([...Object.values(c), ...Object.values(inside), mixColors(c.control, c.ink, 0.3)!]);
+    const known = (color: string) => allowed.has(color) || [...allowed].some((a) => { const p = parseColor(a); return !!p && color.startsWith(`rgba(${p[0]}, ${p[1]}, ${p[2]}, `); });
+    for (const o of ui.drawOps) expect(known(o.op.startsWith("fill") ? o.fillStyle : o.strokeStyle), `${o.op}`).toBe(true);
     // The panel, the highlight and the chosen option's check mark.
-    expect(ui.drawOps.some((o) => o.op === "fill" && o.fillStyle === c.surface)).toBe(true);
-    expect(ui.drawOps.some((o) => o.op === "fill" && o.fillStyle === c.accent && o.globalAlpha < 1)).toBe(true);
-    expect(ui.drawOps.filter((o) => o.op === "stroke" && o.strokeStyle === c.accent).length).toBeGreaterThan(0);
-    expect(ui.drawOps.find((o) => o.op === "fillText" && o.args[0] === "Legal")!.fillStyle).toBe(c.muted);
+    expect(ui.drawOps.some((o) => o.op === "fill" && o.fillStyle === c.raised)).toBe(true);
+    expect(ui.drawOps.some((o) => o.op === "fill" && o.fillStyle === inside.accent && o.globalAlpha < 1)).toBe(true);
+    expect(ui.drawOps.filter((o) => o.op === "stroke" && o.strokeStyle === inside.accent).length).toBeGreaterThan(0);
+    expect(ui.drawOps.find((o) => o.op === "fillText" && o.args[0] === "Legal")!.fillStyle).toBe(inside.muted);
   });
 });
 

@@ -46,14 +46,13 @@ describe("notify:", () => {
     expect(ui.text().filter((t) => t.startsWith("Added"))).toEqual(["Added 2; thanks"]);
   });
 
-  it("uses theme colors, inverted, and wraps long messages to at most three lines", () => {
+  it("uses theme colors, ink on a raised panel, and wraps long messages to at most three lines", () => {
     const ui = render(`button "Go" on="notify:'${"word ".repeat(80)}'"\n`, { width: 360 });
     ui.press("button");
     const ops = ui.drawOps;
-    // The button's own label is white too in the light theme, so leave it out.
-    const toastText = ops.filter((d) => d.op === "fillText" && d.fillStyle === lightTheme.colors.surface && d.args[0] !== "Go");
+    const toastText = ops.filter((d) => d.op === "fillText" && d.fillStyle === lightTheme.colors.ink);
     expect(toastText.length).toBe(3);
-    expect(ops.some((d) => d.op === "fill" && d.fillStyle === lightTheme.colors.ink)).toBe(true);
+    expect(ops.some((d) => d.op === "fill" && d.fillStyle === lightTheme.colors.raised && d.shadow)).toBe(true);
   });
 
   it("can be shown by the host", () => {

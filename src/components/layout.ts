@@ -822,30 +822,41 @@ accordion "Shipping" bind=shipping
     const open = !!p.bound();
     const t = ctx.theme;
     const font = themeFont(t, 600, t.text.body);
-    const lines = wrapText(p.text(), Math.max(40, box.w - 32), font, ctx.measure);
+    const pad = t.space.md;
+    const room = Math.max(40, box.w - 32 - pad * 2);
+    const lines = wrapText(p.text(), room, font, ctx.measure);
     const lh = Math.round(t.text.body * 1.35);
-    const detail = p.has("detail") ? fitLines(p.str("detail"), Math.max(40, box.w - 32), themeFont(t, 400, 13), ctx.measure, 2) : [];
+    const detail = p.has("detail") ? fitLines(p.str("detail"), room, themeFont(t, 400, 13), ctx.measure, 2) : [];
     // The theme's header height is the least it gets: a title and detail with their room around them can be taller.
     const headerH = Math.max(sizesOf(t).accordionHeader, lines.length * lh + detail.length * ACCORDION_DETAIL_LH + 24);
-    box.data = { lines, font, lh, headerH, open, detail };
-    if (!open) { box.h = headerH; return; }
+    // It slides open and shut: what's inside is laid out whole and shown as far as it has opened.
+    const shown = ctx.tween?.(box.node, "accordion:open", open ? 1 : 0) ?? (open ? 1 : 0);
+    box.data = { lines, font, lh, headerH, shown, detail, pad };
+    if (shown <= 0) { box.h = headerH; return; }
     const gap = Math.max(0, p.num("gap", 10));
     let y = box.y + headerH;
     ctx.visibleChildren(box.node).forEach((k, i) => {
       if (i) y += gap;
-      const kb = ctx.layout(k, box.x, y, box.w);
+      const kb = ctx.layout(k, box.x + pad, y, Math.max(0, box.w - pad * 2));
       box.children.push(kb);
       y += kb.h;
     });
-    box.h = y - box.y + (box.children.length ? 14 : 0);
+    box.h = headerH + (y - box.y - headerH + (box.children.length ? pad : 0)) * shown;
   },
+  clipChildren: (box) => ((box.data as { shown: number }).shown < 1 ? { x: box.x, y: box.y, w: box.w, h: box.h } : null),
   paint(box, ctx) {
     const { g, theme } = ctx;
     const c = theme.colors;
-    const d = box.data as { lines: string[]; font: string; lh: number; headerH: number; open: boolean; detail: string[] };
+    const d = box.data as { lines: string[]; font: string; lh: number; headerH: number; shown: number; detail: string[]; pad: number };
     const header = partBox(box, box.x, box.y, box.w, d.headerH);
+    // Each section is a soft panel of its own, only outlined where surfaces are hairlines.
+    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.md);
+    if (theme.surfaces !== "lines") { g.fillStyle = c.raised; g.fill(); }
+    g.strokeStyle = c.line;
+    g.lineWidth = 1;
+    g.stroke();
     if (ctx.isHovered(box.node, "header")) {
-      ctx.roundRect(header.x - 6, header.y + 2, header.w + 12, header.h - 4, theme.radius.sm);
+      ctx.roundRect(header.x + 3, header.y + 3, header.w - 6, header.h - 6, Math.max(2, theme.radius.md - 3));
       fillTint(g, c.ink, 0.035);
     }
     g.font = d.font;
@@ -855,16 +866,19 @@ accordion "Shipping" bind=shipping
     // The title and its detail line are centred in the header together.
     const textH = d.lines.length * d.lh + d.detail.length * ACCORDION_DETAIL_LH;
     const top = box.y + (d.headerH - textH) / 2;
-    d.lines.forEach((l, i) => g.fillText(l, box.x, top + d.lh * i + d.lh / 2));
+    d.lines.forEach((l, i) => g.fillText(l, box.x + d.pad, top + d.lh * i + d.lh / 2));
     if (d.detail.length) {
       g.font = ctx.font(400, 13);
       g.fillStyle = c.muted;
-      d.detail.forEach((l, i) => g.fillText(l, box.x, top + d.lines.length * d.lh + ACCORDION_DETAIL_LH * i + ACCORDION_DETAIL_LH / 2));
+      d.detail.forEach((l, i) => g.fillText(l, box.x + d.pad, top + d.lines.length * d.lh + ACCORDION_DETAIL_LH * i + ACCORDION_DETAIL_LH / 2));
     }
-    chevron(g, box.x + box.w - 10, box.y + d.headerH / 2, 10, d.open ? "up" : "down", c.muted);
-    g.fillStyle = c.line;
-    g.fillRect(box.x, box.y + box.h - 1, box.w, 1);
-    ctx.addHit(header, { detail: "header" });
+    // The arrow turns over as it opens.
+    g.save();
+    g.translate(box.x + box.w - d.pad - 5, box.y + d.headerH / 2);
+    g.rotate(Math.PI * d.shown);
+    chevron(g, 0, 0, 10, "down", c.muted);
+    g.restore();
+    ctx.addHit(header, { detail: "header", ringRadius: theme.radius.md });
   },
   press(ctx) {
     const key = ctx.props(ctx.target.node).raw("bind");

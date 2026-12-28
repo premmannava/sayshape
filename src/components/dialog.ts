@@ -15,6 +15,8 @@
  *       button "Delete" variant=danger on="emit:delete;set:confirm:false"
  */
 import type { ComponentDef, LayoutContext, PressContext } from "../component";
+import { DIALOG_TINT, dialogTheme, GLASS_BLUR } from "../glass";
+import { paintGlassPanel } from "../glass-panel";
 import { drawIcon } from "../icons";
 import { wrapText } from "../text";
 import type { Box, SayShapeNode } from "../types";
@@ -63,6 +65,7 @@ dialog "Delete order NW-2041?" bind=confirm size=sm
   row
     button "Cancel" variant=secondary on=set:confirm:false
     button "Delete" variant=danger on="emit:delete;set:confirm:false"`,
+  theme: dialogTheme,
   overlay: {
     open: (node, ctx) => ctx.props(node).bound() === true,
     width: dialogWidth,
@@ -93,19 +96,8 @@ dialog "Delete order NW-2041?" bind=confirm size=sm
     if (!d) return;
     const { g, theme } = ctx;
     const c = theme.colors;
-    // A raised panel with a wide soft shadow, like the popups.
-    g.save();
-    ctx.roundRect(box.x, box.y, box.w, box.h, theme.radius.lg);
-    g.shadowColor = c.shadow;
-    g.shadowBlur = 32;
-    g.shadowOffsetY = 12;
-    g.fillStyle = c.raised;
-    g.fill();
-    g.restore();
-    ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.lg);
-    g.strokeStyle = c.line;
-    g.lineWidth = 1;
-    g.stroke();
+    // Glass, like the popups, but less clear: a dialog holds more to read.
+    paintGlassPanel(g, theme, box, theme.radius.lg, { shadow: 36, least: DIALOG_TINT, reduced: !!ctx.reducedTransparency, blur: (path) => !!ctx.backdrop?.(box, path, GLASS_BLUR) });
     g.font = themeFont(theme, 600, theme.text.title);
     g.fillStyle = c.ink;
     g.textAlign = "left";

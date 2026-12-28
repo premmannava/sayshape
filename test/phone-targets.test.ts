@@ -4,6 +4,7 @@
  * neighbours are close (never under 40 in a form), and no grown region
  * covers what another control draws. On a desktop, regions are what's drawn.
  */
+import { contrastRatio } from "../src/contrast";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "./teal";
 import { SayShape } from "../src/engine";
@@ -216,37 +217,45 @@ function strokesOf(paint: (g: CanvasRenderingContext2D) => void): Array<{ op: st
     save() { stack.push({ ...s }); },
     restore() { s = stack.pop() ?? s; },
     fill() { out.push({ op: "fill", color: s.fillStyle, width: 0, alpha: s.globalAlpha }); },
-    stroke() { out.push({ op: "stroke", color: s.strokeStyle, width: s.lineWidth, alpha: s.globalAlpha }); },
+    beginPath() {}, moveTo() {}, lineTo() {},
+    // A gradient stands for its first stop: for a field, the bottom edge.
+    createLinearGradient() { return { first: "", addColorStop(_: number, c: string) { this.first ||= c; } }; },
+    stroke() { out.push({ op: "stroke", color: typeof s.strokeStyle === "string" ? s.strokeStyle : (s.strokeStyle as { first: string }).first, width: s.lineWidth, alpha: s.globalAlpha }); },
   };
   paint(g as unknown as CanvasRenderingContext2D);
   return out;
 }
 
+const FIELD = { x: 0, y: 0, w: 200, h: 36 };
 describe("Hairline fields (paintField on lines surfaces)", () => {
   const chat = render(`state a=""\ninput "Name" bind=a`, { width: 1024, context: "chat" }).sayshape.theme;
   const host = render(`state a=""\ninput "Name" bind=a`, { width: 1024 }).sayshape.theme;
 
-  it("in a chat: no fill, a 1 px outline in exactly the control color at rest", () => {
+  it("in a chat: a soft tint, and a 1 px edge in exactly the control color along the bottom at rest", () => {
     expect(chat.surfaces).toBe("lines");
-    expect(strokesOf((g) => paintField(g, chat, 0, 0))).toEqual([{ op: "stroke", color: chat.colors.control, width: 1, alpha: 1 }]);
+    expect(strokesOf((g) => paintField(g, chat, FIELD, 0, 0))).toEqual([
+      { op: "fill", color: chat.colors.ink, width: 0, alpha: expect.closeTo(0.045, 3) },
+      { op: "stroke", color: chat.colors.control, width: 1, alpha: 1 },
+    ]);
+    // What marks the field holds 3:1 against the page (WCAG 1.4.11).
+    expect(contrastRatio(chat.colors.control, chat.colors.surface)!).toBeGreaterThanOrEqual(3);
   });
 
   it("firms the outline toward ink under the pointer", () => {
-    const [hover] = strokesOf((g) => paintField(g, chat, 0, 1));
+    const hover = strokesOf((g) => paintField(g, chat, FIELD, 0, 1)).find((o) => o.op === "stroke");
     expect(hover!.color).not.toBe(chat.colors.control);
     expect(hover!.width).toBe(1);
   });
 
   it("shows focus as a 2 px accent outline, with no halo", () => {
-    const ops = strokesOf((g) => paintField(g, chat, 1, 0));
-    expect(ops.filter((o) => o.op === "fill")).toEqual([]);
+    const ops = strokesOf((g) => paintField(g, chat, FIELD, 1, 0));
     expect(ops.filter((o) => o.color === chat.colors.accent).map((o) => o.width)).toEqual([2]);
   });
 
-  it("on a default host keeps its fill, and the soft halo in focus", () => {
+  it("on a default host has the same soft tint, and the soft halo in focus", () => {
     expect(host.surfaces).toBeUndefined();
-    const ops = strokesOf((g) => paintField(g, host, 1, 0));
-    expect(ops[0]).toEqual({ op: "fill", color: host.colors.surface, width: 0, alpha: 1 });
+    const ops = strokesOf((g) => paintField(g, host, FIELD, 1, 0));
+    expect(ops[0]).toEqual({ op: "fill", color: host.colors.ink, width: 0, alpha: expect.closeTo(0.045, 3) });
     expect(ops.filter((o) => o.color === host.colors.accent).map((o) => o.width)).toEqual([6, 1.35]);
   });
 

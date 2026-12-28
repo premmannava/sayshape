@@ -1,6 +1,8 @@
 import type { ComponentDef, LayoutContext, PaintContext, PropReader } from "../component";
 import type { TextMeasurer } from "../text";
-import { accentFillOf, sizesOf, type Theme } from "../theme";
+import { liftUntil } from "../contrast";
+import { isForcedColors, SCRIM_CONTRAST } from "../scrim";
+import { accentFillOf, isDark, mixColors, parseColor, seriesColors, sizesOf, type Theme } from "../theme";
 import type { Box, Rect, SayShapeNode, Value } from "../types";
 import { isList, isRecord } from "../data";
 import { checkSyntax, evaluate, formatValue, identifiers, splitTemplate } from "../expr";
@@ -970,6 +972,40 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
+/** Hues from olive to teal read as green, which a person's color never is. */
+const GREEN_FROM = 60, GREEN_TO = 200;
+
+function isGreen(color: string): boolean {
+  const c = parseColor(color);
+  if (!c) return false;
+  const [r, g, b] = c;
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (!d) return false;
+  const hue = 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  return hue >= GREEN_FROM && hue <= GREEN_TO;
+}
+
+/** FNV-1a: the same name gets the same color on every frame, screen and visit. */
+function hashOf(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * A person's own soft circle and the initials on it, from the theme's series
+ * colors. Null where there's no color to work with: forced colors, or theme
+ * colors that can't be mixed.
+ */
+export function personColors(theme: Theme, name: string): { fill: string; text: string } | null {
+  if (isForcedColors(theme)) return null;
+  const hues = seriesColors(theme).filter((color) => !isGreen(color));
+  const hue = hues[hashOf(name.trim()) % hues.length];
+  if (!hue) return null;
+  const fill = mixColors(theme.colors.raised, hue, isDark(theme.colors.raised) ? 0.28 : 0.18);
+  return fill ? { fill, text: liftUntil(hue, theme.colors.ink, [fill], SCRIM_CONTRAST) } : null;
+}
+
 export const avatar: ComponentDef = {
   type: "avatar",
   category: "content",
@@ -1012,14 +1048,15 @@ row justify=start align=top
     const p = ctx.props(box.node);
     const { g, theme } = ctx;
     const d = AVATAR_SIZES[p.oneOf("size", AVATAR_SIZE_NAMES, "md")];
-    const color = toneColor(theme, p.oneOf("tone", AVATAR_TONES, "accent"));
+    // Asked for a tone, the circle is that role's; otherwise the person's own color.
+    const own = p.has("tone") ? null : personColors(theme, p.text());
     const cy = box.y + box.h / 2;
     g.beginPath();
     g.arc(box.x + d / 2, cy, d / 2, 0, Math.PI * 2);
-    g.fillStyle = color;
+    g.fillStyle = own?.fill ?? toneColor(theme, p.oneOf("tone", AVATAR_TONES, "accent"));
     g.fill();
     g.font = ctx.font(700, Math.round(d * 0.38));
-    g.fillStyle = theme.colors.onAccent;
+    g.fillStyle = own?.text ?? theme.colors.onAccent;
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(initials(p.text()), box.x + d / 2, cy + 1);

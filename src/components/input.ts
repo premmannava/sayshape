@@ -1,6 +1,9 @@
 import { toNumber } from "../data";
 import type { ComponentDef, LayoutContext, PaintContext, PropReader } from "../component";
-import type { Box, SayShapeNode } from "../types";
+import type { Box, Rect, SayShapeNode } from "../types";
+import { colorAt } from "../glass-panel";
+import { isForcedColors } from "../scrim";
+import { paintGlassBubble } from "./glass-pill";
 import { INPUT_KINDS, valueStamp } from "../editor";
 import { accentFillOf, isDark, isDarkTheme, mixColors, sizesOf, smallControlOf, type Theme } from "../theme";
 import { MOTION } from "../design";
@@ -528,6 +531,9 @@ function paintIosSwitch(ctx: PaintContext, box: Box, t: { tx: number; ty: number
   }
 }
 
+/** A radio's card: the room at its sides, the mark's radius, and where its label starts. */
+const RADIO_PAD = 14, RADIO_R = 10, RADIO_TEXT_X = RADIO_PAD + RADIO_R * 2 + 10;
+
 export const radio: ComponentDef = {
   type: "radio",
   category: "input",
@@ -548,41 +554,69 @@ radio "Large" bind=size value=l`,
     return { role: "radio", name: p.text(), checked: p.bound() === (p.value("value") ?? ""), group: { key: `radio:${p.raw("bind") ?? ""}`, role: "radiogroup" } };
   },
   layout(box, ctx) {
-    const l = labelLines(ctx, ctx.props(box.node).text(), box.w - 30, 3);
+    const l = labelLines(ctx, ctx.props(box.node).text(), box.w - RADIO_TEXT_X - RADIO_PAD, 3);
     box.data = l;
-    box.h = Math.max(26, l.lines.length * l.lh + 6);
+    box.h = Math.max(ctx.theme.control.height + 4, l.lines.length * l.lh + 20);
   },
-  minWidth: (node, ctx) => 30 + Math.min(100, textWidth(ctx, ctx.props(node).text(), 400, ctx.theme.text.body)),
+  minWidth: (node, ctx) => RADIO_TEXT_X + RADIO_PAD + Math.min(100, textWidth(ctx, ctx.props(node).text(), 400, ctx.theme.text.body)),
   paint(box, ctx) {
     const p = ctx.props(box.node);
     const { g, theme } = ctx;
     const c = theme.colors;
     const chosen = p.bound() === (p.value("value") ?? "");
     const progress = ctx.tween(box.node, "radio:selected", chosen ? 1 : 0, MOTION.selection);
-    const cx = box.x + 9.5, cy = box.y + 13;
-    g.beginPath();
-    g.arc(cx, cy, 9, 0, Math.PI * 2);
-    g.fillStyle = c.surface;
-    g.fill();
-    g.save();
-    const strong = chosen || ctx.isHovered(box.node);
-    // Chosen, the ring is part of the filled control, so it matches the dot; hover alone keeps the accent.
-    g.strokeStyle = chosen ? accentFillOf(theme) : strong ? c.accent : c.control;
-    g.lineWidth = chosen ? 1.75 : 1.25;
+    const fill = accentFillOf(theme);
+    // A card the whole width can press: outlined in the accent, with a tick, when it's chosen.
+    const edge = (inset: number) => ctx.roundRect(box.x + inset, box.y + inset, box.w - inset * 2, box.h - inset * 2, Math.max(0, theme.radius.md - inset));
+    edge(0.5);
+    if (theme.surfaces !== "lines") { g.fillStyle = c.raised; g.fill(); }
+    if (progress > 0) fillTint(g, fill, 0.07 * progress);
+    if (!chosen && ctx.isHovered(box.node)) fillTint(g, c.ink, 0.035);
+    g.strokeStyle = c.line;
+    g.lineWidth = 1;
     g.stroke();
-    g.restore();
+    if (progress > 0) {
+      g.save();
+      g.globalAlpha *= progress;
+      edge(1);
+      g.strokeStyle = fill;
+      g.lineWidth = 2;
+      g.stroke();
+      g.restore();
+    }
+    const cx = box.x + RADIO_PAD + RADIO_R, cy = box.y + box.h / 2;
+    // Not chosen, its circle is in the control color: that holds 3:1, which the card's hairline doesn't.
+    g.beginPath();
+    g.arc(cx, cy, RADIO_R - 0.75, 0, Math.PI * 2);
+    g.strokeStyle = chosen ? fill : c.control;
+    g.lineWidth = 1.5;
+    g.stroke();
     if (progress > 0.02) {
       g.beginPath();
-      g.arc(cx, cy, 4 * progress, 0, Math.PI * 2);
-      g.fillStyle = accentFillOf(theme);
+      g.arc(cx, cy, RADIO_R * progress, 0, Math.PI * 2);
+      g.fillStyle = fill;
       g.fill();
+      g.save();
+      g.globalAlpha *= progress;
+      g.beginPath();
+      g.moveTo(cx - 4.2, cy + 0.3);
+      g.lineTo(cx - 1.2, cy + 3.3);
+      g.lineTo(cx + 4.4, cy - 3.2);
+      g.strokeStyle = c.onAccent;
+      g.lineWidth = 2;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      g.stroke();
+      g.restore();
     }
-    g.font = ctx.font(400, theme.text.body);
+    g.font = ctx.font(chosen ? 600 : 400, theme.text.body);
     g.fillStyle = c.ink;
     g.textAlign = "left";
     g.textBaseline = "middle";
     const l = box.data as { lines: string[]; lh: number };
-    l.lines.forEach((line, i) => g.fillText(line, box.x + 30, cy + 1 + i * l.lh));
+    // Measured at the regular weight, so the chosen one's heavier words are cut to the room rather than run past it.
+    const room = box.w - RADIO_TEXT_X - RADIO_PAD;
+    l.lines.forEach((line, i) => g.fillText(fitText(g, line, room), box.x + RADIO_TEXT_X, cy + 1 + (i - (l.lines.length - 1) / 2) * l.lh));
     ctx.addHit(box);
   },
   press(ctx) {
@@ -593,6 +627,29 @@ radio "Large" bind=size value=l`,
     runOn(ctx);
   },
 };
+
+/** The number between a stepper's buttons: a new one rolls in from below as it goes up, from above as it goes down. */
+function paintRolling(box: Box, ctx: PaintContext, value: number, x: number, top: number, h: number): void {
+  const { g } = ctx;
+  const words = (n: number) => fitText(g, String(Math.round(n * 1000) / 1000), VALUE_W - 6);
+  const v = ctx.view(box.node), cx = x + VALUE_W / 2, cy = top + h / 2 + 1;
+  if (v.shown === undefined) v.shown = value;
+  if (v.shown !== value) { v.was = v.shown; v.shown = value; v.rolls = (v.rolls ?? 0) + 1; }
+  const rolls = v.rolls ?? 0;
+  const left = rolls - ctx.tween(box.node, "stepper:roll", rolls, MOTION.navigation);
+  if (left <= 0.001 || v.was === undefined) { g.fillText(words(value), cx, cy); return; }
+  const p = Math.min(1, left), dir = value > v.was ? 1 : -1, dy = h * 0.6;
+  g.save();
+  g.beginPath();
+  g.rect(x, top, VALUE_W, h);
+  g.clip();
+  const alpha = g.globalAlpha;
+  g.globalAlpha = alpha * p;
+  g.fillText(words(v.was), cx, cy - dir * dy * (1 - p));
+  g.globalAlpha = alpha * (1 - p);
+  g.fillText(words(value), cx, cy + dir * dy * p);
+  g.restore();
+}
 
 const STEP_W = 42, VALUE_W = 52, STEPPER_W = STEP_W * 2 + VALUE_W;
 
@@ -713,18 +770,6 @@ stepper "Quantity" bind=qty min=1 max=10`,
       const first = d.stacked ? box.y + d.lh / 2 + 1 : box.y + Math.max(d.lines.length * d.lh, h) / 2 - ((d.lines.length - 1) * d.lh) / 2 + 1;
       d.lines.forEach((line, i) => g.fillText(line, box.x, first + i * d.lh));
     }
-    ctx.roundRect(x0 + 0.5, top + 0.5, total - 1, h - 1, theme.radius.md);
-    g.fillStyle = c.surface;
-    g.fill();
-    g.strokeStyle = c.line;
-    g.lineWidth = 1;
-    g.stroke();
-    g.save();
-    g.globalAlpha *= 0.7;
-    g.fillStyle = c.line;
-    g.fillRect(x0 + STEP_W, top + 10, 1, h - 20);
-    g.fillRect(x0 + STEP_W + VALUE_W, top + 10, 1, h - 20);
-    g.restore();
     const parts = [
       { name: "dec", x: x0, enabled: value - 1e-9 > min, sign: "−" },
       { name: "inc", x: x0 + STEP_W + VALUE_W, enabled: value + 1e-9 < max, sign: "+" },
@@ -733,10 +778,12 @@ stepper "Quantity" bind=qty min=1 max=10`,
     g.textBaseline = "middle";
     for (const part of parts) {
       const pb = partBox(box, part.x, top, STEP_W, h);
-      if (part.enabled && ctx.isHovered(box.node, part.name)) {
-        ctx.roundRect(pb.x + 4, pb.y + 4, pb.w - 8, pb.h - 8, theme.radius.sm);
-        fillTint(g, c.ink, 0.06);
-      }
+      // A round button, a little smaller while it's held.
+      const held = ctx.tween(box.node, `stepper:press:${part.name}`, part.enabled && ctx.isPressed(box.node, part.name) ? 1 : 0, MOTION.press);
+      const over = part.enabled && ctx.isHovered(box.node, part.name);
+      g.beginPath();
+      g.arc(pb.x + STEP_W / 2, top + h / 2, Math.min(h, STEP_W) / 2 - 2 - 1.5 * held, 0, Math.PI * 2);
+      fillTint(g, c.ink, part.enabled ? 0.08 + (over ? 0.04 : 0) + 0.05 * held : 0.04);
       g.save();
       if (!part.enabled) g.globalAlpha *= 0.35;
       g.font = ctx.font(400, 18);
@@ -747,7 +794,7 @@ stepper "Quantity" bind=qty min=1 max=10`,
     }
     g.font = ctx.font(600, theme.text.body);
     g.fillStyle = c.ink;
-    g.fillText(fitText(g, String(Math.round(value * 1000) / 1000), VALUE_W - 6), x0 + STEP_W + VALUE_W / 2, top + h / 2 + 1);
+    paintRolling(box, ctx, value, x0 + STEP_W, top, h);
   },
   press(ctx) {
     const p = ctx.props(ctx.target.node);
@@ -900,7 +947,8 @@ export const link: ComponentDef = {
   },
 };
 
-const THUMB_R = 9, TRACK_H = 4, SLIDER_AREA = 32;
+/** The handle is a capsule KNOB_W wide; THUMB_R, half of it, keeps it inside the track's ends. */
+const KNOB_W = 30, KNOB_H = 22, THUMB_R = KNOB_W / 2, TRACK_H = 8, SLIDER_AREA = 32;
 
 /** A slider's range and current value, read the same way when painting, dragging and on keys. */
 function sliderState(p: PropReader) {
@@ -974,26 +1022,54 @@ slider "Up to \${maxPrice}" bind=maxPrice min=20 max=300 step=10`,
     const fill = accentFillOf(theme);
     g.fillStyle = fill;
     g.fill();
-    const active = ctx.tween(box.node, "slider:active", ctx.isPressed(box.node) || ctx.isHovered(box.node) ? 1 : 0, MOTION.hover);
-    if (active > 0) {
-      g.beginPath();
-      g.arc(cx, cy, THUMB_R + 5 * active, 0, Math.PI * 2);
-      fillTint(g, fill, 0.16 * active);
+    // The handle is solid at rest. Held, it swells and turns to clear glass, so the track shows through it.
+    const held = ctx.tween(box.node, "slider:active", ctx.isPressed(box.node) ? 1 : 0, MOTION.hover);
+    const kw = KNOB_W + 6 * held, kh = KNOB_H + 5 * held;
+    const knob = { x: Math.min(box.x + box.w - kw + 2, Math.max(box.x - 2, cx - kw / 2)), y: cy - kh / 2, w: kw, h: kh };
+    if (held > 0) paintGlassBubble(ctx, knob, false);
+    if (held < 1) {
+      g.save();
+      g.globalAlpha *= 1 - held;
+      for (const [blur, offsetY] of [[8, 2], [1, 0.5]] as const) {
+        ctx.roundRect(knob.x, knob.y, kw, kh, kh / 2);
+        g.save();
+        g.shadowColor = c.shadow;
+        g.shadowBlur = blur;
+        g.shadowOffsetY = offsetY;
+        g.fillStyle = isDarkTheme(theme) ? c.ink : c.raised;
+        g.fill();
+        g.restore();
+      }
+      // A thin edge in the control color holds 3:1 where the handle sits on a page as light as it is.
+      ctx.roundRect(knob.x + 0.5, knob.y + 0.5, kw - 1, kh - 1, kh / 2);
+      g.strokeStyle = c.control;
+      g.lineWidth = 0.75;
+      g.stroke();
+      g.restore();
     }
-    // A light knob with a close shadow and an accent rim, like the switch's.
-    g.beginPath();
-    g.arc(cx, cy, THUMB_R, 0, Math.PI * 2);
-    g.save();
-    g.shadowColor = c.shadow;
-    g.shadowBlur = 4;
-    g.shadowOffsetY = 1;
-    g.fillStyle = isDarkTheme(theme) ? c.ink : c.surface;
-    g.fill();
-    g.restore();
-    g.strokeStyle = fill;
-    g.lineWidth = 1.5;
-    g.stroke();
     ctx.addHit(area, { detail: "track" });
+  },
+  // While it's held, the value shows above the finger, unless the label already says it.
+  paintOver(box, ctx) {
+    const p = ctx.props(box.node), key = p.raw("bind");
+    if (!ctx.isPressed(box.node) || !key || labelShows(p.template(), key)) return;
+    const { g, theme } = ctx, c = theme.colors;
+    const { min, max, value } = sliderState(p);
+    const l = box.data as { lines: string[]; lh: number };
+    const y = box.y + (l.lines.length ? l.lines.length * l.lh + 4 : 0);
+    const { left, width } = travel(box);
+    const cx = left + (max > min ? (value - min) / (max - min) : 0) * width;
+    const text = String(Math.round(value * 1000) / 1000);
+    g.font = ctx.font(600, 13);
+    const w = Math.max(32, g.measureText(text).width + 18), h = 24;
+    const x = Math.min(box.x + box.w - w, Math.max(box.x, cx - w / 2)), top = Math.max(0, y - h + 1);
+    ctx.roundRect(x, top, w, h, h / 2);
+    g.fillStyle = c.ink;
+    g.fill();
+    g.fillStyle = c.surface;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, x + w / 2, top + h / 2 + 1);
   },
   cursor: () => "grab",
   drag(ctx) {
@@ -1028,44 +1104,42 @@ slider "Up to \${maxPrice}" bind=maxPrice min=20 max=300 step=10`,
  * Fill and outline a field whose path is current, so input, select and date-picker look the same.
  * The accent marks where the keyboard is (Tab), never a press: a field pressed to type in or open only
  * firms up, as it does under the pointer (callers pass that as `hot`).
- * Raised surfaces: an inset fill with a hairline border that firms up under the pointer, and an
- * accent border with a soft halo in keyboard focus. Hairline surfaces (lines): no fill,
- * a 1 px control outline that firms toward ink under the pointer, and a 2 px accent outline in focus.
+ * A soft fill in place of a box: the outline is faint at the top and sides, and full strength along the
+ * bottom edge, which is what holds 3:1 against the page (WCAG 1.4.11). It firms toward ink under the
+ * pointer. In keyboard focus it's an accent outline: 2 px on hairline surfaces (lines), elsewhere a
+ * thinner one with a soft halo. `r` is the field, for where its bottom edge is.
  */
-export function paintField(g: CanvasRenderingContext2D, theme: Theme, active: boolean | number, hot: boolean | number): void {
+export function paintField(g: CanvasRenderingContext2D, theme: Theme, r: Rect, active: boolean | number, hot: boolean | number): void {
   const c = theme.colors;
   // Numeric progress lets input, select and date-picker share one soft focus
   // transition, while callers without animation keep boolean compatibility.
   const focus = Math.min(1, Math.max(0, Number(active)));
   const hover = Math.min(1, Math.max(0, Number(hot)));
+  const line = hover > 0 ? mixColors(c.control, c.ink, 0.3 * hover) ?? c.control : c.control;
+  fillTint(g, c.ink, (isDarkTheme(theme) ? 0.1 : 0.045) + 0.02 * hover);
+  g.save();
+  g.lineWidth = 1;
+  g.strokeStyle = line;
+  if (!isForcedColors(theme)) {
+    const edge = g.createLinearGradient(r.x, r.y + r.h, r.x, r.y);
+    edge.addColorStop(0, line);
+    edge.addColorStop(Math.min(1, 1.5 / Math.max(1.5, r.h)), line);
+    edge.addColorStop(Math.min(1, 9 / Math.max(9, r.h)), colorAt(line, 0.3 + 0.3 * hover));
+    edge.addColorStop(1, colorAt(line, 0.22 + 0.3 * hover));
+    g.strokeStyle = edge;
+  }
+  g.stroke();
+  g.restore();
   if (theme.surfaces === "lines") {
-    g.save();
-    // Exactly the control color at rest: it is what holds 3:1 against the page.
-    g.strokeStyle = hover > 0 ? mixColors(c.control, c.ink, 0.3 * hover) ?? c.control : c.control;
-    g.lineWidth = 1;
-    g.stroke();
     if (focus > 0) {
+      g.save();
       g.globalAlpha *= focus;
       g.strokeStyle = c.accent;
       g.lineWidth = 2;
       g.stroke();
+      g.restore();
     }
-    g.restore();
     return;
-  }
-  g.fillStyle = c.surface;
-  g.fill();
-  g.save();
-  g.strokeStyle = c.control;
-  g.lineWidth = 1;
-  g.stroke();
-  if (hover > 0) {
-    g.save();
-    g.globalAlpha *= hover * 0.26;
-    g.strokeStyle = c.ink;
-    g.lineWidth = 1;
-    g.stroke();
-    g.restore();
   }
   if (focus > 0) {
     g.save();
@@ -1253,7 +1327,7 @@ text "{plural(len(todos), 'item')}" tone=muted`,
     ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
     const focus = ctx.tween(box.node, "field:focus", !disabled && ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
     const hover = ctx.tween(box.node, "field:hover", hot || editing ? 1 : 0, MOTION.hover);
-    paintField(g, theme, focus, hover);
+    paintField(g, theme, field, focus, hover);
     if (d?.problem) {
       // A field with a problem is outlined in the bad color, with the message under it.
       ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
@@ -1279,7 +1353,6 @@ text "{plural(len(todos), 'item')}" tone=muted`,
       const shown = value ? (kind === "password" ? "•".repeat(value.length) : value) : p.str("placeholder");
       g.font = ctx.font(400, sizes.fieldText);
       g.fillStyle = value ? c.ink : c.muted;
-      if (!value) g.globalAlpha *= 0.8;
       const rows = linesOf(p);
       if (rows > 1) {
         // Several lines: the text wrapped from the top, as many rows as fit, the last cut with an ellipsis.

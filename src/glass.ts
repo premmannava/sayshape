@@ -11,8 +11,9 @@
  * nothing is blurred.
  *
  * The blur copies the part of the canvas already painted behind the card to
- * a small scratch canvas through `filter: blur()`, then draws it back clipped
- * to the card's shape. `GlassCache` keeps one scratch per card and reuses it
+ * a small scratch canvas through `filter: blur()` (or, in a browser without
+ * canvas filters, by shrinking it and stretching it back: softBlur), then
+ * draws it back clipped to the card's shape. `GlassCache` keeps one scratch per card and reuses it
  * while nothing behind can have changed, so a still screen blurs each card once.
  */
 import { contrastRatio, liftUntil, lumOf } from "./contrast";
@@ -65,6 +66,15 @@ export function glassAlpha(theme: Theme): { blur: number; fallback: number } {
 }
 
 const made = new WeakMap<Theme, Theme>();
+const QUIET = ["muted", "accent", "good", "warn", "bad"] as const;
+
+/** The theme with some colors lifted toward ink until they read over any backdrop under a tint this strong. */
+function lift(theme: Theme, alpha: number, keys: readonly (typeof QUIET)[number][]): Theme {
+  if (isForcedColors(theme)) return theme;
+  const c = theme.colors, bgs = extremes(c.raised, alpha), lifted = { ...c };
+  for (const key of keys) if (!readsThrough(c.raised, alpha, c[key])) lifted[key] = liftUntil(c[key], c.ink, bgs, SCRIM_CONTRAST);
+  return keys.some((k) => lifted[k] !== c[k]) ? { ...theme, colors: lifted } : theme;
+}
 
 /**
  * The theme inside a glass card: muted, accent, good, warn and bad lifted
@@ -74,18 +84,27 @@ const made = new WeakMap<Theme, Theme>();
 export function glassTheme(theme: Theme): Theme {
   const known = made.get(theme);
   if (known) return known;
-  let out = theme;
-  if (!isForcedColors(theme)) {
-    const c = theme.colors;
-    const bgs = extremes(c.raised, glassAlpha(theme).blur);
-    const lifted = { ...c };
-    for (const key of ["muted", "accent", "good", "warn", "bad"] as const) {
-      if (!readsThrough(c.raised, glassAlpha(theme).blur, c[key])) lifted[key] = liftUntil(c[key], c.ink, bgs, SCRIM_CONTRAST);
-    }
-    if ((["muted", "accent", "good", "warn", "bad"] as const).some((k) => lifted[k] !== c[k])) out = { ...theme, colors: lifted };
-  }
+  const out = lift(theme, glassAlpha(theme).blur, QUIET);
   made.set(theme, out);
   if (out !== theme) alphas.set(out, glassAlpha(theme));
+  return out;
+}
+
+/** The weakest tint of an open list, menu or calendar, and of a dialog: stronger than a card's, so their colors stay close to the theme's own. */
+export const POPUP_TINT = 0.8, DIALOG_TINT = 0.9;
+const popups = new WeakMap<Theme, Theme>(), dialogs = new WeakMap<Theme, Theme>();
+
+/** The theme inside a popup, whose words can be in any of the quieter colors. */
+export function popupTheme(theme: Theme): Theme {
+  let out = popups.get(theme);
+  if (!out) popups.set(theme, (out = lift(theme, POPUP_TINT, QUIET)));
+  return out;
+}
+
+/** The theme inside a dialog. Only muted is lifted: the page behind is dimmed and blurred, and a Delete button there should stay red. */
+export function dialogTheme(theme: Theme): Theme {
+  let out = dialogs.get(theme);
+  if (!out) dialogs.set(theme, (out = lift(theme, DIALOG_TINT, ["muted"])));
   return out;
 }
 
@@ -110,6 +129,24 @@ interface Kept { scratch: ScratchCanvas; key: string | null }
 interface DeviceRect { x: number; y: number; w: number; h: number }
 
 /**
+ * A blur without a canvas filter (Safari): the picture is halved a few times,
+ * then doubled back, and the smoothing between pixels does the rest. `copy`
+ * replaces what was on the scratch canvas at every step.
+ */
+function softBlur(sg: ReturnType<ScratchCanvas["getContext"]> & object, scratch: ScratchCanvas, from: CanvasImageSource, d: DeviceRect, radius: number): void {
+  const steps = Math.max(1, Math.round(Math.log2(Math.max(2, radius))));
+  const self = scratch as unknown as CanvasImageSource;
+  sg.imageSmoothingEnabled = true;
+  sg.imageSmoothingQuality = "high";
+  let w = d.w / 2, h = d.h / 2;
+  sg.drawImage(from, d.x, d.y, d.w, d.h, 0, 0, w, h);
+  sg.globalCompositeOperation = "copy";
+  for (let i = 1; i < steps && w > 2 && h > 2; i++) { sg.drawImage(self, 0, 0, w, h, 0, 0, w / 2, h / 2); w /= 2; h /= 2; }
+  while (w < d.w - 0.01) { const nw = Math.min(d.w, w * 2), nh = Math.min(d.h, h * 2); sg.drawImage(self, 0, 0, w, h, 0, 0, nw, nh); w = nw; h = nh; }
+  sg.globalCompositeOperation = "source-over";
+}
+
+/**
  * Blurred backdrops, one scratch canvas per card, the most recently used
  * GLASS_CACHE_MAX kept. A card's backdrop is copied again when its place on
  * the canvas, the transform or the generation changes (the engine moves on a
@@ -124,10 +161,10 @@ export class GlassCache {
 
   constructor(private readonly make: () => ScratchCanvas | null = platformScratch) {}
 
-  /** Whether this context can blur what it has painted: it has a canvas with pixels and takes a filter. */
+  /** Whether this context can blur what it has painted: it has a canvas with pixels. */
   static supported(g: CanvasRenderingContext2D): boolean {
     const canvas = (g as { canvas?: { width?: unknown; height?: unknown } }).canvas;
-    return typeof (g as { filter?: unknown }).filter === "string" && !!canvas
+    return !!canvas
       && typeof canvas.width === "number" && canvas.width > 0 && typeof canvas.height === "number" && canvas.height > 0;
   }
 
@@ -162,9 +199,11 @@ export class GlassCache {
       if (scratch.height !== device.h) scratch.height = device.h;
       sg.setTransform(1, 0, 0, 1, 0, 0);
       sg.clearRect(0, 0, device.w, device.h);
-      sg.filter = `blur(${blur * scale}px)`;
-      sg.drawImage(g.canvas, device.x, device.y, device.w, device.h, 0, 0, device.w, device.h);
-      sg.filter = "none";
+      if (typeof (g as { filter?: unknown }).filter === "string") {
+        sg.filter = `blur(${blur * scale}px)`;
+        sg.drawImage(g.canvas, device.x, device.y, device.w, device.h, 0, 0, device.w, device.h);
+        sg.filter = "none";
+      } else softBlur(sg, scratch, g.canvas, device, blur * scale);
       this.copies++;
       entry = { scratch, key: keep ? key : null };
     }
@@ -175,6 +214,9 @@ export class GlassCache {
     path();
     g.clip();
     g.setTransform(1, 0, 0, 1, 0, 0);
+    // On a clear canvas (in a chat) the blurred copy is see-through where nothing was drawn, and the sharp
+    // words under it would still show: it takes their place. Not while the surface itself fades in.
+    if (g.globalAlpha >= 1) g.clearRect(device.x, device.y, device.w, device.h);
     g.drawImage(entry.scratch as CanvasImageSource, device.x, device.y);
     g.restore();
     return true;

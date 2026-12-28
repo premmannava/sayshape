@@ -10,7 +10,8 @@ const SPEC: Record<string, string> = {
   button: `button "Save" on=emit:save\n`,
   check: `state on=false\ncheck "Agree" bind=on\n`,
   switch: `state on=false\nswitch "Alerts" bind=on\n`,
-  radio: `state pick="a"\nradio "Plan" bind=pick items={["a", "b"]}\n`,
+  // Chosen from the start: its own outline and circle are in the same color, before and after.
+  radio: `state pick="a"\nradio "Plan" bind=pick value=a\n`,
   segmented: `state pick="a"\nsegmented "View" bind=pick options="a,b"\n`,
   stepper: `state n=1\nstepper "Guests" bind=n\n`,
   slider: `state n=1\nslider "Tip" bind=n min=0 max=10\n`,
@@ -22,9 +23,7 @@ const SPEC: Record<string, string> = {
 /** Strokes that show focus: the ring is two, a field's own border two more. */
 const outlines = (ui: Rendered): number => {
   const focus = ui.sayshape.theme.colors.focus;
-  const n = ui.drawOps.filter((o) => o.op === "stroke" && o.strokeStyle === focus).length;
-  // A radio pressed on draws its circle in the same color, once.
-  return ui.sayshape.spec.includes("\nradio ") ? Math.max(0, n - 1) : n;
+  return ui.drawOps.filter((o) => o.op === "stroke" && o.strokeStyle === focus).length;
 };
 const at = (ui: Rendered) => {
   const b = ui.sayshape.hitRegions.at(-1)!.box;
