@@ -123,6 +123,8 @@ Interactive elements run actions from their `on=` prop.
 
 The key of `inc`, `dec`, `toggle` and `set` can be a path into data, like `toggle:t.done` ([Lists](#lists)). A quoted value is text: `set:msg:'Hi there'`.
 
+Removing a row or clearing a list shows a short message with an Undo, drawn by the engine; there is nothing to write for it. With a `notify:` in the same `on=`, that text is the message. There is no Undo when the same `on=` also has `emit:` or `open:`.
+
 `remove:t` inside an `each` over a filtered or sorted list removes the item from the list in state it came from, since `filter`, `sort`, `search`, `take` and `slice` keep the items themselves:
 
 ```sayshape

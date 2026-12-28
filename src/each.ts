@@ -38,6 +38,15 @@ export interface EachBudget {
 /** Default loop variable name when `as=` is left out. */
 export const DEFAULT_AS = "item";
 
+/** Which item of which list a copy stands for: its key=, or the item itself when that's a record. */
+export interface ItemOf { list: string; token: unknown; part: string }
+const itemsOf = new WeakMap<SayShapeNode, ItemOf>();
+
+/** The item an each's own copy stands for (not what's inside the copy), so lists can move their rows (src/moves.ts). */
+export function itemOf(node: SayShapeNode): ItemOf | undefined {
+  return itemsOf.get(node);
+}
+
 const scopes = new WeakMap<SayShapeNode, Scope>();
 const locators = new WeakMap<SayShapeNode, Locate>();
 
@@ -108,6 +117,7 @@ export function eachInstances(each: SayShapeNode, scope: Scope, warn?: (message:
   const listPlace = PATH.test(itemsPath) ? placeOf(itemsPath, outer) : null;
   const keyExpr = each.props.key === undefined ? undefined : bare(each.props.key);
   const seen = new Set<string>();
+  const tokens = new Set<unknown>();
   const out: SayShapeNode[] = [];
   const n = Math.min(items.length, MAX_EACH_ITEMS);
   const perItem = each.children.reduce((sum, c) => sum + size(c), 0);
@@ -128,9 +138,10 @@ export function eachInstances(each: SayShapeNode, scope: Scope, warn?: (message:
     const place = listPlace && { key: listPlace.key, steps: [...listPlace.steps, i] };
     const locate: Locate = (name) => (name === as ? place : name === index ? null : outer(name));
     let key = String(i);
+    let token: unknown = typeof item === "object" ? item : undefined;
     if (keyExpr !== undefined) {
       const k = evaluate(keyExpr, own);
-      if (k.ok && isScalar(k.value) && k.value !== null && k.value !== "") key = String(k.value);
+      if (k.ok && isScalar(k.value) && k.value !== null && k.value !== "") key = token = String(k.value);
     }
     if (seen.has(key)) {
       warn?.(`each on line ${each.line}: key "${key}" is used by more than one item. Keys should be unique, like key={${as}.id}`);
@@ -139,7 +150,14 @@ export function eachInstances(each: SayShapeNode, scope: Scope, warn?: (message:
     seen.add(key);
     // `#` can't appear in a spec id, so these never collide with real ids.
     const suffix = `#${key.replace(/#/g, "%23")}`;
-    for (const child of each.children) out.push(copy(child, suffix, own, locate));
+    // The same record twice, or plain values without a key=: which is which can't be told, so its place stands for it.
+    if (token === undefined || tokens.has(token)) token = `@${i}`;
+    tokens.add(token);
+    for (const child of each.children) {
+      const c = copy(child, suffix, own, locate);
+      itemsOf.set(c, { list: each.id, token, part: child.id });
+      out.push(c);
+    }
   }
   return out;
 }

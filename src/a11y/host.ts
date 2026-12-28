@@ -13,6 +13,8 @@ export type Politeness = "polite" | "assertive";
 export interface MirrorKey {
   key: string;
   shiftKey: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
   /** Stop the browser's own handling (scrolling on Space, moving focus on Tab). */
   preventDefault(): void;
 }

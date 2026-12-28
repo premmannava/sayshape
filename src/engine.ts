@@ -14,7 +14,8 @@ import { isForcedColors } from "./scrim";
 import { paintGlassPanel } from "./glass-panel";
 import { capsuleRadius } from "./components/glass-pill";
 import { themedRectPath } from "./corners";
-import { parseActions, runActions } from "./actions";
+import { parseActions, runActions, type Action } from "./actions";
+import { fillTint } from "./components/util";
 import { MAX_RULE_LIST, realClock, RULE_OPS, RuleRunner, type Clock, type RuleDef } from "./behavior";
 import { RULE_FUNCTIONS } from "./math";
 import { PropReader, type ChildTransform, type ComponentDef, type DragContext, type ElementView, type LayoutContext, type PaintContext, type PopupContext, type PressContext } from "./component";
@@ -33,6 +34,8 @@ import { localToday, parseDate } from "./dates";
 import { parse, type ParseResult } from "./parser";
 import { Registry } from "./registry";
 import { actualScope, Store } from "./state";
+import { UNDO, UNDO_LABEL, undoButton, undoNode, type Undoable } from "./components/undo";
+import { ListMoves } from "./moves";
 import { PUT_BACK, WHAT_IF, whatIfLine, whatIfNode, whatIfText } from "./components/what-if";
 import { CanvasMeasurer, ellipsize, font as fontString, wrapText } from "./text";
 import { defaultTheme, forcedColorsTheme, isDarkTheme, PHONE_WIDTH, themeFromCSS, type Theme } from "./theme";
@@ -214,6 +217,12 @@ export interface SayShapeOptions {
    */
   sheets?: boolean;
   /**
+   * After a press removes something (`remove:`, `clear:`), the message says so with an Undo
+   * that puts it back. Default true. Never when the same press also sends an `emit:` or opens
+   * a link: your app may have acted on it. false turns it off.
+   */
+  undo?: boolean;
+  /**
    * Draw a card that is the spec's only top-level element without its border,
    * shadow and padding, for hosts that already frame the view (chat apps).
    * Nested cards keep their frame. Default false.
@@ -312,7 +321,12 @@ export class SayShape {
   private loading: Loading;
   /** Screens visited before the current one, for back. */
   private history: string[] = [];
-  private toast: { text: string; shownAt: number; ms: number } | null = null;
+  private toast: { text: string; shownAt: number; ms: number; undo: Undoable | null } | null = null;
+  /** Where the message is this frame, and its Undo (also in this.hits). */
+  private toastAt: { panel: Rect; lines: string[]; lh: number; undo: Box | null } | null = null;
+  private moves = new ListMoves();
+  /** While rows slide up, the canvas stays as tall as it was, so nothing on its way is cut off. */
+  private heldHeight = 0;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private dirty = { parse: true, layout: true, paint: true };
   /** Glass cards' blurred backdrops (src/glass.ts), kept while nothing behind them changes. */
@@ -427,7 +441,7 @@ export class SayShape {
     this.canvas = canvas;
     this.opts = opts;
     this.clock = opts.clock ?? realClock;
-    this.registry = new Registry(opts.components).internal(whatIfLine);
+    this.registry = new Registry(opts.components).internal(whatIfLine).internal(undoButton);
     this.loading = new Loading(this.registry);
     const g = canvas.getContext("2d");
     if (!g) throw new Error("SayShape needs a 2D canvas context");
@@ -558,7 +572,9 @@ export class SayShape {
     const screen = this.screenTree();
     if (!screen.root) return null;
     // While an overlay is open, it's all a screen reader (and Copy text) gets: what's behind is inert.
-    const root = screen.modal ? { ...screen.root, children: [screen.modal] } : screen.root;
+    const undo = this.toastAt?.undo;
+    const shown = screen.modal ? [screen.modal] : screen.root.children;
+    const root = screen.modal || undo ? { ...screen.root, children: undo ? [...shown, undo] : shown } : screen.root;
     return buildAccessibilityTree({
       root,
       hits: this.hits,
@@ -807,6 +823,7 @@ export class SayShape {
       if (line) this.focus = { node: line.node, box: line, detail: PUT_BACK };
     }
     let height = Math.max(this.rootBox.h, this.opts.minHeight ?? 0);
+    const tallBefore = this.metrics.height;
     // An open overlay floats centred in what's in sight. One at a time: if several are open,
     // the first written shows, and the next when it closes.
     this.modal = null;
@@ -829,6 +846,9 @@ export class SayShape {
       break;
     }
     if (this.modal) height = Math.max(height, this.modal.y + this.modal.h + (this.modalSheet ? 0 : OVERLAY_MARGIN));
+    if (this.moves.laidOut(this.modal ? [this.rootBox, this.modal] : [this.rootBox], this.parsed, width, t, motion)) this.heldHeight = tallBefore;
+    if (this.moves.moving(t)) { height = Math.max(height, this.heldHeight); this.invalidate("paint"); }
+    else this.heldHeight = 0;
     // A popup that needs more room than the screen has makes the canvas taller while it's open.
     const area = this.placeOpenPopup(ctx, width, height);
     if (area && !this.popup?.sheet) height = Math.max(height, area.y + area.h + POPUP_MARGIN);
@@ -994,12 +1014,16 @@ export class SayShape {
       g.restore();
     }
     if (this.grew) trimReach(this.hits);
+    if (this.moves.moving(t)) this.invalidate("paint");
+    // The last row has arrived: the canvas takes its new height.
+    else if (this.heldHeight) { this.heldHeight = 0; this.invalidate("layout"); }
+    this.placeToast(g);
     this.trapFocus();
     this.resolveFocus();
     // Bringing the focused element into view lays out again, in this same frame (renderNow):
     // leave the ring, popup and screen reader for that pass, so nothing follows the old place.
     if (this.revealFocus()) return;
-    if (this.focus && this.keyboardMode && !this.inspector.inspecting) {
+    if (this.focus && this.focus.node.type !== UNDO && this.keyboardMode && !this.inspector.inspecting) {
       const f = this.focus;
       const region = this.hits.find((h) => h.box.node.id === f.node.id && h.detail === f.detail);
       const clip = region?.clip;
@@ -1312,7 +1336,19 @@ export class SayShape {
     };
   }
 
-  private paintBox(box: Box, outerCtx: PaintContext, parentAlpha: number, cue?: StaggerCue): void {
+  /** Paint an element and what's in it, on its way to its new place if a list around or above it changed (src/moves.ts). */
+  private paintBox(box: Box, ctx: PaintContext, parentAlpha: number, cue?: StaggerCue): void {
+    const m = this.moves.pose(box.node.id, ctx.now);
+    if (!m) { this.paintInPlace(box, ctx, parentAlpha, 0, cue); return; }
+    this.animatedSoFar = true;
+    ctx.g.save();
+    ctx.g.translate(m.dx, m.dy);
+    this.paintInPlace(box, ctx, parentAlpha * m.alpha, box.children.length ? m.dh : 0, cue);
+    ctx.g.restore();
+  }
+
+  /** `taller`: how much taller to draw a container than it is, while its rows close or open a gap. */
+  private paintInPlace(box: Box, outerCtx: PaintContext, parentAlpha: number, taller: number, cue?: StaggerCue): void {
     const def = this.registry.get(box.node.type);
     const own = def?.theme?.(outerCtx.theme, box.node);
     const ctx = own && own !== outerCtx.theme ? { ...outerCtx, theme: own } : outerCtx;
@@ -1340,6 +1376,7 @@ export class SayShape {
     // Data on its way: the element's own placeholder, or a plain one for a leaf.
     if (loading && def.paintLoading) def.paintLoading(box, ctx);
     else if (loading && !box.children.length) paintGenericGhost(ctx, box);
+    else if (taller) { const h = box.h; box.h = Math.max(0, h + taller); try { def?.paint?.(box, ctx); } finally { box.h = h; } }
     else def?.paint?.(box, ctx);
     collector?.enter(outer ?? null);
     ctx.g.restore();
@@ -1618,10 +1655,19 @@ export class SayShape {
 
   /** Show a short message over the screen for a few seconds, replacing any current one. */
   notify(text: string): void {
-    const ms = toastMs(text);
-    this.toast = { text, shownAt: this.clock.now(), ms };
     this.events.emit("notify", { text });
-    this.a11y.announce(text);
+    this.say(text, null);
+  }
+
+  /** Show a message, with an Undo when it's about something removed. */
+  private say(text: string, undo: Undoable | null): void {
+    const ms = undo ? Math.max(UNDO_MS, toastMs(text)) : toastMs(text);
+    this.toast = { text, shownAt: this.clock.now(), ms, undo };
+    this.a11y.announce(undo ? `${text}. ${UNDO_LABEL} is available` : text);
+    this.expireToast(ms);
+  }
+
+  private expireToast(ms: number): void {
     if (this.toastTimer !== null) clearTimeout(this.toastTimer);
     // Repaint once it has expired, so it disappears even without animation.
     this.toastTimer = setTimeout(() => { this.toastTimer = null; this.invalidate("paint"); }, ms + 20);
@@ -1633,38 +1679,100 @@ export class SayShape {
     return this.toast && this.clock.now() - this.toast.shownAt < this.toast.ms ? this.toast.text : null;
   }
 
-  private paintToast(g: CanvasRenderingContext2D): void {
+  /**
+   * Whether the message's Undo still works: nothing it would put back has changed since. A later
+   * change to the same list would be lost with it, so then the message goes on without it.
+   */
+  private canUndo(): boolean {
+    const u = this.toast?.undo;
+    if (!u) return false;
+    for (const [key, value] of u.after) if (this.state.get(key) !== value) return false;
+    return true;
+  }
+
+  /** Put back what the last removal took (the message's Undo, or Ctrl+Z). */
+  private undo(): boolean {
+    if (!this.notification || !this.canUndo()) return false;
+    const u = this.toast!.undo!;
+    this.toast = null;
+    if (this.focus?.node.type === UNDO) this.focus = null;
+    for (const [key, value] of u.before) this.state.set(key, value);
+    this.a11y.announce("Put back");
+    this.invalidate("layout");
+    return true;
+  }
+
+  /** Where the message goes this frame. Its Undo becomes a region like any other, over everything else. */
+  private placeToast(g: CanvasRenderingContext2D): void {
+    this.toastAt = null;
     if (!this.toast) return;
-    const age = this.clock.now() - this.toast.shownAt;
-    const ms = this.toast.ms;
-    if (age >= ms) { this.toast = null; return; }
-    const animate = this.motionOn();
-    let alpha = 1;
-    if (animate) {
-      alpha = Math.min(1, age / TOAST_FADE, (ms - age) / TOAST_FADE);
-      if (age < TOAST_FADE || age > ms - TOAST_FADE) this.invalidate("paint");
+    const now = this.clock.now();
+    const undo = this.canUndo();
+    // Someone on the button isn't hurried: the message stays while it's pointed at or has the keyboard.
+    const held = undo && (this.hover?.node.type === UNDO || this.pressed?.node.type === UNDO || (this.keyboardMode && this.focus?.node.type === UNDO));
+    if (held && this.toast.ms - (now - this.toast.shownAt) < UNDO_HOLD_MS) {
+      this.toast.shownAt = now - this.toast.ms + UNDO_HOLD_MS;
+      this.expireToast(UNDO_HOLD_MS);
     }
+    if (now - this.toast.shownAt >= this.toast.ms) { this.toast = null; return; }
     const t = this.theme;
     // A small line that reads as a status, not a message: the caption size from the theme.
     const font = fontString(500, t.text.caption, t.font.family);
     const width = this.metrics.width;
     const maxW = Math.max(40, Math.min(420, width - 32));
-    const lines = wrapText(this.toast.text, maxW - 32, font, this.measurer).slice(0, 3);
+    const undoW = undo ? Math.ceil(this.measurer.width(UNDO_LABEL, fontString(600, t.text.caption, t.font.family))) + 28 : 0;
+    const lines = wrapText(this.toast.text, Math.max(20, maxW - 32 - undoW), font, this.measurer).slice(0, 3);
     g.font = font;
-    const w = Math.min(maxW, Math.max(...lines.map((l) => g.measureText(l).width)) + 32);
+    const w = Math.min(maxW, Math.max(...lines.map((l) => g.measureText(l).width)) + 32 + undoW);
     const lh = Math.round(t.text.caption * 1.5);
-    const h = lines.length * lh + 20;
+    const h = Math.max(lines.length * lh + 20, undo ? 44 : 0);
     const x = (width - w) / 2;
     const y = Math.max(8, this.visibleBottom() - h - 16);
+    const button: Box | null = undo ? { node: undoNode, x: x + w - undoW - 6, y, w: undoW + 6, h, children: [] } : null;
+    if (button) this.hits.push({ box: button, detail: undefined, focusable: true });
+    this.toastAt = { panel: { x, y, w, h }, lines, lh, undo: button };
+  }
+
+  private paintToast(g: CanvasRenderingContext2D): void {
+    const at = this.toastAt;
+    if (!this.toast || !at) return;
+    const age = this.clock.now() - this.toast.shownAt;
+    const ms = this.toast.ms;
+    let alpha = 1;
+    if (this.motionOn()) {
+      alpha = Math.max(0, Math.min(1, age / TOAST_FADE, (ms - age) / TOAST_FADE));
+      if (age < TOAST_FADE || age > ms - TOAST_FADE) this.invalidate("paint");
+    }
+    const t = this.theme;
+    const { x, y, w, h } = at.panel;
+    const radius = at.lines.length === 1 ? capsuleRadius(t, h) : t.radius.md;
+    const textW = w - (at.undo?.w ?? 0);
     g.save();
     // It rises into place as it fades in.
     if (alpha < 1 && age < TOAST_FADE) g.translate(0, (1 - alpha) * 10);
     g.globalAlpha = alpha;
-    paintGlassPanel(g, t, { x, y, w, h }, lines.length === 1 ? capsuleRadius(t, h) : t.radius.md, this.glassPanel(g, "toast", { x, y, w, h }, 18));
+    paintGlassPanel(g, t, at.panel, radius, this.glassPanel(g, "toast", at.panel, 18));
     g.fillStyle = t.colors.ink;
+    g.font = fontString(500, t.text.caption, t.font.family);
     g.textAlign = "center";
     g.textBaseline = "middle";
-    lines.forEach((l, i) => g.fillText(l, width / 2, y + 10 + lh * i + lh / 2 + 1, maxW - 24));
+    const top = y + (h - at.lines.length * at.lh) / 2;
+    at.lines.forEach((l, i) => g.fillText(l, x + textW / 2, top + at.lh * i + at.lh / 2 + 1, textW - 24));
+    if (at.undo) {
+      const r = { x: at.undo.x, y: y + 6, w: at.undo.w - 6, h: h - 12 };
+      const inset = Math.max(2, radius - 6);
+      themedRectPath(g, t, r.x, r.y, r.w, r.h, inset);
+      fillTint(g, t.colors.ink, this.pressed?.node.type === UNDO ? 0.16 : this.hover?.node.type === UNDO ? 0.12 : 0.08);
+      g.fillStyle = t.colors.ink;
+      g.font = fontString(600, t.text.caption, t.font.family);
+      g.fillText(UNDO_LABEL, r.x + r.w / 2, r.y + r.h / 2 + 1);
+      if (this.keyboardMode && this.focus?.node.type === UNDO) {
+        themedRectPath(g, t, r.x - 1, r.y - 1, r.w + 2, r.h + 2, inset + 1);
+        g.strokeStyle = t.colors.focus;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+    }
     g.restore();
   }
 
@@ -2062,6 +2170,7 @@ export class SayShape {
       this.invalidate("paint");
       return;
     }
+    if (target.node.type === UNDO) { this.undo(); return; }
     const def = this.registry.get(target.node.type);
     if (target.layer === "popup") {
       if (this.popup && def?.popup) def.popup.press(this.popupContext(target));
@@ -2362,6 +2471,9 @@ export class SayShape {
     const parsed = parseActions(src, own?.functions);
     if ("error" in parsed) return;
     this.rememberSecrets();
+    const offer = this.undoOffer(parsed.actions);
+    const before = offer ? new Map(this.state.entries()) : null;
+    let said: string | null = null;
     runActions(parsed.actions, {
       // Inside each, actions read the item's loop variables first; an element's own copies before that.
       scope: this.scopeFor(node, own),
@@ -2374,9 +2486,54 @@ export class SayShape {
       go: (screen) => this.go(screen),
       back: () => this.back(),
       // A password named in a message is hidden there too: the message reaches the host and screen readers.
-      notify: (text) => this.notify(hideInText(text, this.secrets())),
+      notify: (text) => { said = hideInText(text, this.secrets()); this.notify(said); },
       open: (url) => this.events.emit("open", { url }),
     });
+    if (!before) return;
+    const undo = this.removedSince(before);
+    const text = said ?? offer!.text;
+    if (undo && text) this.say(text, undo);
+  }
+
+  /**
+   * Whether a press that runs these actions may be undone, and the message if the spec gives none.
+   * Not once the app has been told (emit:) or a page opened: Undo can't take that back. Without a
+   * notify: only a row's own Remove and a plain Clear say something, not lists a game or a form
+   * empties as it goes, or an item moved from one list to another.
+   */
+  private undoOffer(actions: readonly Action[]): { text: string | null } | null {
+    if (this.opts.undo === false || !actions.some((a) => a.op === "remove" || a.op === "clear")) return null;
+    if (actions.some((a) => a.op === "emit" || a.op === "open")) return null;
+    if (actions.every((a) => a.op === "clear")) return { text: "Cleared" };
+    const row = actions.some((a) => a.op === "remove" && a.at === undefined) && !actions.some((a) => a.op === "add");
+    return { text: row ? "Removed" : null };
+  }
+
+  /** What changed in state, to put back, or null when nothing went. The screen and dialogs stay as the person left them. */
+  private removedSince(before: ReadonlyMap<string, Value>): Undoable | null {
+    const u: Undoable = { before: new Map(), after: new Map() };
+    const dialogs = this.dialogNames();
+    let removed = false;
+    for (const [key, now] of this.state.entries()) {
+      const was = before.get(key);
+      if (was === undefined || was === now || key === SCREEN_KEY || dialogs.has(key)) continue;
+      if (isList(was) && isList(now) && !was.length && !now.length) continue;
+      if (typeof was === "object" && was !== null) removed = true;
+      u.before.set(key, was);
+      u.after.set(key, now);
+    }
+    return removed ? u : null;
+  }
+
+  /** The state names dialogs open and close with. */
+  private dialogNames(): Set<string> {
+    const names = new Set<string>();
+    const walk = (n: SayShapeNode) => {
+      if (n.props.bind && this.registry.get(n.type)?.overlay) names.add(n.props.bind);
+      n.children.forEach(walk);
+    };
+    if (this.parsed) walk(this.parsed.root);
+    return names;
   }
 
   /** What a node's actions read through: its own copy's names (a scene's each item), then its each's, then state. */
@@ -2612,6 +2769,7 @@ export class SayShape {
   /** After layout, point hover/focus at the new boxes for the same nodes. */
   private refreshTargets(): void {
     const find = (t: HitTarget | null): HitTarget | null => {
+      if (t?.node.type === UNDO) return this.canUndo() ? t : null;
       const screen = this.screenTree();
       if (!t || !screen.root) return null;
       let found: Box | null = null;
@@ -2854,6 +3012,7 @@ export class SayShape {
         return;
       }
     }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && this.undo()) { e.preventDefault(); return; }
     if (e.key === "Tab") {
       // Past the last element, let the browser move focus out of the canvas.
       if (this.tabFrom(e.shiftKey)) e.preventDefault();
@@ -2970,7 +3129,7 @@ export class SayShape {
       }
       const m = this.modal;
       // A popup inside the dialog (a select's list) may reach past it: a press in it is the popup's.
-      if (m && !this.popup && (p.x < m.x || p.x > m.x + m.w || p.y < m.y || p.y > m.y + m.h)) {
+      if (m && !this.popup && !(this.toastAt?.undo && inRect(p, this.toastAt.undo)) && (p.x < m.x || p.x > m.x + m.w || p.y < m.y || p.y > m.y + m.h)) {
         // A press on the backdrop closes the overlay and stops there.
         this.swallowRelease = true;
         this.pressed = null;
@@ -3502,6 +3661,9 @@ function share(start: number, size: number, grow: number, roomBefore: number, ro
 }
 
 const TOAST_FADE = 180;
+/** A message with an Undo stays at least this long, and this long after it's pointed at. */
+const UNDO_MS = 7000;
+const UNDO_HOLD_MS = 2000;
 
 /** The state name that holds the visible screen. */
 export const SCREEN_KEY = "screen";

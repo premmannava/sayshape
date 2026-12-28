@@ -70,6 +70,8 @@ export interface RenderOptions {
   reducedTransparency?: boolean;
   /** The engine's sheets option: open lists, menus, calendars and dialogs as bottom sheets. Default false. */
   sheets?: boolean;
+  /** The engine's undo option. */
+  undo?: boolean;
   /** The engine's bareRootCard option: a card that is the only top-level element draws no frame. Default false. */
   bareRootCard?: boolean;
   /** The engine's look option: false ignores a spec's look line with a warning. Default true, as in the engine. */
@@ -265,6 +267,7 @@ export function render(spec: string, opts: RenderOptions = {}): Rendered {
     ...(manual ? { clock: manual } : {}),
     reducedMotion: !!opts.reducedMotion,
     sheets: opts.sheets ?? false,
+    ...(opts.undo !== undefined ? { undo: opts.undo } : {}),
     ...(opts.reducedTransparency ? { reducedTransparency: true } : {}),
     ...(opts.bareRootCard ? { bareRootCard: true } : {}),
     ...(opts.look === false ? { look: false } : {}),
