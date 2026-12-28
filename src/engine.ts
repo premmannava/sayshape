@@ -8,6 +8,7 @@
  * Each stage only re-runs when its inputs change: editing the spec re-parses,
  * changing state re-lays out, hovering only repaints.
  */
+import { SharpView, type SharpPart } from "./sharp";
 import { SCREEN_MS, SCREEN_SHADOW, screenPose, Swaps, type LeavingScreen } from "./swaps";
 import { GLASS_BLUR, GlassCache, platformScratch, POPUP_TINT, popupTheme } from "./glass";
 import { MOTION } from "./design";
@@ -332,6 +333,11 @@ export class SayShape {
   private dirty = { parse: true, layout: true, paint: true };
   /** Glass cards' blurred backdrops (src/glass.ts), kept while nothing behind them changes. */
   private glass = new GlassCache();
+  /** While the page is zoomed: what's in sight, drawn again at the zoomed size (src/sharp.ts). */
+  private sharp: SharpView | null = null;
+  private sharpGlass: GlassCache | null = null;
+  /** The part being drawn again, during that second paint. */
+  private sharpening: SharpPart | null = null;
   /** Moves on whenever a frame is asked for from outside painting: a kept backdrop from an older one is stale. */
   private backdropGen = 0;
   /** Whether paint is running, and whether something painted so far this frame asked for another (an animation). */
@@ -974,7 +980,9 @@ export class SayShape {
     const t = this.clock.now();
     const g = this.inspector.wrapContext(this.g);
     const dpr = this.canvas.width / Math.max(1, this.metrics.width);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const part = this.sharpening;
+    if (part) g.setTransform(part.scale, 0, 0, part.scale, -part.rect.x * part.scale, -part.rect.y * part.scale);
+    else g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, this.metrics.width, this.metrics.height);
     this.paintPage(g);
     this.hits = [];
@@ -1042,6 +1050,8 @@ export class SayShape {
     this.paintPopup(g, ctx);
     this.paintTip(g, ctx);
     this.paintToast(g);
+    if (part) return;
+    this.paintSharp();
     this.inspector.paintOverlay(g, this.boxes ?? this.rootBox, this.hits);
     this.inspector.endCapture();
     this.metrics.paintMs = this.clock.now() - t;
@@ -1049,6 +1059,19 @@ export class SayShape {
     this.syncText();
     this.syncAccessibility();
     this.events.emit("render", { ...this.metrics });
+  }
+
+  /** The page is zoomed: paint what's in sight once more, at that size, over the same part of the canvas. */
+  private paintSharp(): void {
+    const s = this.inspector.inspecting ? null : this.sharp?.begin();
+    if (!s) { this.sharpGlass = null; return; }
+    const { g, text, glass, hits } = this, r = s.part.rect;
+    this.g = s.g;
+    this.text = null;
+    this.glass = this.sharpGlass ??= new GlassCache();
+    this.sharpening = s.part;
+    try { this.runPaint(); } finally { this.g = g; this.text = text; this.glass = glass; this.hits = hits; this.sharpening = null; }
+    g.clearRect(r.x, r.y, r.w, r.h);
   }
 
   /**
@@ -2329,7 +2352,7 @@ export class SayShape {
     this.leaving = null;
     const box = this.rootBox?.children.find((b) => b.node.type === "screen");
     // A screen left from an open dialog is under its dim page, so the next one just shows.
-    if (!box || !this.motionOn() || this.modal || this.popup || this.drawingPicture) return;
+    if (!box || !this.motionOn() || this.sharp?.active || this.modal || this.popup || this.drawingPicture) return;
     const { width, height } = this.metrics, dpr = this.canvas.width / Math.max(1, width);
     // Card shadows reach a little past the screen's own box.
     const y = Math.max(0, box.y - SCREEN_SHADOW), h = Math.min(height, box.y + box.h + SCREEN_SHADOW) - y;
@@ -3420,6 +3443,10 @@ export class SayShape {
       if (this.popup || (this.modal && this.modalSheet)) this.invalidate("layout");
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    if (window.visualViewport && !this.opts.viewport) {
+      const sharp = (this.sharp = new SharpView(this.canvas, () => ({ width: this.metrics.width, height: this.metrics.height, dpr: this.canvas.width / Math.max(1, this.metrics.width) }), () => this.invalidate("paint")));
+      this.cleanup.push(() => sharp.destroy());
+    }
     // The keyboard opening or closing under an open panel: it moves to stay in sight.
     const vv = window.visualViewport;
     const onRoom = () => { if (this.popup || this.modal) this.invalidate("layout"); };
