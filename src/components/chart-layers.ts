@@ -57,10 +57,10 @@ export const chartLine: ComponentDef = {
 export const chartRule: ComponentDef = {
   ...leaf,
   type: "chart-rule",
-  description: "Under a bar or line chart: a level drawn across the plot, such as a target, a budget or an average.",
+  description: "Under a bar or line chart: a level drawn across the plot, such as a target, a budget or a limit; an average or median line only when asked for.",
   text: { description: "What the level is, shown at its end, e.g. \"Target\"." },
   props: {
-    y: { type: "expression", required: true, description: "The level, a number or a formula, e.g. y=50000 or y={avg(pluck(sales, 'revenue'))}." },
+    y: { type: "expression", required: true, description: "The level, a number or a formula, e.g. y=50000 or y={budget}." },
   },
   example: `chart-rule "Target" y=16000`,
 };

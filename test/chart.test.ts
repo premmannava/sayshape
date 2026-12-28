@@ -173,7 +173,13 @@ describe("bar geometry", () => {
     near(mar!.h / feb!.h, 15000 / 18000);
     // Left to right in list order, evenly spaced.
     expect(g.slots[1]!.cx - g.slots[0]!.cx).toBeCloseTo(g.slots[2]!.cx - g.slots[1]!.cx, 6);
-    expect(g.ticks.map((t) => t.label)).toEqual(["$0", "$5K", "$10K", "$15K", "$20K"]);
+    // Every bar carries its value, so there's no scale beside them; with more bars than labels fit, there is.
+    expect(g.ticks).toEqual([]);
+    expect(g.plot.x).toBe(0);
+    const many = geo(chartOf(`[${Array.from({ length: 9 }, (_, i) => `{k: "${2015 + i}", v: ${i + 1}}`).join(", ")}]`));
+    expect(many.ticks.map((t) => t.label)).toEqual(["0", "2", "4", "6", "8", "10"]);
+    // A 0 has no bar to carry it, so the scale stays.
+    expect(geo(chartOf(`[{k: "Mon", v: 0}, {k: "Tue", v: 2}]`)).ticks.length).toBeGreaterThan(1);
     expect(ui.warnings).toEqual([]);
   });
 
@@ -242,7 +248,7 @@ describe("line geometry", () => {
     expect(p.y).toBeGreaterThan(g.plot.y);
     expect(p.y).toBeLessThan(g.plot.y + g.plot.h);
     const accent = lightTheme.colors.accent;
-    expect(ui.drawOps.some((o) => o.op === "stroke" && o.strokeStyle === accent)).toBe(true);
+    expect(ui.drawOps.some((o) => o.op === "fill" && o.fillStyle === accent)).toBe(true);
   });
 
   it("draws a constant line flat, inside the plot", () => {
@@ -477,9 +483,8 @@ card
 `, { width: 600 });
     const d = ui.find("chart").box!.data as ChartGeometry;
     const box = ui.find("chart").box!;
-    // Without headroom 24,000 sat on the top tick, and its label went inside the bar.
-    const step = Math.abs(d.ticks[1]!.value - d.ticks[0]!.value);
-    expect(d.max - 24000).toBeGreaterThanOrEqual(0.4 * step);
+    // Without room over it, the tallest bar's label went inside it.
+    expect(d.slots[5]!.bar!.y - d.plot.y).toBeGreaterThanOrEqual(17);
     for (const [i, text] of ["$12,000", "$18,000", "$15,000", "$21,000", "$17,500", "$24,000"].entries()) {
       const bar = d.slots[i]!.bar!;
       const label = ui.drawOps.find((o) => o.op === "fillText" && o.args[0] === text);

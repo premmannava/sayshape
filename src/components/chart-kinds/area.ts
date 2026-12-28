@@ -18,14 +18,12 @@ import { easeOut } from "../../ghost";
 import { mixColors, seriesColors, accentFillOf } from "../../theme";
 import {
   chartScale, chartSeries, flowLegend, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintLegend, paintSlotLabels, plotHeight,
-  preciseText, slotLabels, labelRows, fieldTitle, tickLabels, traceLine, baselineGradient, type ChartGeometry, type ChartSlot, type Rect,
+  preciseText, slotLabels, labelRows, fieldTitle, tickLabels, traceLine, baselineGradient, paintEndDot, type ChartGeometry, type ChartSlot, type Rect,
 } from "../chart-kit";
 import type { ChartKindDef } from "./types";
 
 /** The narrowest slot per point before the chart says it's too narrow. */
 const MIN_AREA_SLOT = 3;
-/** The radius of the dot at each series' last point, as on a line chart. */
-const LAST_DOT = 2.75;
 
 export interface AreaGeometry {
   /** For each series, its runs of neighbouring points (broken at gaps), relative to the box. */
@@ -58,7 +56,7 @@ export const area: ChartKindDef = {
     const plotH = plotHeight(box.w, t);
     const values = d.slots.flatMap((s) => s.values.flatMap((v) => (v === null ? [] : [v])));
     // "bar" keeps 0 on the scale: an area's fill reaches down to it.
-    const scale = chartScale([0, ...values], "bar", Math.max(2, Math.min(6, Math.floor(plotH / 44))));
+    const scale = chartScale([0, ...values], "bar", Math.max(2, Math.min(6, Math.floor(plotH / 44))), false);
     const tickText = tickLabels(scale.ticks, scale.step, input.format);
     const axisW = Math.ceil(Math.max(...tickText.map((s) => m.width(s, labelFont)))) + t.space.sm;
     const plot: Rect = { x: axisW, y: top + Math.ceil(labelLH / 2), w: Math.max(0, box.w - axisW), h: plotH };
@@ -175,7 +173,7 @@ export const area: ChartKindDef = {
         g.beginPath();
         traceLine(g, run, ox, oy, d.smooth);
         g.strokeStyle = colorOf(k);
-        g.lineWidth = 2.25;
+        g.lineWidth = 2.5;
         g.stroke();
       }
     });
@@ -184,13 +182,7 @@ export const area: ChartKindDef = {
       const run = runs[runs.length - 1];
       const last = run?.[run.length - 1];
       if (!last) return;
-      g.beginPath();
-      g.arc(ox + last.x, oy + last.y, LAST_DOT, 0, Math.PI * 2);
-      g.fillStyle = c.raised;
-      g.fill();
-      g.lineWidth = 1.75;
-      g.strokeStyle = colorOf(k);
-      g.stroke();
+      paintEndDot(ctx, ox + last.x, oy + last.y, colorOf(k));
     });
     g.restore();
 

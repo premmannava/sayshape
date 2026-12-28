@@ -23,7 +23,7 @@ describe("scale= and bars=", () => {
     expect(textTheme(lightTheme, node)).toBe(lightTheme);
     expect(geometry(PIE).pie!.r).toBe(80);
     expect(geometry(PIE).pie!.inside).toBeUndefined();
-    expect(geometry(BAR).slots[0]!.bar!.w).toBe(44);
+    expect(geometry(BAR).slots[0]!.bar!.w).toBe(36);
   });
   it("draw a pie larger, step by step, with words on the slices that hold them", () => {
     const sizes = ["", " scale=lg", " scale=xl", " scale=full"].map((s) => geometry(PIE + s).pie!.r * 2);

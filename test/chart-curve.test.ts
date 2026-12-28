@@ -1,7 +1,6 @@
 /**
- * Line and area charts join discrete points with straight segments, so a
- * curve never draws values between samples that were never measured;
- * curve=smooth is the opt-in.
+ * Line and area charts join their points with a soft curve that never goes
+ * past them (smoothLineControls); curve=straight joins them straight.
  */
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
@@ -41,14 +40,14 @@ describe("line shape", () => {
   });
 
   for (const kind of ["line", "area"]) {
-    it(`kind=${kind} draws straight segments by default, so nothing is drawn between the yearly points`, () => {
-      const calls = pathCalls(`state r=${RETURNS}\nchart "Returns" kind=${kind} items=r x=year y=r format=percent\n`);
+    it(`kind=${kind} curve=straight joins the points with straight lines`, () => {
+      const calls = pathCalls(`state r=${RETURNS}\nchart "Returns" kind=${kind} items=r x=year y=r format=percent curve=straight\n`);
       expect(calls).toContain("lineTo");
       expect(calls).not.toContain("curve");
     });
 
-    it(`kind=${kind} curve=smooth opts in to the monotone curve`, () => {
-      const spec = `state r=${RETURNS}\nchart "Returns" kind=${kind} items=r x=year y=r curve=smooth\n`;
+    it(`kind=${kind} draws the monotone curve by default`, () => {
+      const spec = `state r=${RETURNS}\nchart "Returns" kind=${kind} items=r x=year y=r\n`;
       expect(pathCalls(spec)).toContain("curve");
       const ui = render(spec, { width: 600 });
       expect((ui.find("chart").box!.data as ChartGeometry).smooth).toBe(true);
@@ -56,9 +55,9 @@ describe("line shape", () => {
     });
   }
 
-  it("chart-line layers over bars follow the chart: straight by default", () => {
+  it("chart-line layers over bars curve too", () => {
     const calls = pathCalls(`state r=${RETURNS}\nchart "Returns" kind=bar items=r x=year y=r\n  chart-line y=r\n`);
-    expect(calls).not.toContain("curve");
+    expect(calls).toContain("curve");
   });
 
   it("warns that curve= does nothing on other kinds", () => {

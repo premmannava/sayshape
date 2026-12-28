@@ -48,19 +48,20 @@ import { REVEAL_MS } from "../loading";
 import type { ComponentDef, LayoutContext, PropReader } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
 import { bareExpression, isBlank } from "../expr";
+import { slicePath } from "./chart-slice";
 import { ellipsize } from "../text";
 import { isLegendDetail, leftOut, paintLegendRows, pressLegend } from "./pie-hide";
 import { CHART_SIZES, SERIES_COUNT, seriesColors, sliceColors, type Theme, accentFillOf, PHONE_WIDTH } from "../theme";
 import { contrastRatio } from "../contrast";
 import { BARS_PROP, chartTheme, grown, plainTheme, SCALE_PROP } from "../scale";
-import { ICON_TAP } from "./input";
+import { fitText, ICON_TAP } from "./input";
 import type { Box, SayShapeNode, Value } from "../types";
 import { easeOut, paintGhost, staggered } from "../ghost";
 import { onProp, themeFont } from "./util";
 import { statSizes } from "./content";
 import { CHART_KINDS, paintSankeyHover, sankeyLinkAt, type SankeyGeometry } from "./chart-kinds";
 import {
-  mutedBar, onFill, barPath, chartData, smoothLineControls, traceLine, baselineGradient, chartSeries, chartScale, INSET, labelOf, numberAt, FORMATS, paintAxisGrid, paintMessage, paintSlotLabels, paintTitle, slotLabels, labelRows, fieldTitle, fit, flowLegend, header, KINDS, LOCALE, MAX_CHART_ITEMS, paintLegend, paintPremiumBar,
+  mutedBar, onFill, barPath, chartData, smoothLineControls, traceLine, baselineGradient, paintEndDot, chartSeries, chartScale, INSET, labelOf, numberAt, FORMATS, paintAxisGrid, paintMessage, paintSlotLabels, paintTitle, slotLabels, labelRows, fieldTitle, fit, flowLegend, header, KINDS, LOCALE, MAX_CHART_ITEMS, paintLegend, paintPremiumBar,
   legendValueTexts, plotHeight, shareText, shortText, SWATCH, SWATCH_GAP, tickLabels, valueStyle, valueText, valueTextIn,
   formatter, type ChartData, type ChartGeometry, type ChartSlot, type SeriesData, type Ctx, type Format, type Kind, type LegendItem, type PaintCtx, type PieSlice, type Rect, chartSizes, uprightBar,
 } from "./chart-kit";
@@ -99,7 +100,7 @@ export const HBAR_LABEL_SHARE = 0.4;
 const MIN_HBAR_AREA = 40;
 /** Grouped bars: the narrowest bar, and the surface gap between bars in a group. */
 const MIN_GROUP_BAR = 3;
-const BAR_GAP = 2;
+const BAR_GAP = 3;
 
 type AxisKind = "bar" | "line";
 const isRound = (k: Kind): k is "pie" | "donut" => k === "pie" || k === "donut";
@@ -253,7 +254,9 @@ const pieSize = (w: number, t: Theme) => {
   return Math.min(w, roundMax, Math.round(Math.max(roundMax > MAX_ROUND_SIZE ? 240 : 140, w * roundShare)));
 };
 /** A donut's hole as a share of its radius: a slim ring reads as more refined than a thick one. */
-const DONUT_INNER = 0.68;
+const DONUT_INNER = 0.76;
+/** Drawn larger (scale=), the ring keeps room for words on it. */
+const DONUT_INNER_LARGE = 0.68;
 /** A donut's centre total is semibold, as a stat's figure is. */
 const CENTER_WEIGHT = 600;
 /**
@@ -287,9 +290,30 @@ function gridLegend(entries: Array<{ label: string; detail: string; color: numbe
   return { items, bottom: top + Math.ceil(entries.length / cols) * lh };
 }
 
+/** Room over a bar for its value: the label's height and the air under it. */
+const VALUE_ROOM = 20;
+
+/**
+ * The scale of upright bars that all show their value (few of them, each label
+ * fitting over its bar): from the deepest to the tallest with room for the
+ * labels, and no ticks. Null when any bar would go without its value, a 0 included.
+ */
+function directScale(values: readonly number[], n: number, w: number, plotH: number, format: Format, ctx: Ctx): { min: number; max: number; step: number; ticks: number[] } | null {
+  const slotW = w / n;
+  if (!values.length || n > 7 || slotW < 54 || values.some((v) => v === 0)) return null;
+  const font = themeFont(ctx.theme, 600, grown(11, ctx.theme));
+  const fits = (text: string) => ctx.measure.width(text, font) < slotW - 8;
+  const style = valueStyle(values, format, fits);
+  if (!values.every((v) => fits(style(v, fits)))) return null;
+  const hi = Math.max(0, ...values), lo = Math.min(0, ...values), room = grown(VALUE_ROOM, ctx.theme) - INSET;
+  const unit = (hi - lo) / (plotH - 2 * INSET - room * ((hi > 0 ? 1 : 0) + (lo < 0 ? 1 : 0)));
+  const max = hi > 0 ? hi + unit * room : 0, min = lo < 0 ? lo - unit * room : 0;
+  return Number.isFinite(max / 2 - min / 2) && unit > 0 ? { min, max, step: max / 2 - min / 2, ticks: [] } : null;
+}
+
 function axisGeometry(
   box: { w: number }, d: SeriesData, series: ChartGeometry["series"], kind: AxisKind, format: Format, title: string, line: number, ctx: Ctx,
-  layersWritten: LayerInput | null = null,
+  layersWritten: LayerInput | null = null, valuesAsked = false,
 ): { g: ChartGeometry; h: number } {
   const t: Theme = ctx.theme;
   const m = ctx.measure;
@@ -309,9 +333,11 @@ function axisGeometry(
   const layerInput = settleAxes(layersWritten, own, format);
   const values = [...own, ...layerValues(layerInput)];
   const plotH = plotHeight(box.w, t);
-  const scale = chartScale(values, kind, Math.max(2, Math.min(6, Math.floor(plotH / 44))));
+  // Bars that each carry their value need no scale beside them: the same numbers twice only crowd the chart.
+  const direct = kind === "bar" && ns === 1 && !layersWritten ? directScale(own, d.slots.length, box.w, plotH, format, ctx) : null;
+  const scale = direct ?? chartScale(values, kind, Math.max(2, Math.min(6, Math.floor(plotH / 44))), valuesAsked || (ns === 1 && !layerInput?.lines.length));
   const tickText = tickLabels(scale.ticks, scale.step, format);
-  const axisW = Math.ceil(Math.max(...tickText.map((s) => m.width(s, labelFont)))) + t.space.sm;
+  const axisW = direct ? 0 : Math.ceil(Math.max(...tickText.map((s) => m.width(s, labelFont)))) + t.space.sm;
   const right = rightScale(layerInput, scale.ticks, kind === "bar");
   const rightText = right ? tickLabels(right.ticks, right.step, right.format) : [];
   const rightW = right ? Math.ceil(Math.max(...rightText.map((s) => m.width(s, labelFont)))) + t.space.sm : 0;
@@ -336,8 +362,8 @@ function axisGeometry(
   const placed = slotLabels(d.slots.map((s) => s.label), plot, box.w, labelFont, ctx);
   const barW = uprightBar(slotW, t);
   // Side by side, the bars share a little more of the slot, each a little slimmer.
-  const cs = chartSizes(t), wide = cs === CHART_SIZES ? slotW * 0.74 : Math.max(ns * MIN_GROUP_BAR + (ns - 1) * BAR_GAP, slotW * Math.min(0.9, cs.barShare + 0.14));
-  const group = grouped ? Math.min(wide, ns * 34 * (cs.barMax / CHART_SIZES.barMax) + (ns - 1) * BAR_GAP) : barW;
+  const cs = chartSizes(t), wide = cs === CHART_SIZES ? slotW * 0.68 : Math.max(ns * MIN_GROUP_BAR + (ns - 1) * BAR_GAP, slotW * Math.min(0.9, cs.barShare + 0.14));
+  const group = grouped ? Math.min(wide, ns * 28 * (cs.barMax / CHART_SIZES.barMax) + (ns - 1) * BAR_GAP) : barW;
   const each = grouped ? (group - (ns - 1) * BAR_GAP) / ns : barW;
 
   const slots: ChartSlot[] = d.slots.map((s, i) => {
@@ -651,7 +677,7 @@ function roundGeometry(box: { w: number }, d: PieData, kind: "pie" | "donut", fo
     a = slice.end;
     return slice;
   });
-  const inner = kind === "donut" ? Math.round(r * DONUT_INNER) : 0;
+  const inner = kind === "donut" ? Math.round(r * (size > MAX_ROUND_SIZE ? DONUT_INNER_LARGE : DONUT_INNER)) : 0;
 
   // Percentages that add up to a whole are already each slice's share: the legend would say
   // "8% · 8%", and the centre a total of "100%" that tells nobody anything.
@@ -904,12 +930,15 @@ function paintHbar(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: nu
   g.textAlign = "left";
   g.fillStyle = c.ink;
   for (const s of d.slots) if (s.shownLabel && s.cy !== undefined) g.fillText(s.shownLabel, ox + s.labelX, oy + s.cy);
-  g.lineWidth = 1;
-  g.strokeStyle = d.min < 0 ? c.muted : c.line;
-  g.beginPath();
-  g.moveTo(Math.round(ox + zero) + 0.5, oy + d.plot.y);
-  g.lineTo(Math.round(ox + zero) + 0.5, oy + d.plot.y + d.plot.h);
-  g.stroke();
+  // Bars that all start at the same place need no line there; ones that go both ways do.
+  if (d.min < 0) {
+    g.lineWidth = 1;
+    g.strokeStyle = c.muted;
+    g.beginPath();
+    g.moveTo(Math.round(ox + zero) + 0.5, oy + d.plot.y);
+    g.lineTo(Math.round(ox + zero) + 0.5, oy + d.plot.y + d.plot.h);
+    g.stroke();
+  }
 
   g.globalAlpha = base;
   const hot = ctx.pointer && ctx.isHovered(box.node)
@@ -924,7 +953,7 @@ function paintHbar(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: nu
       if (w <= 0.25) return;
       const right = full.x >= zero - 0.01;
       const b = { x: right ? full.x : full.x + full.w - w, y: full.y, w, h: full.h };
-      ctx.roundRect(ox + b.x, oy + b.y, b.w, b.h, Math.min(6, b.w / 2, b.h / 2));
+      ctx.roundRect(ox + b.x, oy + b.y, b.w, b.h, Math.min(9, b.w / 2, b.h / 2));
       const hover = ctx.tween(box.node, `hbar:highlight:${i}:${k}`,
         hot?.kind === "slot" && hot.index === i ? 1 : 0, 165);
       const fill = d.highlight && !d.highlight.includes(i) ? mutedBar(theme, colorOf(k)) : colorOf(k);
@@ -1104,7 +1133,7 @@ function chartGeometry(
       }
     }
     out = kind === "hbar" ? hbarGeometry(box, data, series, format, p.text(), line, ctx, ctx.barThickness)
-      : across ?? axisGeometry(box, data, series, kind as AxisKind, format, p.text(), line, ctx, readLayers(layerKids, items, ctx.props, line, ctx.warn));
+      : across ?? axisGeometry(box, data, series, kind as AxisKind, format, p.text(), line, ctx, readLayers(layerKids, items, ctx.props, line, ctx.warn), p.bool("values"));
   }
   if (layerKids.length && kind !== "bar" && kind !== "line") {
     ctx.warn?.(`chart on line ${line}: chart-line, chart-rule and chart-note are drawn on kind=bar and kind=line only, so they were left out of this kind=${kind} chart`);
@@ -1119,7 +1148,7 @@ function chartGeometry(
       else ctx.warn?.(`chart on line ${line}: highlight="${want}" matches no item, so every bar is drawn the same. highlight= is an item's x value as shown, like highlight="${out.g.slots[0]?.label ?? "Jan"}"`);
     }
   }
-  if (!out.g.message && (out.g.kind === "line" || out.g.kind === "area") && p.oneOf("curve", ["straight", "smooth"] as const, "straight") === "smooth") out.g.smooth = true;
+  if (!out.g.message && p.oneOf("curve", ["straight", "smooth"] as const, "smooth") === "smooth") out.g.smooth = true;
   return out;
 }
 
@@ -1155,7 +1184,7 @@ export const chart: ComponentDef = {
     total: { type: "string", description: "Waterfall only: the name of an extra last bar showing the total the changes add up to, e.g. total=\"Net income\"." },
     values: { type: "boolean", default: false, description: "bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits." },
     highlight: { type: "string", description: "bar, hbar, stacked: one item's x value, e.g. highlight=\"Mar\"; its bar keeps full color, the others fade." },
-    curve: { type: "enum", values: ["straight", "smooth"], default: "straight", description: "line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only." },
+    curve: { type: "enum", values: ["straight", "smooth"], default: "smooth", description: "line and area: a soft curve through every point, never past one; straight joins them with straight lines." },
     format: { type: "enum", values: FORMATS, currency: true, default: "number", description: "How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number." },
     scale: SCALE_PROP,
     bars: BARS_PROP,
@@ -1378,7 +1407,8 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       };
       const marks = d.marks;
       const sliceShown = marks && marks.selected >= 0 ? d.pie.slices.map((_, i) => (isChosen(marks, i) ? slices[i % slices.length]! : mutedBar(theme, slices[i % slices.length]!))) : slices;
-      paintRound(box, ctx, shown, ox, oy, sliceShown, reveal);
+      const hot = reveal >= 1 ? hoverOf(box, ctx, shown).hover : null;
+      paintRound(box, ctx, shown, ox, oy, sliceShown, reveal, hot?.kind === "slice" ? hot.index : -1);
       g.globalAlpha = base * fade;
       paintLegend(ctx, d, ox, oy, (k) => slices[k % slices.length]!);
       g.globalAlpha = base;
@@ -1429,7 +1459,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
           const h = ctx.tween(box.node, `bar:${i}:${k}`, full.h, 440) * grow;
           if (h <= 0.25) return;
           const b = { x: full.x, y: up ? full.y + full.h - h : full.y, w: full.w, h };
-          barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(7, b.w / 2, b.h), up, ctx.theme.shapes?.corners);
+          barPath(g, ox + b.x, oy + b.y, b.w, b.h, Math.min(9, b.w / 2, b.h), up, ctx.theme.shapes?.corners);
           const hover = ctx.tween(box.node, `bar:highlight:${i}:${k}`,
             hot?.kind === "slot" && hot.index === i ? 1 : 0, 165);
           const fill = d.highlight && !d.highlight.includes(i) ? mutedBar(theme, colorOf(k)) : colorOf(k);
@@ -1492,7 +1522,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
             g.closePath();
             g.save();
             g.fillStyle = gradient;
-            g.globalAlpha *= 0.14;
+            g.globalAlpha *= 0.2;
             g.fill();
             g.restore();
           }
@@ -1506,13 +1536,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
           g.beginPath();
           traceLine(g, run, ox, oy, d.smooth);
           g.strokeStyle = colorOf(k);
-          // A hair of colored depth below a crisp core, not a permanent glow.
-          g.save();
-          g.lineWidth = 5;
-          g.globalAlpha *= 0.11;
-          g.stroke();
-          g.restore();
-          g.lineWidth = 2.25;
+          g.lineWidth = 2.5;
           g.stroke();
         }
       });
@@ -1523,13 +1547,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
         for (const run of runs) {
           for (const pt of run) {
             if (pt !== last && run.length > 1) continue;
-            g.beginPath();
-            g.arc(ox + pt.x, oy + pt.y, run.length === 1 ? 3.5 : 2.75, 0, Math.PI * 2);
-            g.fillStyle = c.raised;
-            g.fill();
-            g.lineWidth = 1.75;
-            g.strokeStyle = colorOf(k);
-            g.stroke();
+            paintEndDot(ctx, ox + pt.x, oy + pt.y, colorOf(k));
           }
         }
       });
@@ -1550,47 +1568,26 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
 };
 
 
-function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: number, palette: readonly string[], reveal = 1): void {
+function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: number, palette: readonly string[], reveal = 1, hot = -1): void {
   const { g, theme } = ctx;
   const c = theme.colors;
   const pie = d.pie!;
   const cx = ox + pie.cx, cy = oy + pie.cy;
-  // Angles are measured clockwise from the top; the canvas's 0 is at three o'clock.
-  const at = (a: number) => a - Math.PI / 2;
   // Just after the data arrived, the slices sweep round from the top.
   const sweep = reveal < 1 ? Math.PI * 2 * easeOut(reveal) : Infinity;
   const base = g.globalAlpha;
-  for (const s of pie.slices) {
+  for (const [i, s] of pie.slices.entries()) {
     if (s.start >= sweep) break;
     const end = Math.min(s.end, sweep);
     if (end - s.start <= 1e-6) continue;
-    g.beginPath();
-    if (pie.inner) {
-      g.arc(cx, cy, pie.r, at(s.start), at(end));
-      g.arc(cx, cy, pie.inner, at(end), at(s.start), true);
-    } else {
-      g.moveTo(cx, cy);
-      g.arc(cx, cy, pie.r, at(s.start), at(end));
-    }
-    g.closePath();
+    // The one pointed at comes forward a little, and the others step back.
+    const on = ctx.tween(box.node, `pie:on:${i}`, hot === i ? 1 : 0, 165), off = ctx.tween(box.node, `pie:off:${i}`, hot >= 0 && hot !== i ? 1 : 0, 165);
+    slicePath(g, { cx, cy, r: pie.r + 3 * on, inner: pie.inner ? pie.inner - on : 0, start: s.start, end });
+    g.globalAlpha = base * (1 - 0.6 * off);
     g.fillStyle = palette[s.color % palette.length]!;
     g.fill();
   }
-  // A thin surface line between slices, so neighbours read apart without relying on color.
-  if (pie.slices.filter((s) => s.end - s.start > 1e-3).length > 1) {
-    g.lineWidth = 2;
-    g.lineCap = "butt";
-    g.strokeStyle = c.raised;
-    for (const s of pie.slices) {
-      if (s.start >= sweep) break;
-      if (s.end - s.start <= 1e-6) continue;
-      const a = at(s.start);
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * pie.inner, cy + Math.sin(a) * pie.inner);
-      g.lineTo(cx + Math.cos(a) * (pie.r + 1), cy + Math.sin(a) * (pie.r + 1));
-      g.stroke();
-    }
-  }
+  g.globalAlpha = base;
   if (pie.inside && reveal >= 0.4) {
     const lh = Math.round(theme.text.caption * 1.35);
     g.globalAlpha = base * easeOut((reveal - 0.4) / 0.6);
@@ -1616,7 +1613,9 @@ function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
     const m = pie.center;
     g.globalAlpha = base * easeOut((reveal - 0.4) / 0.6);
     const capLH = Math.round(theme.text.caption * 1.4);
-    const shift = m.caption ? capLH / 2 : 0;
+    // Pointing at a slice reads it out here, in place of the total.
+    const said = centerSays(ctx, pie, hot, m, readFormat(ctx.props(box.node), FORMATS, "number"));
+    const shift = m.caption || said ? capLH / 2 : 0;
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = m.font;
@@ -1624,16 +1623,31 @@ function paintRound(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
     const total = ctx.tween(box.node, "pie:center:total", pie.total, 520);
     const format = readFormat(ctx.props(box.node), FORMATS, "number");
     const moving = total === pie.total ? m.text : valueText(total, format);
-    g.fillText(g.measureText(moving).width <= pie.inner * 1.7 ? moving : m.text, cx, cy - shift);
-    if (m.caption) {
+    g.fillText(said ? said.text : g.measureText(moving).width <= pie.inner * 1.7 ? moving : m.text, cx, cy - shift);
+    if (said || m.caption) {
       g.font = m.captionFont;
       g.fillStyle = c.muted;
-      g.fillText(m.caption, cx, cy - shift + m.lh / 2 + capLH / 2);
+      g.fillText(said ? said.caption : m.caption, cx, cy - shift + m.lh / 2 + capLH / 2);
     }
   }
 }
 
 
+
+/** What a donut's centre says while a slice is pointed at: its value, over its name and share. Null when the value doesn't fit. */
+function centerSays(ctx: PaintCtx, pie: NonNullable<ChartGeometry["pie"]>, hot: number, center: { font: string; captionFont: string }, format: Format): { text: string; caption: string } | null {
+  const s = pie.slices[hot];
+  if (!s) return null;
+  const { g } = ctx, room = pie.inner * 1.7;
+  g.save();
+  g.font = center.font;
+  const text = valueTextIn(s.value, format, (v) => g.measureText(v).width <= room);
+  g.font = center.captionFont;
+  const share = ` · ${shareText(s.share)}`;
+  const caption = text === null ? "" : fitText(g, s.label, Math.max(0, room - g.measureText(share).width)) + share;
+  g.restore();
+  return text === null ? null : { text, caption };
+}
 
 /** The dot the arrow keys are on while a scatter has focus, or -1. */
 function scatterFocus(box: Box, ctx: PaintCtx, d: ChartGeometry): number {
@@ -1641,9 +1655,8 @@ function scatterFocus(box: Box, ctx: PaintCtx, d: ChartGeometry): number {
   return -1;
 }
 
-/** Draw the active mark and an in-canvas tooltip. This works in sandboxed MCP Apps
- * without a DOM portal, network access, or a second UI layer. */
-function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
+/** What's pointed at (or has the keyboard) in a chart, and where its tip goes. */
+function hoverOf(box: Box, ctx: PaintCtx, d: ChartGeometry): { hover: ChartHover | null; anchor: { x: number; y: number; gap?: number } | null } {
   let hover: ChartHover | null = null;
   let anchor: { x: number; y: number; gap?: number } | null = null;
   if (ctx.pointer && ctx.isHovered(box.node)) {
@@ -1666,9 +1679,16 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
     hover = { kind: d.pie ? "slice" : "slot", index: focusedMark };
     anchor = { x: box.x + r.x + r.w / 2, y: box.y + r.y + r.h / 2 };
   }
+  return { hover, anchor };
+}
+
+/** Draw the active mark and an in-canvas tooltip. This works in sandboxed MCP Apps
+ * without a DOM portal, network access, or a second UI layer. */
+function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
+  const { hover, anchor } = hoverOf(box, ctx, d);
   if (!hover || !anchor) return;
   const { g, theme } = ctx;
-  const c = theme.colors, palette = seriesColors(theme);
+  const c = theme.colors, palette = seriesColors(theme), slices = sliceColors(theme);
   const ox = box.x, oy = box.y;
   const format = readFormat(ctx.props(box.node), FORMATS, "number");
   const precise = (value: number): string => {
@@ -1681,25 +1701,9 @@ function paintChartHover(box: Box, ctx: PaintCtx, d: ChartGeometry): void {
   if (hover.kind === "slice" && d.pie) {
     const s = d.pie.slices[hover.index]!;
     heading = s.label;
-    rows.push({ text: precise(s.value) + " · " + shareText(s.share), color: accentFillOf(ctx.theme) });
-    const p = d.pie, toCanvas = (a: number) => a - Math.PI / 2;
-    g.beginPath();
-    g.arc(ox + p.cx, oy + p.cy, p.r, toCanvas(s.start), toCanvas(s.end));
-    if (p.inner) g.arc(ox + p.cx, oy + p.cy, p.inner, toCanvas(s.end), toCanvas(s.start), true);
-    else g.lineTo(ox + p.cx, oy + p.cy);
-    g.closePath();
-    g.fillStyle = accentFillOf(ctx.theme);
-    g.fill();
-    g.strokeStyle = c.raised;
-    g.lineWidth = 2;
-    g.stroke();
-    // Keep the legend keyed to the active slice rather than leaving a gray marker.
-    const swatch = d.legend[hover.index]?.swatch;
-    if (swatch) {
-      ctx.roundRect(ox + swatch.x, oy + swatch.y, swatch.w, swatch.h, 3);
-      g.fillStyle = accentFillOf(ctx.theme);
-      g.fill();
-    }
+    rows.push({ text: precise(s.value) + " · " + shareText(s.share), color: slices[s.color % slices.length]! });
+    // A donut's centre says it (centerSays), so a tip over it would only repeat it.
+    if (d.pie.center && centerSays(ctx, d.pie, hover.index, d.pie.center, format)) rows.length = 0;
   } else if (hover.kind === "slot") {
     const s = d.slots[hover.index]!;
     heading = s.label;

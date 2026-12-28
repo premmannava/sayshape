@@ -225,7 +225,7 @@ export interface ChartSizes {
 
 /** The sizes every chart has unless its theme or its spec says otherwise. */
 export const CHART_SIZES: Readonly<ChartSizes> = Object.freeze({
-  plotMax: 238, plotShare: 0.42, roundMax: 160, roundShare: 0.45, barMax: 44, barShare: 0.6, barAcross: 1,
+  plotMax: 238, plotShare: 0.42, roundMax: 160, roundShare: 0.45, barMax: 36, barShare: 0.5, barAcross: 1,
 });
 
 /** The sizes every theme has unless it says otherwise: the ones components drew with before these were tokens. */

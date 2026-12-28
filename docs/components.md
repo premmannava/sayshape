@@ -483,7 +483,7 @@ A chart of a list of records: bar or line for one or more numbers per item, such
 | `total` | string | Waterfall only: the name of an extra last bar showing the total the changes add up to, e.g. total="Net income". |
 | `values` | boolean | bar, hbar, stacked: write each bar's value (stacked: totals and parts) where it fits. |
 | `highlight` | string | bar, hbar, stacked: one item's x value, e.g. highlight="Mar"; its bar keeps full color, the others fade. |
-| `curve` | `straight` / `smooth` | line and area: straight lines between points, true to the data; smooth curves them, for continuous readings only. |
+| `curve` | `straight` / `smooth` | line and area: a soft curve through every point, never past one; straight joins them with straight lines. |
 | `format` | `number` / `money` / `percent` | How values read: number (37,000), money ($37,000), a currency's code (EUR: €37,000) or percent (42%), for values that are already percentages, like a rate of 42 or a retention of 61.5. Amounts under a million are written in full and larger ones shortened ($1.2M); the axis, and a label with no room for its full amount, are shortened sooner ($37K). On a scatter it formats y only; x reads as a plain number. |
 | `scale` | `lg` / `xl` / `full` | Draws it larger: lg, xl or full (the largest). For a poster, a menu, a wall screen, or when asked for bigger; leave it out otherwise. |
 | `bars` | `thin` / `thick` | bar, hbar, stacked and waterfall: thinner or thicker bars than usual. |
@@ -516,12 +516,12 @@ chart-line "Last year" y=last_year
 
 ### `chart-rule`
 
-Under a bar or line chart: a level drawn across the plot, such as a target, a budget or an average.
+Under a bar or line chart: a level drawn across the plot, such as a target, a budget or a limit; an average or median line only when asked for.
 
 | Prop | Type | Description |
 |---|---|---|
 | `"text"` | text | What the level is, shown at its end, e.g. "Target". |
-| `y` | expression, required | The level, a number or a formula, e.g. y=50000 or y={avg(pluck(sales, 'revenue'))}. |
+| `y` | expression, required | The level, a number or a formula, e.g. y=50000 or y={budget}. |
 
 Only inside: `chart`.
 

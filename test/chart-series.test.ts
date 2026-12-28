@@ -115,7 +115,7 @@ describe("multi-series bar", () => {
     for (const s of g.slots) {
       const [a, b] = s.bars!;
       expect(a!.x + a!.w).toBeLessThan(b!.x);
-      expect(b!.x - (a!.x + a!.w)).toBeCloseTo(2);
+      expect(b!.x - (a!.x + a!.w)).toBeCloseTo(3);
       // Both halves of a group straddle the slot's centre.
       expect(a!.x).toBeLessThan(s.cx);
       expect(b!.x + b!.w).toBeGreaterThan(s.cx);

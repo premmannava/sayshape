@@ -157,7 +157,7 @@ describe("premium canvas chart treatments", () => {
       { offset: 0, color: theme.colors.accent },
       { offset: 1, color: theme.colors.raised },
     ]);
-    expect(fills[0]!.globalAlpha).toBeLessThan(0.2);
+    expect(fills[0]!.globalAlpha).toBeLessThan(0.25);
     expect(ui.drawOps.some((op) => op.op === "stroke" && op.strokeStyle === theme.colors.accent)).toBe(true);
     ui.destroy();
   });

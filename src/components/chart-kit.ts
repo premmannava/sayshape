@@ -117,7 +117,7 @@ export type ChartGeometry = {
   values?: boolean;
   /** highlight= on bar, hbar and stacked: the slots kept in full color while the others are muted. */
   highlight?: number[];
-  /** curve=smooth on line and area (and their chart-line layers): a monotone curve instead of straight segments. */
+  /** Lines curve softly between points, never past them, unless curve=straight. Also on chart-line layers. */
   smooth?: boolean;
   /** bind=: the items people can press (chart-press.ts). */
   marks?: ChartMarks;
@@ -210,8 +210,8 @@ export function cleanTick(v: number, step: number): number {
   return Number(v.toPrecision(15));
 }
 
-/** The value range and ticks: bars include 0; a constant line gets room around it. */
-export function chartScale(values: readonly number[], kind: Kind, target: number): { min: number; max: number; step: number; ticks: number[] } {
+/** The value range and ticks: bars include 0, with room for the values over them unless there are none (labelled); a constant line gets room around it. */
+export function chartScale(values: readonly number[], kind: Kind, target: number, labelled = true): { min: number; max: number; step: number; ticks: number[] } {
   let lo = Math.min(...values), hi = Math.max(...values);
   if (kind === "bar") { lo = Math.min(0, lo); hi = Math.max(0, hi); }
   if (lo === hi) {
@@ -231,7 +231,7 @@ export function chartScale(values: readonly number[], kind: Kind, target: number
   // Bars: room for the value written over the tallest (and under the deepest)
   // bar. Without it a bar that reaches the top tick gets its label inside while
   // the others' sit above; one more step when the end is that close.
-  if (kind === "bar") {
+  if (kind === "bar" && labelled) {
     if (hi > 0 && last * step - hi < step * BAR_HEADROOM) last++;
     if (lo < 0 && lo - first * step < step * BAR_HEADROOM) first--;
   }
@@ -414,6 +414,19 @@ export function shareText(share: number): string {
   return pct > 0 && pct < 1 ? "<1%" : `${Math.round(pct)}%`;
 }
 
+/** The dot at the end of a line: solid, with a rim in the page's color so it stands clear of the line. */
+export function paintEndDot(ctx: PaintCtx, x: number, y: number, color: string): void {
+  const { g, theme } = ctx;
+  g.beginPath();
+  g.arc(x, y, 6, 0, Math.PI * 2);
+  g.fillStyle = theme.colors.raised;
+  g.fill();
+  g.beginPath();
+  g.arc(x, y, 4, 0, Math.PI * 2);
+  g.fillStyle = color;
+  g.fill();
+}
+
 /** Room inside the plot so dots at the top and bottom stay within it. */
 export const INSET = 5;
 
@@ -517,7 +530,7 @@ export function paintLegend(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: num
   g.font = d.legendFont;
   g.textBaseline = "middle";
   for (const it of d.legend) {
-    ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, 3);
+    ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, it.swatch.w / 2);
     if (it.out) {
       // Left out by the person: an empty square and a line through the name, both still easy to read.
       g.strokeStyle = c.muted;
@@ -584,7 +597,7 @@ export function paintAxisGrid(ctx: PaintCtx, d: ChartGeometry, ox: number, oy: n
     g.strokeStyle = c.line;
     // Lighter than other lines: the grid is a guide, not part of the data.
     g.save();
-    g.globalAlpha *= 0.55;
+    g.globalAlpha *= 0.45;
     g.stroke();
     g.restore();
     g.fillStyle = c.muted;
@@ -833,9 +846,8 @@ export function baselineGradient(
 }
 
 /**
- * A series' line through its points: straight segments unless smooth, since
- * a curve between discrete samples (yearly returns, weekly weights) draws
- * values that were never measured. curve=smooth asks for the monotone curve.
+ * A series' line through its points: a soft curve that never goes past them
+ * (smoothLineControls), or straight segments with curve=straight.
  */
 export function traceLine(
   g: CanvasRenderingContext2D,

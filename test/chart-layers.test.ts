@@ -158,7 +158,7 @@ describe("a second axis", () => {
     expect(ui.diagnostics).toEqual([]);
     const d = geo(ui), r = right(ui)!;
     expect(r.ticks.map((t) => t.y)).toEqual(d.ticks.map((t) => t.y));
-    expect(r.ticks.map((t) => t.label)).toEqual(["0%", "5%", "10%", "15%", "20%"]);
+    expect(r.ticks.map((t) => t.label)).toEqual(["0%", "6%", "12%", "18%"]);
     expect(r.ticks.at(-1)!.value).toBeGreaterThanOrEqual(18);
     // It uses the plot's height instead of lying along the bottom.
     const ys = d.layers!.lines[0]!.runs[0]!.map((p) => p.y);
