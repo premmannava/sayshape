@@ -56,12 +56,14 @@ import type { Box, SayShapeNode, Value } from "../types";
 import { fitText } from "./input";
 import { fitRect } from "./media";
 import { drawIcon } from "../icons";
+import { fillSoftly, isSoft, outlineFree } from "./soft";
+import { shaded } from "./chart-kit";
 import { isOpenableUrl } from "../actions";
 import { chevron, fillTint, onProp, partBox, runOn, themeFont, toneColor, type Tone } from "./util";
 import { EMPTY_CELL, FORMAT_NAMES, formatValue, isNumericFormat, needsCents, type FormatName } from "./formats";
 import { dressColumns, FOLD_OVER, FOLD_SHOWN, statusTone, type Written } from "./table-dress";
 import { readNumber } from "../read-values";
-import { isDarkTheme } from "../theme";
+import { isDarkTheme, seriesColors } from "../theme";
 import { paintGhost, staggered } from "../ghost";
 import { MOTION } from "../design";
 
@@ -894,9 +896,11 @@ function paintTable(box: Box, ctx: PaintContext): void {
   // it must be opaque, because the scroll fades and the sticky header are drawn in it.
   const hairline = theme.surfaces === "lines";
   ctx.roundRect(ox + f.x + 0.5, oy + f.y + 0.5, f.w - 1, f.h - 1, theme.radius.md);
+  const soft = isSoft(theme), free = outlineFree(theme);
   g.fillStyle = c.raised;
-  g.fill();
-  if (!d.embeddedInCard) {
+  if (free && !d.embeddedInCard) fillSoftly(g, theme, c.raised);
+  else g.fill();
+  if (!d.embeddedInCard && !free) {
     g.strokeStyle = c.line;
     g.lineWidth = 1;
     g.save();
@@ -951,10 +955,12 @@ function paintTable(box: Box, ctx: PaintContext): void {
   const strip = s ? s.bar.h : 0;
 
   // Rules between rows are lighter than the frame: they guide the eye without boxing every row.
+  // In the soft look they start and end with the words, and there are no bands.
+  const ruleIn = soft && !s ? pad : 1;
   const rule = (y: number, light = true) => {
     g.beginPath();
-    g.moveTo(ox + f.x + 1, Math.round(oy + y) + 0.5);
-    g.lineTo(ox + f.x + f.w - 1, Math.round(oy + y) + 0.5);
+    g.moveTo(ox + f.x + ruleIn, Math.round(oy + y) + 0.5);
+    g.lineTo(ox + f.x + f.w - ruleIn, Math.round(oy + y) + 0.5);
     g.strokeStyle = c.line;
     g.lineWidth = 1;
     g.save();
@@ -982,7 +988,7 @@ function paintTable(box: Box, ctx: PaintContext): void {
     g.rect(ox + f.x + 1, hy, f.w - 2, d.headerH);
     g.fillStyle = c.raised;
     g.fill();
-    fillTint(g, c.ink, 0.018);
+    if (!soft) fillTint(g, c.ink, 0.018);
     if (hy > restY) edgeShadow(g, c.shadow, ox + f.x + 1, hy + d.headerH, f.w - 2, "down");
     g.restore();
     g.font = d.headerFont;
@@ -1094,10 +1100,11 @@ function paintTable(box: Box, ctx: PaintContext): void {
     const hovered = row.detail ? ctx.isHovered(box.node, row.detail) : false;
     const highlight = row.detail ? ctx.tween(box.node, "table:hover:" + String(row.detail), hovered ? 1 : 0, MOTION.hover) : 0;
     const selected = row.detail ? ctx.tween(box.node, "table:selected:" + String(row.detail), row.selected ? 1 : 0, MOTION.selection) : 0;
-    if (r % 2 || highlight > 0 || selected > 0) {
+    const band = r % 2 === 1 && !soft;
+    if (band || highlight > 0 || selected > 0) {
       if (roundLast) ctx.roundRect(ox + f.x + 1, ry, f.w - 2, row.h - 1, theme.radius.md - 1);
       else { g.beginPath(); g.rect(ox + f.x + 1, ry, f.w - 2, row.h); }
-      if (r % 2) fillTint(g, c.ink, 0.012);
+      if (band) fillTint(g, c.ink, 0.012);
       if (highlight) fillTint(g, c.ink, 0.032 * highlight);
       if (selected) fillTint(g, c.accent, 0.075 * selected);
     }
@@ -1115,7 +1122,7 @@ function paintTable(box: Box, ctx: PaintContext): void {
         g.rect(ox + f.x + 1, ry, s!.pinned - 1, row.h);
         g.fillStyle = c.raised;
         g.fill();
-        if (r % 2) fillTint(g, c.ink, 0.012);
+        if (band) fillTint(g, c.ink, 0.012);
         if (highlight) fillTint(g, c.ink, 0.032 * highlight);
         if (selected) fillTint(g, c.accent, 0.075 * selected);
         g.fillStyle = c.raised;
@@ -1300,7 +1307,9 @@ function paintBar(ctx: PaintContext, col: TableColumn, frac: number, x: number, 
   const bar = col.bar;
   if (!bar) return;
   const hasNeg = bar.neg > 0;
-  const h = Math.max(6, Math.round(rowH * 0.5));
+  // The soft look: a slim rounded bar, the charts' own.
+  const soft = isSoft(theme);
+  const h = soft ? 6 : Math.max(6, Math.round(rowH * 0.5));
   // With negatives, zero sits where the two sides' scales meet; otherwise at the track's left.
   const total = bar.pos + bar.neg;
   const scale = Math.max(bar.pos, bar.neg);
@@ -1310,6 +1319,13 @@ function paintBar(ctx: PaintContext, col: TableColumn, frac: number, x: number, 
   const len = Math.abs(frac) * scale * unit;
   if (len < 0.5) return;
   const bx = frac < 0 ? zero - len : zero;
+  if (soft) {
+    const w = Math.max(len, h), left = frac < 0 ? zero - w : zero, color = frac < 0 ? theme.colors.bad : seriesColors(theme)[0]!;
+    ctx.roundRect(left, ry + (rowH - h) / 2, w, h, h / 2);
+    g.fillStyle = frac < 0 ? shaded(g, theme, color, left, 0, left + w, 0) : shaded(g, theme, color, left + w, 0, left, 0);
+    g.fill();
+    return;
+  }
   ctx.roundRect(bx, ry + (rowH - h) / 2, len, h, Math.min(theme.radius.sm, h / 2));
   // Stronger on a dark surface, where a faint tint all but disappears.
   fillTint(g, frac < 0 ? theme.colors.bad : theme.colors.accent, isDarkTheme(theme) ? 0.5 : 0.2);

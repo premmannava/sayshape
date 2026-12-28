@@ -1,3 +1,4 @@
+import { contrastRatio } from "../src/contrast";
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { darkTheme, lightTheme, parseColor, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
@@ -107,9 +108,10 @@ describe("system theme: accentFill on fills that carry no text", () => {
   it("a primary button fills with the deeper accent, which its white label reads on", () => {
     const cap = capture(`button "Save" on=emit:save\n`, systemLightTheme);
     const fills = fillsOf(cap);
-    // Flat: no lighter gradient under the label to lose contrast.
-    expect(cap.ops.find((o) => o.op === "fill")).toMatchObject({ fillStyle: ACCENT });
-    expect(cap.ops.some((o) => o.gradientStops)).toBe(false);
+    // Brighter at the top, but only as far as the label still reads on.
+    const stops = cap.ops.find((o) => o.op === "fill")!.gradientStops!.map((s) => s.color);
+    expect(stops.at(-1)).toBe(ACCENT);
+    for (const s of stops) expect(contrastRatio("#FFFFFF", s)!).toBeGreaterThanOrEqual(4.5);
     expect(fills).not.toContain(FILL);
   });
 

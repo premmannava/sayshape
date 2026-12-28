@@ -25,7 +25,8 @@ describe("system theme: the bright blue fills what carries no text", () => {
   });
 
   it("a labelled primary button keeps the deeper accent, where its white label reads at 4.5:1", () => {
-    expect(fills(`button "Save" variant=primary\n`)).toContain(systemLightTheme.colors.accent);
+    const ops = render(`button "Save" variant=primary\n`, { theme: systemLightTheme }).drawOps;
+    expect(ops.find((o) => o.op === "fill" && o.gradientStops)?.gradientStops?.at(-1)?.color).toBe(systemLightTheme.colors.accent);
   });
 
   it("themes without accentFill draw as before", () => {

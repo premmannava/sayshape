@@ -11,11 +11,13 @@
  * The timeline draws the markers and the line, since it knows each step's
  * neighbours; a step lays out and paints its own words.
  */
-import type { ComponentDef } from "../component";
+import type { ComponentDef, PaintContext } from "../component";
 import { drawIcon, isIconName } from "../icons";
 import { wrapText } from "../text";
+import { accentFillOf } from "../theme";
+import { isSoft } from "./soft";
 import type { Box } from "../types";
-import { gapProp, iconProblems, iconProp, stack, themeFont } from "./util";
+import { fillTint, gapProp, iconProblems, iconProp, stack, themeFont } from "./util";
 
 const STATUSES = ["done", "current", "upcoming", "blocked"] as const;
 /** "plain" is a step with no status: a plan or itinerary, where nothing is done yet or tracked. */
@@ -70,6 +72,7 @@ timeline
     const statusOf = (k: Box): Status => ((k.data as StepLayout | undefined)?.status ?? "plain");
     const centerY = (k: Box) => k.y + ((k.data as StepLayout | undefined)?.titleLH ?? MARK) / 2;
     const cx = box.x + MARK / 2;
+    if (isSoft(theme)) { paintSoft(box, ctx, steps, statusOf, centerY); return; }
     // The line between markers: accent up to the current step, then the line color.
     g.lineWidth = 2;
     g.lineCap = "round";
@@ -111,6 +114,51 @@ timeline
     }
   },
 };
+
+/**
+ * The soft look's markers: one unbroken line down the side, filled as far as
+ * the person has come, with a soft ring round the step they're at.
+ */
+function paintSoft(box: Box, ctx: PaintContext, steps: Box[], statusOf: (k: Box) => Status, centerY: (k: Box) => number): void {
+  const { g, theme } = ctx;
+  const c = theme.colors, fill = accentFillOf(theme), cx = box.x + MARK / 2, r = MARK / 2 - 1;
+  const dot = (y: number, radius: number, color: string) => { g.beginPath(); g.arc(cx, y, radius, 0, Math.PI * 2); g.fillStyle = color; g.fill(); };
+  g.lineWidth = 3;
+  g.lineCap = "butt";
+  steps.forEach((k, i) => {
+    const next = steps[i + 1];
+    if (!next) return;
+    g.beginPath();
+    g.moveTo(cx, centerY(k));
+    g.lineTo(cx, centerY(next));
+    g.strokeStyle = statusOf(k) === "done" && statusOf(next) !== "upcoming" ? fill : c.line;
+    g.stroke();
+  });
+  for (const k of steps) {
+    const status = statusOf(k), y = centerY(k), icon = ctx.props(k.node).str("icon");
+    if (status === "current") {
+      // The ring covers the line under it, so it reads as a glow and not a crossing.
+      g.save();
+      g.beginPath();
+      g.arc(cx, y, r + 4, 0, Math.PI * 2);
+      g.fillStyle = c.surface;
+      g.fill();
+      fillTint(g, fill, 0.22);
+      g.restore();
+    }
+    if (status === "done" || status === "blocked" || status === "current") {
+      dot(y, r, status === "blocked" ? c.bad : fill);
+      if (isIconName(icon)) drawIcon(g, icon, cx - 7, y - 7, 14, c.onAccent);
+      else if (status === "current") dot(y, 3.5, c.onAccent);
+      else drawIcon(g, status === "blocked" ? "x" : "check", cx - 7, y - 7, 14, c.onAccent);
+      continue;
+    }
+    // Not reached, or a plan with no status: a quiet solid marker on the line.
+    dot(y, r, c.line);
+    if (isIconName(icon)) drawIcon(g, icon, cx - 7, y - 7, 14, c.ink);
+    else dot(y, status === "plain" ? 4 : r - 3, status === "plain" ? fill : c.surface);
+  }
+}
 
 export const step: ComponentDef = {
   type: "step",

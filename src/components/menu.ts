@@ -113,7 +113,7 @@ export const menu: ComponentDef = {
   text: { description: "The button's words, e.g. Actions. Leave it out for a small ⋯ button." },
   props: {
     label: { type: "string", description: "What a screen reader calls a ⋯ button with no text, e.g. label=\"Order actions\". Default: More actions." },
-    variant: { type: "enum", values: ["secondary", "primary"], default: "secondary", description: "secondary (outlined) or primary (filled)." },
+    variant: { type: "enum", values: ["secondary", "primary"], default: "secondary", description: "secondary (quiet) or primary (filled)." },
     disabled: { type: "condition", description: "When true, it can't be opened." },
     align: { type: "enum", values: ["start", "end"], description: "Where it sits in its room: start, or end (the right). Default: end for a ⋯ menu, start for one with words." },
   },

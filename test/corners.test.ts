@@ -87,8 +87,8 @@ function points(ops: Array<[string, ...number[]]>): Array<[number, number]> {
 
 describe("continuous corners", () => {
   it("default themes draw exactly as before (circular corners, through arcTo)", () => {
-    // Recorded from the drawing with circular corners (again when charts were redrawn); any change to a default theme's drawing breaks it.
-expect(fingerprint(lightTheme)).toBe(LIGHT_BEFORE);
+    // Recorded from the drawing with circular corners (again when charts were redrawn, and when alerts got their icon); any change to a default theme's drawing breaks it.
+    expect(fingerprint(lightTheme)).toBe(LIGHT_BEFORE);
     expect(fingerprint(darkTheme)).toBe(DARK_BEFORE);
   });
 
@@ -250,5 +250,5 @@ expect(fingerprint(lightTheme)).toBe(LIGHT_BEFORE);
   });
 });
 
-const LIGHT_BEFORE = "68c6d5c7e5cb677381b2941b398cbb14f3bed07ce3e4e597b7f34f233d996096";
-const DARK_BEFORE = "68c6d5c7e5cb677381b2941b398cbb14f3bed07ce3e4e597b7f34f233d996096";
+const LIGHT_BEFORE = "57b821e38ba1f905adab88b118ad3763afccdaa58f800c4ad0ad264c91b00e86";
+const DARK_BEFORE = "57b821e38ba1f905adab88b118ad3763afccdaa58f800c4ad0ad264c91b00e86";

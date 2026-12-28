@@ -394,7 +394,7 @@ The one thing to notice in an answer: a key finding, a warning or a next step.
 | `"text"` | text, required | The takeaway, in one short sentence. May include {expressions}. Long text wraps. |
 | `detail` | string | An optional second line in muted text, e.g. what the finding is based on. |
 | `tone` | `info` / `accent` / `good` / `warn` / `bad` | info (default, the accent color) for a finding, good for good news, warn for something to watch, bad for a problem. accent is the same as info. |
-| `icon` | boolean | Show a small icon matching the tone: i, a tick, ! or ×. |
+| `icon` | boolean | A small icon matching the tone (i, a tick, ! or ×); false hides it. |
 | `action` | string | Label of a button inside it. |
 | `on` | action | Actions to run when the button is pressed, e.g. emit:changed. Separate several with ; |
 
@@ -708,7 +708,7 @@ A pressable button that runs actions. Use emit: to tell the app what the user ch
 |---|---|---|
 | `"text"` | text | The button label. Leave it out for an icon-only button, with icon= and label=. |
 | `on` | action | What happens when pressed, e.g. inc:count, set:done:true, emit:book. Separate several with ; |
-| `variant` | `primary` / `secondary` / `danger` | primary (filled), secondary (outlined) or danger. |
+| `variant` | `primary` / `secondary` / `danger` | primary (filled), secondary (quiet) or danger. |
 | `disabled` | condition | Expression; when true the button is greyed out and can't be pressed. |
 | `icon` | string | Icon name before the label. |
 | `size` | `md` / `sm` | md or sm (smaller). |
@@ -1224,7 +1224,7 @@ A button that opens a short list of actions, for what can be done to one item (e
 |---|---|---|
 | `"text"` | text | The button's words, e.g. Actions. Leave it out for a small ⋯ button. |
 | `label` | string | What a screen reader calls a ⋯ button with no text, e.g. label="Order actions". Default: More actions. |
-| `variant` | `secondary` / `primary` | secondary (outlined) or primary (filled). |
+| `variant` | `secondary` / `primary` | secondary (quiet) or primary (filled). |
 | `disabled` | condition | When true, it can't be opened. |
 | `align` | `start` / `end` | Where it sits in its room: start, or end (the right). Default: end for a ⋯ menu, start for one with words. |
 

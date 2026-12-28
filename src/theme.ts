@@ -166,6 +166,8 @@ export interface ThemeShapes {
   lists?: "inset";
   /** Bars and slices ease from a color to a deeper shade of it, and lines glow a little on dark pages. "flat" (or none) draws plain colors. */
   charts?: "shaded" | "flat";
+  /** Cards, lists and tables without outlines, shaded buttons, icons on color tiles (src/components/soft.ts). "flat" (or none) outlines them. */
+  depth?: "soft" | "flat";
 }
 
 /**
@@ -463,7 +465,7 @@ const systemBase = {
   },
   text: { caption: 12, body: 15, lead: 17, title: 22, display: 34 },
   control: { height: 44 },
-  shapes: { corners: "continuous", buttons: "pill", controls: "native", lists: "inset", charts: "shaded" } as ThemeShapes,
+  shapes: { corners: "continuous", buttons: "pill", controls: "native", lists: "inset", charts: "shaded", depth: "soft" } as ThemeShapes,
   slide: {
     space: { xs: 6, sm: 12, md: 22, lg: 36, xl: 48 },
     radius: { sm: 12, md: 16, lg: 24 },
@@ -738,7 +740,7 @@ export function forcedColorsTheme(base: Theme, resolve: (systemColor: string) =>
     ...base,
     name: `${base.name}-forced-colors`,
     // Only the person's own colors, never shades between them.
-    shapes: { ...base.shapes, charts: "flat" },
+    shapes: { ...base.shapes, charts: "flat", depth: "flat" },
     colors: {
       ...base.colors,
       surface: canvas, raised: canvas,
