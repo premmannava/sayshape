@@ -12,7 +12,8 @@ import { deviceComponents } from "../src/components/device";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { render } from "../src/testing";
-import { darkTheme, lightTheme, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
+import { quietOnTrack } from "../src/components/glass-pill";
+import { darkTheme, lightTheme, parseColor, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 import { walkBoxes } from "../src/layout";
 import type { Box } from "../src/types";
 import { exampleSpec as exampleOf } from "./examples";
@@ -187,15 +188,19 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
   describe.each(THEMES.map((t) => [t.name, t] as const))("painted in %s", (_name, theme) => {
     it("uses only theme colors and the theme font", () => {
       const ui = render(exampleSpec(def), { components: ALL, theme });
-      // A QR code is dark on white in every theme, so phones can read it.
-      const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : [])]);
+      // A QR code is dark on white in every theme, so phones can read it. A tab that isn't chosen is
+      // the muted color, moved toward ink until it reads on the glass.
+      const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : []), quietOnTrack(theme)]);
       const ops = ui.drawOps;
       if (def.paint || def.paintOver) expect(ops.length, "painting the example should draw something").toBeGreaterThan(0);
       for (const op of ops) {
         if (op.op === "drawImage") continue; // pictures carry their own colors
         const color = op.fillStyle || op.strokeStyle;
         // A scene is painted in the spec's colors; its words still use the theme font.
-        if (!SCENE_TYPES.has(def.type)) expect(palette.has(color), `${op.op} used "${color}", which isn't a theme color`).toBe(true);
+        // A gradient's stop may be a theme color at an opacity.
+        const [r, g, b] = /^rgba\((\d+), (\d+), (\d+), /.exec(color)?.slice(1).map(Number) ?? [];
+        const faded = r !== undefined && [...palette].some((p) => { const c = parseColor(p); return c && c[0] === r && c[1] === g && c[2] === b; });
+        if (!SCENE_TYPES.has(def.type)) expect(faded || palette.has(color), `${op.op} used "${color}", which isn't a theme color`).toBe(true);
         if (op.font) {
           const themed = op.font.includes(theme.font.family) || op.font.includes(theme.font.mono);
           expect(themed, `${op.op} used the font "${op.font}", which isn't a theme font`).toBe(true);

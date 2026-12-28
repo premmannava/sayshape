@@ -13,7 +13,7 @@ export interface DrawOp {
   strokeStyle: string;
   font: string;
   globalAlpha: number;
-  /** Colors used by a CanvasGradient fill (when applicable). */
+  /** Colors used by a CanvasGradient fill or stroke (when applicable). */
   gradientStops?: Array<{ offset: number; color: string }>;
   /** For text: where x is on the text (left, center, right, start or end). */
   textAlign: string;
@@ -108,7 +108,8 @@ export function createRecordingContext(): { context: CanvasRenderingContext2D; t
         if (!DRAWING_OPS.has(prop)) return undefined;
         const fill = USES_FILL.has(prop);
         const colored = prop !== "drawImage";
-        const gradient = fill && typeof style.fillStyle !== "string" ? style.fillStyle : null;
+        const paint = (fill ? style.fillStyle : style.strokeStyle) as string | FakeGradient;
+        const gradient = colored && typeof paint !== "string" ? paint : null;
         log.push({
           op: prop,
           args,
@@ -116,7 +117,7 @@ export function createRecordingContext(): { context: CanvasRenderingContext2D; t
           // expose the entire gradient for the new chart assertions.
           fillStyle: colored && fill ? (gradient ? (gradient.stops[0]?.color ?? "") : style.fillStyle as string) : "",
           ...(gradient ? { gradientStops: gradient.stops.map((stop) => ({ ...stop })) } : {}),
-          strokeStyle: colored && !fill ? style.strokeStyle : "",
+          strokeStyle: colored && !fill ? (gradient ? (gradient.stops[0]?.color ?? "") : style.strokeStyle as string) : "",
           font: prop.endsWith("Text") ? style.font : "",
           globalAlpha: style.globalAlpha,
           textAlign: prop.endsWith("Text") ? String(style.textAlign ?? "start") : "",
@@ -131,8 +132,8 @@ export function createRecordingContext(): { context: CanvasRenderingContext2D; t
       if (typeof prop === "string" && typeof value === "function") {
         // A method put in place of the stand-in's own (the engine's text layer wraps fillText).
         methods[prop] = value as (...args: unknown[]) => unknown;
-      } else if (prop === "fillStyle" && value && typeof value === "object" && "addColorStop" in value) {
-        style.fillStyle = value as FakeGradient;
+      } else if ((prop === "fillStyle" || prop === "strokeStyle") && value && typeof value === "object" && "addColorStop" in value) {
+        (style as Record<string, unknown>)[prop] = value;
       } else if (typeof prop === "string") {
         style[prop] = typeof value === "number" || typeof value === "string" ? value : String(value);
       }

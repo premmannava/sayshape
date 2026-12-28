@@ -5,11 +5,13 @@ import type { ComponentDef, ElementView, LayoutContext, PropReader } from "../co
 import type { Box, SayShapeNode, Value } from "../types";
 import { wrapText } from "../text";
 import { fitText } from "./input";
+import { capsuleRadius, GLASS_INSET, hasBackdrop, paintGlassBubble, paintGlassTrack, quietOnTrack, slideBubble } from "./glass-pill";
 import { chevron, fillTint, gapProp, onProp, paintPill, partBox, pillWidth, runOn, stack, themeFont } from "./util";
 
 // ---------------------------------------------------------------- tabs
 
-const BAR_H = 42, TAB_PAD = 16;
+/** The strip's height, the glass capsule drawn inside it, and the space around each label. */
+const BAR_H = 42, CAPSULE_H = 40, TAB_PAD = 16;
 
 /** The value a tab stands for: its value= prop, or its label. */
 function tabValue(node: SayShapeNode, props: (n: SayShapeNode) => PropReader): Value {
@@ -25,7 +27,7 @@ function selectedTab(tabs: SayShapeNode[], current: Value | undefined, props: (n
 interface TabCell { node: SayShapeNode; label: string; value: Value; x: number; w: number; badge: string; pillW: number; /** Narrower than its label (one tab wider than the whole strip): only then is its label cut. */ squeezed: boolean }
 
 /** What layout leaves for paint: the tabs at their own widths, and how far the strip scrolls when they don't fit. */
-interface TabsData { cells: TabCell[]; font: string; selected?: string; scroll?: { max: number } }
+interface TabsData { cells: TabCell[]; font: string; selected?: string; scroll?: { max: number }; /** The capsule's width: around its tabs, up to the whole strip. */ width: number; /** A photo or gradient is behind it, to blur. */ blur: boolean }
 
 /** How far the edge fade reaches over tabs scrolled out of sight. */
 const TAB_FADE = 32;
@@ -91,15 +93,16 @@ tabs bind=view
     const natural = kids.map((k, i) => ctx.measure.width(ctx.props(k).text(), font) + (pills[i] ? pills[i]! + TAB_PILL_GAP : 0) + TAB_PAD * 2);
     // Each tab at its own width: labels are never cut down to "Day …". Tabs that don't fit scroll
     // sideways (a swipe, the wheel sideways, the keyboard), the selected one brought into view.
-    let x = box.x;
+    let x = box.x + GLASS_INSET;
+    const inner = Math.max(0, box.w - GLASS_INSET * 2);
     const cells: TabCell[] = kids.map((k, i) => {
-      const w = Math.min(natural[i]!, box.w);
+      const w = Math.min(natural[i]!, inner);
       const cell = { node: k, label: ctx.props(k).text(), value: tabValue(k, ctx.props), x, w, badge: badges[i]!, pillW: pills[i]!, squeezed: w < natural[i]! };
       x += w;
       return cell;
     });
-    const total = x - box.x;
-    const data: TabsData = { cells, font, selected: selected?.id, ...(total > box.w + 0.5 ? { scroll: { max: total - box.w } } : {}) };
+    const total = x - box.x + GLASS_INSET;
+    const data: TabsData = { cells, font, selected: selected?.id, width: Math.min(total, box.w), blur: hasBackdrop(box.node, ctx), ...(total > box.w + 0.5 ? { scroll: { max: total - box.w } } : {}) };
     box.data = data as unknown as Box["data"];
     const v = ctx.view?.(box.node);
     if (v) {
@@ -131,13 +134,17 @@ tabs bind=view
     // The keyboard landing on a tab out of sight brings it into view.
     for (const cell of cells) if (d.scroll && ctx.isFocused(box.node, cell.value)) revealTab(v, d, cell, box.x, box.w);
     const sx = tabOffset(v, d);
+    const track = { x: box.x, y: box.y + (BAR_H - CAPSULE_H) / 2, w: d.width, h: CAPSULE_H };
+    if (cells.length) paintGlassTrack(ctx, box, track, d.blur);
     g.save();
-    g.globalAlpha *= 0.8;
-    g.fillStyle = c.line;
-    g.fillRect(box.x, box.y + BAR_H - 1, box.w, 1);
-    g.restore();
-    g.save();
-    if (d.scroll) { g.beginPath(); g.rect(box.x, box.y, box.w, BAR_H); g.clip(); }
+    if (d.scroll) { ctx.roundRect(track.x, track.y, track.w, track.h, capsuleRadius(theme, track.h)); g.clip(); }
+    const bubbleY = track.y + GLASS_INSET, bubbleH = track.h - GLASS_INSET * 2;
+    const chosen = cells.find((cell) => cell.node.id === selected);
+    if (chosen) {
+      const b = slideBubble(ctx, box.node, "tabs:bubble", chosen.x - box.x, chosen.w);
+      paintGlassBubble(ctx, { x: box.x + b.x - sx, y: bubbleY, w: b.w, h: bubbleH });
+    }
+    const quiet = quietOnTrack(theme);
     // Where more tabs are out of sight, labels fade out toward that edge.
     const fadeLeft = sx > 0.5, fadeRight = !!d.scroll && sx < d.scroll.max - 0.5;
     const ink = (color: string): string | CanvasGradient => {
@@ -161,13 +168,11 @@ tabs bind=view
       const part = partBox(box, cx, box.y, cell.w, BAR_H);
       const hover = ctx.tween(box.node, "tab:hover:" + String(cell.value),
         !on && ctx.isHovered(box.node, cell.value) ? 1 : 0, MOTION.hover);
-      const selectedBg = ctx.tween(box.node, "tab:selected:" + String(cell.value), on ? 1 : 0, MOTION.selection);
-      if (hover > 0 || selectedBg > 0) {
-        ctx.roundRect(part.x + 2, part.y + 5, Math.max(0, part.w - 4), BAR_H - 11, theme.radius.sm);
-        if (hover > 0) fillTint(g, c.ink, 0.042 * hover);
-        if (selectedBg > 0) fillTint(g, c.accent, 0.05 * selectedBg);
+      if (hover > 0) {
+        ctx.roundRect(part.x, bubbleY, part.w, bubbleH, capsuleRadius(theme, bubbleH));
+        fillTint(g, c.ink, 0.05 * hover);
       }
-      g.fillStyle = ink(on ? c.ink : c.muted);
+      g.fillStyle = ink(on ? c.ink : quiet);
       if (cell.badge) {
         // The label and its count pill are centred together.
         const room = Math.max(0, cell.w - 8 - cell.pillW - TAB_PILL_GAP);
@@ -176,20 +181,12 @@ tabs bind=view
         const left = cx + (cell.w - (textW + TAB_PILL_GAP + cell.pillW)) / 2;
         g.textAlign = "left";
         g.fillText(label, left, box.y + BAR_H / 2);
-        paintPill(ctx, { x: left + textW + TAB_PILL_GAP, y: box.y + (BAR_H - TAB_PILL_H) / 2, w: cell.pillW, h: TAB_PILL_H }, cell.badge, on ? c.accent : c.muted, "soft", null);
+        paintPill(ctx, { x: left + textW + TAB_PILL_GAP, y: box.y + (BAR_H - TAB_PILL_H) / 2, w: cell.pillW, h: TAB_PILL_H }, cell.badge, on ? c.accent : quiet, "soft", null);
         g.font = font;
         g.textAlign = "center";
       } else g.fillText(cell.squeezed ? fitText(g, cell.label, Math.max(0, cell.w - 8)) : cell.label, cx + cell.w / 2, box.y + BAR_H / 2);
-      if (on) {
-        // A slim accent rule on the baseline, rounded at its ends.
-        const underlineX = ctx.tween(box.node, "tabs:underline:x", cx + 8, MOTION.navigation);
-        const underlineW = ctx.tween(box.node, "tabs:underline:w", Math.max(0, cell.w - 16), MOTION.navigation);
-        ctx.roundRect(underlineX, box.y + BAR_H - 2, underlineW, 2, 1);
-        g.fillStyle = c.accent;
-        g.fill();
-      }
       // Pressable only where it's in sight.
-      ctx.addHit({ ...partBox(box, l, box.y, r - l, BAR_H), data: d as unknown as Box["data"] }, { detail: cell.value });
+      ctx.addHit({ ...partBox(box, l, box.y, r - l, BAR_H), data: d as unknown as Box["data"] }, { detail: cell.value, ringRadius: capsuleRadius(theme, BAR_H) });
     }
     g.restore();
   },
