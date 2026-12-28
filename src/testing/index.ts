@@ -68,6 +68,8 @@ export interface RenderOptions {
   reducedMotion?: boolean;
   /** Draw as for a person who prefers less transparency: glass cards solid. Default false. */
   reducedTransparency?: boolean;
+  /** The engine's sheets option: open lists, menus, calendars and dialogs as bottom sheets. Default false. */
+  sheets?: boolean;
   /** The engine's bareRootCard option: a card that is the only top-level element draws no frame. Default false. */
   bareRootCard?: boolean;
   /** The engine's look option: false ignores a spec's look line with a warning. Default true, as in the engine. */
@@ -262,6 +264,7 @@ export function render(spec: string, opts: RenderOptions = {}): Rendered {
     ...(opts.changeChartShape === false ? { changeChartShape: false } : {}),
     ...(manual ? { clock: manual } : {}),
     reducedMotion: !!opts.reducedMotion,
+    sheets: opts.sheets ?? false,
     ...(opts.reducedTransparency ? { reducedTransparency: true } : {}),
     ...(opts.bareRootCard ? { bareRootCard: true } : {}),
     ...(opts.look === false ? { look: false } : {}),

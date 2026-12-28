@@ -205,6 +205,15 @@ export interface SayShapeOptions {
    */
   reducedTransparency?: boolean;
   /**
+   * Show an open list, menu, calendar or dialog as a sheet at the bottom of
+   * the screen, which a swipe down closes, wherever it fits there. Default:
+   * on a phone (a canvas narrower than 600 px, where touch is the main
+   * pointer). Inside a frame taller than a phone's screen, as in some chat
+   * apps, the engine can't tell where the bottom of the screen is, so they
+   * open beside what opened them as usual.
+   */
+  sheets?: boolean;
+  /**
    * Draw a card that is the spec's only top-level element without its border,
    * shadow and padding, for hosts that already frame the view (chat apps).
    * Nested cards keep their frame. Default false.
@@ -400,7 +409,11 @@ export class SayShape {
   /** Layout warnings already reported for this spec, so a list problem isn't repeated every frame. */
   private warned = new Set<string>();
   /** The open popup, if any: its owner, its transient state, and where it was placed. */
-  private popup: { owner: HitTarget; state: PopupState; area: Rect | null; openedAt: number } | null = null;
+  private popup: { owner: HitTarget; state: PopupState; area: Rect | null; openedAt: number; /** As a sheet: the whole panel, with the grabber above the list. */ sheet?: Rect | undefined } | null = null;
+  /** The open dialog is a sheet at the bottom of the screen. */
+  private modalSheet = false;
+  /** A finger moving a sheet, or the sheet on its way after it let go: back to its place, or out. */
+  private sheetMove: { from: number; dy: number; active: boolean; gone?: { at: number; out: boolean } } | null = null;
   /** The dialog open now and since when, for its entrance. */
   private modalSince: { id: string; at: number } | null = null;
   /** The open popup's hit regions from the latest frame, checked before the screen's. */
@@ -803,15 +816,22 @@ export class SayShape {
       if (!def.open(node, ctx)) { this.dismissed.delete(node.id); continue; }
       if (this.dismissed.has(node.id)) continue;
       const w = Math.max(0, Math.min(width, def.width(node, width, ctx)));
-      const box = ctx.layout(node, (width - w) / 2, 0, w);
-      ctx.shift(box, 0, this.overlayTop(box.h, height));
+      const region = this.sheetRegion(width, height);
+      let box = ctx.layout(node, region ? SHEET_MARGIN : (width - w) / 2, 0, region ? width - SHEET_MARGIN * 2 : w);
+      this.modalSheet = !!region && box.h + SHEET_ROOM <= region.bottom - region.top;
+      if (this.modalSheet) ctx.shift(box, 0, region!.bottom - SHEET_MARGIN - box.h);
+      else {
+        // Too tall for a sheet: laid out again at its own width, in the middle.
+        if (region) box = ctx.layout(node, (width - w) / 2, 0, w);
+        ctx.shift(box, 0, this.overlayTop(box.h, height));
+      }
       this.modal = box;
       break;
     }
-    if (this.modal) height = Math.max(height, this.modal.y + this.modal.h + OVERLAY_MARGIN);
+    if (this.modal) height = Math.max(height, this.modal.y + this.modal.h + (this.modalSheet ? 0 : OVERLAY_MARGIN));
     // A popup that needs more room than the screen has makes the canvas taller while it's open.
-    const area = this.placeOpenPopup(ctx, width);
-    if (area) height = Math.max(height, area.y + area.h + POPUP_MARGIN);
+    const area = this.placeOpenPopup(ctx, width, height);
+    if (area && !this.popup?.sheet) height = Math.max(height, area.y + area.h + POPUP_MARGIN);
     const dpr = this.opts.pixelRatio ?? ((typeof window !== "undefined" && window.devicePixelRatio) || 1);
     const pw = Math.round(width * dpr), ph = Math.round(height * dpr);
     if (this.canvas.width !== pw) this.canvas.width = pw;
@@ -948,16 +968,17 @@ export class SayShape {
       // What's behind an open dialog isn't reachable, so its words aren't in the layer either.
       this.text?.collector.discardFrame();
       if (this.modalSince?.id !== this.modal.node.id) this.modalSince = { id: this.modal.node.id, at: t };
-      const arrived = this.motionOn() ? Math.min(1, (t - this.modalSince.at) / PANEL_MS) : 1;
+      const arrived = this.motionOn() && !this.modalSheet ? Math.min(1, (t - this.modalSince.at) / PANEL_MS) : 1;
       if (arrived < 1) this.invalidate("paint");
-      const pose = enterPose("scale", arrived, 0);
+      const at = this.modalSheet ? this.sheetPose(this.modal, this.modalSince.at, !this.popup) : null;
+      const pose = at ? { alpha: 1, dy: at.dy, scale: 1 } : enterPose("scale", arrived, 0);
       const { width: mw, height: mh } = this.metrics;
       // The page goes softly out of focus behind it. Not a very long one: the copy it's blurred on would be huge.
       if (mh <= MAX_BLURRED_PAGE && !this.reducedTransparency() && !isForcedColors(this.theme)) {
         this.glass.draw(g, "page", { x: 0, y: 0, w: mw, h: mh }, PAGE_BLUR, () => { g.beginPath(); g.rect(0, 0, mw, mh); }, this.backdropGen, !this.animatedSoFar);
       }
       g.save();
-      g.globalAlpha = pose.alpha;
+      g.globalAlpha = at ? at.shown : pose.alpha;
       // The screen behind is dimmed and inert; only the overlay's regions count from here on.
       g.fillStyle = this.theme.colors.scrim;
       g.fillRect(0, 0, mw, mh);
@@ -969,6 +990,7 @@ export class SayShape {
       g.save();
       applyPose(g, this.modal, pose);
       try { this.paintBox(this.modal, ctx, pose.alpha); } finally { this.painting = false; }
+      if (at) this.paintGrabber(g, this.modal);
       g.restore();
     }
     if (this.grew) trimReach(this.hits);
@@ -1868,6 +1890,7 @@ export class SayShape {
     this.popup = null;
     this.popupHits = [];
     this.hover = null;
+    this.sheetMove = null;
     if (restoreFocus) {
       const box = this.boxOf(p.owner.node);
       if (box) { this.focus = { node: box.node, box, ...(p.owner.detail !== undefined ? { detail: p.owner.detail } : {}) }; this.focusDom(); }
@@ -1886,11 +1909,78 @@ export class SayShape {
     if (this.opts.viewport) return this.opts.viewport();
     if (typeof window === "undefined" || !window.innerHeight) return { top: 0, bottom: Infinity };
     const top = this.canvas.getBoundingClientRect().top;
-    return { top: Math.max(0, -top), bottom: window.innerHeight - top };
+    // A phone's keyboard covers the page without making the window shorter: what's left above it is the visual viewport.
+    const vv = window.visualViewport;
+    const end = vv && Math.abs(vv.scale - 1) < 0.01 ? Math.min(window.innerHeight, vv.offsetTop + vv.height) : window.innerHeight;
+    return { top: Math.max(0, -top), bottom: end - top };
+  }
+
+  /** Where a bottom sheet can go: the part of the canvas in sight, or null where panels open in place. */
+  private sheetRegion(width: number, height: number): Viewport | null {
+    const on = this.opts.sheets ?? (width < PHONE_WIDTH && typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches);
+    if (!on || this.drawingPicture) return null;
+    const vp = this.viewport();
+    const top = Math.max(0, vp.top), bottom = Math.min(vp.bottom, height);
+    // A chat app's frame is as tall as what's in it, so its bottom may be far below the screen's.
+    if (this.opts.sheets === undefined && typeof window !== "undefined" && window.parent !== window && bottom - top > MAX_FRAME_SHEET) return null;
+    return { top, bottom };
+  }
+
+  /** The open sheet, in front of anything else: what it is and where. */
+  private sheet(): { kind: "popup" | "modal"; rect: Rect; since: number } | null {
+    if (this.popup) return this.popup.sheet ? { kind: "popup", rect: this.popup.sheet, since: this.popup.openedAt } : null;
+    return this.modal && this.modalSheet ? { kind: "modal", rect: this.modal, since: this.modalSince?.at ?? -Infinity } : null;
+  }
+
+  /** How far below its place a sheet is drawn this frame, and how much of it is in: sliding up, under a finger, or on its way after. */
+  private sheetPose(rect: Rect, since: number, front: boolean): { dy: number; shown: number } {
+    const t = this.clock.now(), whole = rect.h + SHEET_MARGIN, motion = this.motionOn();
+    const m = front ? this.sheetMove : null;
+    let dy = 0;
+    if (m?.gone) {
+      const p = motion ? Math.min(1, (t - m.gone.at) / SHEET_MS) : 1;
+      dy = m.gone.out ? m.dy + (whole - m.dy) * easeOut(p) : m.dy * (1 - easeOut(p));
+      if (p < 1) this.invalidate("paint");
+      else if (!m.gone.out) this.sheetMove = null;
+    } else if (m?.active) dy = m.dy;
+    else if (motion && t - since < SHEET_MS) {
+      dy = whole * (1 - easeOut(Math.max(0, (t - since) / SHEET_MS)));
+      this.invalidate("paint");
+    }
+    return { dy, shown: 1 - Math.min(1, dy / whole) };
+  }
+
+  /** The finger let go of a sheet: far enough down closes it, otherwise it goes back up. */
+  private dropSheet(cancelled = false): void {
+    const m = this.sheetMove, s = this.sheet();
+    if (!m || !s || !m.active) { this.sheetMove = null; return; }
+    const out = !cancelled && m.dy > Math.min(SHEET_CLOSE, s.rect.h * 0.35);
+    const close = () => { this.sheetMove = null; if (s.kind === "popup") this.closePopup(true); else this.closeModal(); };
+    if (out && !this.motionOn()) { close(); return; }
+    m.gone = { at: this.clock.now(), out };
+    // Closed once it's out of sight, unless something else closed it meanwhile.
+    if (out) this.clock.setTimeout(() => { if (this.sheetMove === m && this.sheet()?.kind === s.kind) close(); }, SHEET_MS);
+    this.invalidate("paint");
+  }
+
+  /** Whether a finger on this part of an open sheet can pull it down: not on what a drag or a swipe moves itself (a slider, a scrolling list). */
+  private canPull(target: HitTarget | null): boolean {
+    const s = this.sheet();
+    if (!s) return false;
+    if (s.kind === "popup" || !target) return true;
+    const def = this.registry.get(target.node.type);
+    return !def?.drag && !def?.wheel;
+  }
+
+  /** The short bar at the top of a sheet that says it can be pulled down. */
+  private paintGrabber(g: CanvasRenderingContext2D, r: Rect): void {
+    themedRectPath(g, this.theme, r.x + r.w / 2 - 18, r.y + 7, 36, 5, 2.5);
+    g.fillStyle = this.theme.colors.control;
+    g.fill();
   }
 
   /** After layout: place the open popup by its owner, or close it if the owner is gone. */
-  private placeOpenPopup(ctx: LayoutContext, width: number): Rect | null {
+  private placeOpenPopup(ctx: LayoutContext, width: number, height: number): Rect | null {
     const p = this.popup;
     if (!p) return null;
     const box = this.boxOf(p.owner.node);
@@ -1902,6 +1992,14 @@ export class SayShape {
       return null;
     }
     p.owner = { ...p.owner, node: box.node, box };
+    const region = this.sheetRegion(width, height);
+    if (region && size.h + SHEET_GRAB + SHEET_ROOM <= region.bottom - region.top) {
+      const y = region.bottom - SHEET_MARGIN - size.h, x = SHEET_MARGIN, w = width - SHEET_MARGIN * 2;
+      p.sheet = { x, y: y - SHEET_GRAB, w, h: size.h + SHEET_GRAB };
+      p.area = { x, y, w, h: size.h };
+      return p.area;
+    }
+    p.sheet = undefined;
     const placed = placePopup(size.anchor ?? box, size, this.viewport(), width);
     p.area = { x: placed.x, y: placed.y, w: placed.w, h: placed.h };
     return p.area;
@@ -1919,7 +2017,16 @@ export class SayShape {
     g.save();
     // It grows out of the element that opened it, from the edge nearest to it.
     const own = p.owner.box, below = a.y >= own.y;
-    const pose = enterPose("scale", this.motionOn() ? Math.min(1, (this.clock.now() - p.openedAt) / PANEL_MS) : 1, 0);
+    if (p.sheet) {
+      const at = this.sheetPose(p.sheet, p.openedAt, true);
+      g.save();
+      g.globalAlpha *= at.shown;
+      g.fillStyle = t.colors.scrim;
+      g.fillRect(0, 0, this.metrics.width, this.metrics.height);
+      g.restore();
+      g.translate(0, at.dy);
+    }
+    const pose = enterPose("scale", this.motionOn() && !p.sheet ? Math.min(1, (this.clock.now() - p.openedAt) / PANEL_MS) : 1, 0);
     if (pose.scale < 1) {
       this.invalidate("paint");
       const cx = Math.min(a.x + a.w, Math.max(a.x, own.x + own.w / 2)), cy = below ? a.y : a.y + a.h;
@@ -1928,7 +2035,9 @@ export class SayShape {
       g.translate(-cx, -cy);
       g.globalAlpha *= pose.alpha;
     }
-    paintGlassPanel(g, t, a, t.radius.md, this.glassPanel(g, "popup", a, 24));
+    const panel = p.sheet ?? a;
+    paintGlassPanel(g, t, panel, p.sheet ? sheetRadius(t) : t.radius.md, this.glassPanel(g, "popup", panel, 24));
+    if (p.sheet) this.paintGrabber(g, p.sheet);
     themedRectPath(g, this.theme, a.x, a.y, a.w, a.h, t.radius.md);
     g.clip();
     def.paint(p.owner.box, a, { ...ctx, theme: popupTheme(t) }, p.state);
@@ -2806,6 +2915,13 @@ export class SayShape {
         c.style.cursor = "text";
         return;
       }
+      const pull = this.sheetMove;
+      if (pull && !pull.gone) {
+        const dy = this.pointer.y - pull.from;
+        // Past a few pixels down it's a pull, not a press: what was under the finger is let go.
+        if (!pull.active && dy > TOUCH_LOCK && this.sheet()) { pull.active = true; this.pressed = null; this.hover = null; }
+        if (pull.active) { pull.dy = Math.max(0, dy - TOUCH_LOCK); this.invalidate("paint"); return; }
+      }
       if (this.dragging) { c.style.cursor = "grabbing"; this.dragTo("move", this.pointer.x, this.pointer.y); return; }
       if (this.inspector.inspecting) { this.inspector.pointerMove(this.pointer.x, this.pointer.y); return; }
       const t = this.targetAt(this.pointer.x, this.pointer.y);
@@ -2843,7 +2959,7 @@ export class SayShape {
       const p = local(e);
       if (this.inspector.inspecting) return;
       if (this.popup) {
-        const a = this.popup.area;
+        const a = this.popup.sheet ?? this.popup.area;
         if (!a || p.x < a.x || p.x > a.x + a.w || p.y < a.y || p.y > a.y + a.h) {
           // A press outside closes it and stops there: nothing underneath is pressed.
           this.swallowRelease = true;
@@ -2863,7 +2979,10 @@ export class SayShape {
       }
       this.lastPressY = p.y;
       this.downAt = p;
+      // On its way out, a sheet takes no more presses.
+      if (this.sheetMove?.gone?.out) { this.swallowRelease = true; this.pressed = null; return; }
       this.pressed = this.targetAt(p.x, p.y);
+      this.sheetMove = this.canPull(this.pressed) ? { from: p.y, dy: 0, active: false } : null;
       // Text under the pointer may become a selection if this turns into a drag; a plain click still presses.
       this.text?.host.pointerDown?.(p.x, p.y, {
         pointerType: e.pointerType,
@@ -2889,6 +3008,11 @@ export class SayShape {
       const p = local(e);
       // Letting go after selecting text is the end of the selection, not a click.
       if (this.text?.host.pointerUp?.()) { this.pressed = null; this.dragging = null; c.style.cursor = "text"; this.invalidate("paint"); return; }
+      if (this.sheetMove && !this.sheetMove.gone) {
+        const pulled = this.sheetMove.active;
+        this.dropSheet();
+        if (pulled) { this.pressed = null; return; }
+      }
       if (this.swallowRelease) { this.swallowRelease = false; this.pressed = null; this.invalidate("paint"); return; }
       if (this.dragging) {
         this.pressed = null;
@@ -2937,6 +3061,7 @@ export class SayShape {
     // The browser took over the gesture (a scroll, say): finish the drag where it was.
     const onCancel = () => {
       released();
+      if (this.sheetMove && !this.sheetMove.gone) this.dropSheet(true);
       this.pressed = null;
       if (this.dragging) this.dragTo("end", this.dragAt.x, this.dragAt.y, true);
     };
@@ -2974,9 +3099,15 @@ export class SayShape {
     let touch: { x: number; y: number; lastX: number; lastY: number; axis: "x" | "y" | null; owner: "inner" | "page" | null; claims: boolean } | null = null;
     const onTouchStart = (e: TouchEvent) => {
       const t = e.touches.length === 1 ? e.touches[0] : undefined;
-      if (!t || this.popup) { touch = null; return; }
+      const sheet = this.sheet();
+      if (!t || (this.popup && !sheet)) { touch = null; return; }
       const r = c.getBoundingClientRect();
       const x = t.clientX - r.left, y = t.clientY - r.top;
+      if (sheet && this.canPull(this.targetAt(x, y))) {
+        // A swipe on a sheet moves the sheet; the page behind stays where it is.
+        touch = { x, y, lastX: x, lastY: y, axis: null, owner: null, claims: true };
+        return;
+      }
       // On a shape that's dragged up or down, the finger moves it, not the page (canvas touch-action is pan-y).
       const at = this.targetAt(x, y);
       touch = { x, y, lastX: x, lastY: y, axis: null, owner: null, claims: !!(at && this.regionOf(at)?.claimsSwipe) };
@@ -3067,9 +3198,14 @@ export class SayShape {
       if (this.text && this.textBuilt && !this.textInView()) this.scheduleText();
       if (this.toast) this.invalidate("paint");
       // An open popup is placed in the visible part of the canvas, which scrolling moves.
-      if (this.popup) this.invalidate("layout");
+      if (this.popup || (this.modal && this.modalSheet)) this.invalidate("layout");
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    // The keyboard opening or closing under an open panel: it moves to stay in sight.
+    const vv = window.visualViewport;
+    const onRoom = () => { if (this.popup || this.modal) this.invalidate("layout"); };
+    vv?.addEventListener("resize", onRoom);
+    this.cleanup.push(() => vv?.removeEventListener("resize", onRoom));
     this.cleanup.push(() => window.removeEventListener("scroll", onScroll));
     // An entrance waits until its element is scrolled into sight: the page, or any scrolling box the canvas is in.
     const onSight = () => { if (this.waitingForSight || this.followsSight) this.invalidate("paint"); };
@@ -3276,6 +3412,14 @@ const TAP_SLOP = 4;
 const TOUCH_LOCK = 6;
 /** How long an opened list, menu, calendar or dialog takes to grow into place, in milliseconds. */
 const PANEL_MS = 200;
+/** A bottom sheet: how long it slides, its space from the screen's edges, the strip its grabber sits in, and the room left above it. */
+const SHEET_MS = 280, SHEET_MARGIN = 8, SHEET_GRAB = 18, SHEET_ROOM = 72;
+/** How far down, in pixels, letting go of a sheet closes it. */
+const SHEET_CLOSE = 90;
+/** The tallest frame taken to be all on the screen, in pixels. */
+const MAX_FRAME_SHEET = 640;
+/** A sheet's corners: rounder than a panel's, unless the look is sharp. */
+const sheetRadius = (t: Theme): number => Math.max(t.radius.lg, Math.min(t.radius.lg * 1.4, 28));
 /** How far the page is blurred behind an open dialog, and the tallest page it's done for, in CSS pixels. */
 const PAGE_BLUR = 5, MAX_BLURRED_PAGE = 2400;
 /** How long after a press is released the canvas getting focus still counts as that press, in milliseconds. */
