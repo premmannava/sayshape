@@ -324,7 +324,9 @@ export function domTextLayer(canvas: HTMLCanvasElement, options: DomTextLayerOpt
         if (!entry) {
           const el = document.createElement("div");
           const text = document.createTextNode(l.text);
-          el.append(text);
+          // Lines are placed, not flowed, and Safari doesn't end a word between placed elements: a long press on
+          // "Flat" under "Espresso" took both. A line break at the end is a boundary everywhere, and takes no room.
+          el.append(text, document.createElement("br"));
           entry = { el, text };
           entries.set(l.key, entry);
         } else if (entry.text.data !== l.text) entry.text.data = l.text;
