@@ -2,7 +2,7 @@ import type { ComponentDef, PaintContext } from "../component";
 import type { Box, SayShapeNode } from "../types";
 import { ellipsize, fitLines, wrapText } from "../text";
 import { drawIcon, isIconName, type IconName } from "../icons";
-import { fillSoftly, iconTile, isSoft, nestedFill, outlineFree } from "./soft";
+import { fillPanel, fillSoftly, iconTile, isSoft, nestedFill, outlineFree } from "./soft";
 import { shaded } from "./chart-kit";
 import { isDarkTheme, mixColors, parseColor, PHONE_WIDTH, sizesOf, type Theme } from "../theme";
 import { contrastRatio, isForcedColors } from "../scrim";
@@ -20,10 +20,13 @@ function markTablesInsideCard(box: Box): void {
   }
 }
 
-/** Cards inside a filled card: they step away from it by a tint, since an outline-free one would vanish on its own color. */
+/** What draws a panel of its own, so it has to stand apart from a card it's in. */
+const PANELS: ReadonlySet<string> = new Set(["card", "accordion", "flow", "tree", "schedule"]);
+
+/** Panels inside a filled card: they step away from it by a tint, since an outline-free one would vanish on its own color. */
 function markNestedCards(box: Box): void {
   for (const child of box.children) {
-    if (child.node.type === "card") child.data = { ...child.data, nested: true };
+    if (PANELS.has(child.node.type)) child.data = { ...child.data, nested: true };
     markNestedCards(child);
   }
 }
@@ -886,10 +889,12 @@ accordion "Shipping" bind=shipping
     const header = partBox(box, box.x, box.y, box.w, d.headerH);
     // Each section is a soft panel of its own, only outlined where surfaces are hairlines.
     ctx.roundRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, theme.radius.md);
-    if (theme.surfaces !== "lines") { g.fillStyle = c.raised; g.fill(); }
-    g.strokeStyle = c.line;
-    g.lineWidth = 1;
-    g.stroke();
+    if (!fillPanel(g, theme, !!box.data?.nested)) {
+      if (theme.surfaces !== "lines") { g.fillStyle = c.raised; g.fill(); }
+      g.strokeStyle = c.line;
+      g.lineWidth = 1;
+      g.stroke();
+    }
     if (ctx.isHovered(box.node, "header")) {
       ctx.roundRect(header.x + 3, header.y + 3, header.w - 6, header.h - 6, Math.max(2, theme.radius.md - 3));
       fillTint(g, c.ink, 0.035);

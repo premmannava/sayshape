@@ -10,6 +10,8 @@ import { balanceText, ellipsize, fitLines, wrapCode, wrapText } from "../text";
 import { fitText } from "./input";
 import { easeOut, paintGhost } from "../ghost";
 import { traceLine } from "./chart";
+import { shaded } from "./chart-kit";
+import { isSoft } from "./soft";
 import { detailProp, fillTint, iconBefore, iconProblems, iconProp, paintPill, partBox, PILL_TONES, PILL_VARIANTS, pillWidth, TEXT_STYLES, textMetrics, textWidth, themeFont, toneColor, toneProp, TONES, TEXT_WEIGHTS } from "./util";
 import { drawIcon, ICON_NAMES, isIconName, type IconName } from "../icons";
 import { looksRich, parseRich, plainOf, wrapRich, type RichLine, type RichStyle, type Run } from "../rich";
@@ -676,9 +678,9 @@ function statExtras(box: Box, d: StatLayout, ctx: LayoutContext): StatExtras & {
     if (inline) change = { text, width, valueW, inline, y: bottom - d.size * 0.36 };
     else {
       // A little space above, so the value's descenders stay clear of it.
-      const pillH = sizesOf(t).pill;
-      change = { text, width, valueW, inline, y: bottom + t.space.xs + 2 + pillH / 2 };
-      bottom += t.space.xs + 2 + pillH;
+      const pillH = sizesOf(t).pill, above = isSoft(t) ? t.space.sm + 2 : t.space.xs + 2;
+      change = { text, width, valueW, inline, y: bottom + above + pillH / 2 };
+      bottom += above + pillH;
     }
   }
 
@@ -732,16 +734,19 @@ function paintStatExtras(box: Box, ctx: PaintContext, e: StatExtras, at: { x: nu
     const mid = box.y + c.y + at.rise;
     const color = e.tone === "muted" ? theme.colors.muted : statToneColor(theme, e.tone);
     const pillH = sizesOf(theme).pill;
-    ctx.roundRect(left, mid - pillH / 2, c.width, pillH, ctx.theme.radius.sm);
-    fillTint(g, color, 0.085);
+    const soft = isSoft(theme);
+    ctx.roundRect(left, mid - pillH / 2, c.width, pillH, soft ? pillH / 2 : ctx.theme.radius.sm);
+    fillTint(g, color, soft ? 0.12 : 0.085);
     // A hairline gives the pill a crisp, quiet edge. (A small bar inside its left edge read as a
     // stray "|" before the arrow, so it's gone.)
-    g.save();
-    g.strokeStyle = color;
-    g.lineWidth = 1;
-    g.globalAlpha *= 0.16;
-    g.stroke();
-    g.restore();
+    if (!soft) {
+      g.save();
+      g.strokeStyle = color;
+      g.lineWidth = 1;
+      g.globalAlpha *= 0.16;
+      g.stroke();
+      g.restore();
+    }
     g.font = ctx.font(600, STAT_PILL_TEXT);
     g.fillStyle = color;
     g.textAlign = "center";
@@ -807,7 +812,8 @@ function paintStatExtrasLoading(box: Box, ctx: PaintContext, e: StatExtras, v: {
 }
 
 /** A slim track: it's a measure, not a control. */
-const PROGRESS_H = 6;
+/** The bar's thickness: a little more in the soft look, where it's shaded. */
+const progressH = (theme: Theme): number => (isSoft(theme) ? 8 : 6);
 const PROGRESS_SHOWS = ["percent", "value"] as const;
 
 /** A progress bar's readout: 60% or 3 / 5, rounded to at most two places. */
@@ -840,7 +846,7 @@ progress value={done} max=5 label="{done} of 5 steps"`,
   },
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    box.h = p.has("label") || p.has("show") ? 20 + PROGRESS_H : PROGRESS_H;
+    box.h = p.has("label") || p.has("show") ? 20 + progressH(ctx.theme) : progressH(ctx.theme);
   },
   minWidth: () => 80,
   paint(box, ctx) {
@@ -859,6 +865,7 @@ progress value={done} max=5 label="{done} of 5 steps"`,
       if (readout) { g.textAlign = "right"; g.fillText(readout, box.x + box.w, y); }
       y += 20;
     }
+    const PROGRESS_H = progressH(ctx.theme);
     const max = p.num("max", 100) || 1;
     const target = Math.max(0, Math.min(1, p.num("value", 0) / max));
     const f = ctx.tween(box.node, "progress:fill", target, 480);
@@ -868,13 +875,15 @@ progress value={done} max=5 label="{done} of 5 steps"`,
       ctx.roundRect(box.x, y, Math.max(PROGRESS_H, box.w * f), PROGRESS_H, PROGRESS_H / 2);
       const tone = p.oneOf("tone", TONES, "accent");
       const c = ctx.theme.colors;
+      const end = box.x + Math.max(PROGRESS_H, box.w * f);
+      const shadedBar = (color: string) => (isSoft(ctx.theme) ? shaded(g, ctx.theme, color, end, 0, box.x, 0) : color);
       if (tone === "accent" && c.accent2 !== c.accent) {
         // The accent gradient spans the whole track, so a fuller bar reaches further into it.
         const fill = g.createLinearGradient(box.x, 0, box.x + box.w, 0);
         fill.addColorStop(0, c.accent);
         fill.addColorStop(1, c.accent2);
         g.fillStyle = fill;
-      } else g.fillStyle = tone === "default" || tone === "accent" ? accentFillOf(ctx.theme) : tone === "warn" ? c.warnFill : toneColor(ctx.theme, tone);
+      } else g.fillStyle = shadedBar(tone === "default" || tone === "accent" ? accentFillOf(ctx.theme) : tone === "warn" ? c.warnFill : toneColor(ctx.theme, tone));
       g.fill();
     }
   },

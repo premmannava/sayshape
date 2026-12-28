@@ -18,7 +18,7 @@ import { dialogTheme } from "../src/glass";
 import { personColors } from "../src/components/content";
 import { quietCrumb } from "../src/components/navigation";
 import { quietOnTrack } from "../src/components/glass-pill";
-import { darkTheme, lightTheme, parseColor, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
+import { darkTheme, lightTheme, mixColors, parseColor, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 import { walkBoxes } from "../src/layout";
 import type { Box } from "../src/types";
 import { exampleSpec as exampleOf } from "./examples";
@@ -200,8 +200,11 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
         // The soft look's shades, each worked out from theme colors (src/components/soft.ts).
         ...[theme.colors.accent, theme.colors.bad].map((c) => buttonTop(theme, c, theme.colors.onAccent)),
         ...(def.type === "list-item" ? ICON_NAMES.map((n) => iconTile(theme, n).top) : []),
-        ...(def.type === "callout" ? Object.values(noticeColors(theme, theme.colors.accent)) : []),
+        ...(def.type === "callout" || def.type === "schedule" ? Object.values(noticeColors(theme, theme.colors.accent)) : []),
         ...(def.type === "breadcrumb" ? [quietCrumb(theme)] : []),
+        // A shaded bar starts a little lighter on a dark page.
+        ...(def.type === "progress" ? [mixColors(theme.colors.accentFill ?? theme.colors.accent, "#ffffff", 0.1) ?? ""] : []),
+        ...(def.type === "tree" ? [...exampleSpec(def).matchAll(/"([^"]+)"/g)].flatMap((m) => Object.values(personColors(theme, m[1]!) ?? {})) : []),
         ...(def.type === "avatar" ? ["Ada Lovelace", "Jordan Reyes"].flatMap((n) => Object.values(personColors(theme, n) ?? {})) : [])]);
       const ops = ui.drawOps;
       if (def.paint || def.paintOver) expect(ops.length, "painting the example should draw something").toBeGreaterThan(0);

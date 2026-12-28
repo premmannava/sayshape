@@ -21,6 +21,8 @@ import type { PartSemantics } from "../a11y/semantics";
 import { fieldOf, isList, isRecord, toNumber } from "../data";
 import { ellipsize, fitLines } from "../text";
 import type { Box, Value } from "../types";
+import { initials, personColors } from "./content";
+import { fillPanel, isSoft, softCorners } from "./soft";
 import { chevron, fillTint, onProp, partBox, runOn, themeFont } from "./util";
 
 /** The most items one tree draws; more shows a message. */
@@ -90,6 +92,8 @@ export interface TreeGeometry {
   /** How many levels get their own indent here: fewer on a narrow screen, so deep rows stay inside. */
   levels: number;
   fonts: { label: string; small: string; value: string; title: string };
+  /** People in the soft look: each has a circle with their initials, this wide. */
+  face?: number;
   /** Org: how far it was scrolled when last painted, for where screen-reader items are. */
   scrolled?: number;
   /** Every node, in pre-order, for screen readers when nothing is closed (org). */
@@ -235,6 +239,34 @@ export function treeLayout(box: Box, ctx: LayoutCtx): TreeGeometry {
   return kind === "org" ? orgLayout(box, ctx, base, built.roots) : listLayout(box, ctx, base, built.roots, Math.max(0, Math.round(p.num("open", 1))));
 }
 
+/** How strong the soft look's connecting lines are: they lead the eye, and stay behind the names. */
+const LINK_ALPHA = 0.5;
+/** A circle with initials, and the room after it, in a list tree; and over the name in an org chart. */
+const FACE = 28, FACE_GAP = 10, ORG_FACE = 32, ORG_FACE_GAP = 6;
+/** Narrower than this a list tree keeps its room for the words. */
+const FACE_FROM = 260;
+/** A person's name: two to four words, each a capital and small letters (Ana Ruiz, not Q3 reports or src). */
+const NAME = /^\p{Lu}[\p{Ll}'’.-]+(?:[ -](?:\p{Lu}[\p{L}'’.-]*|de|da|del|van|von|der|la|bin|al)){1,3}$/u;
+
+/**
+ * Whether a list tree is of people, so it draws their initials: every row is a
+ * name with something said about them (a role, so no figures). Folders, categories and file
+ * trees keep the plain dot. An org chart is of people or teams by its kind.
+ */
+const ofPeople = (nodes: readonly TNode[]): boolean => nodes.length > 0 && nodes.every((n) => /^[^\d]+$/.test(n.detail) && NAME.test(n.label.trim()));
+
+function paintFace(ctx: PaintContext, name: string, x: number, y: number, size: number): void {
+  const { g, theme } = ctx, own = personColors(theme, name);
+  g.beginPath();
+  g.arc(x, y, size / 2, 0, Math.PI * 2);
+  g.fillStyle = own?.fill ?? theme.colors.accent;
+  g.fill();
+  g.font = ctx.font(700, Math.round(size * 0.38));
+  g.fillStyle = own?.text ?? theme.colors.onAccent;
+  g.textAlign = "center";
+  g.fillText(initials(name), x, y + 1);
+}
+
 function listLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[], openDepth: number): TreeGeometry {
   const t = ctx.theme, m = ctx.measure;
   const v = ctx.view?.(box.node);
@@ -246,12 +278,13 @@ function listLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[]
   for (let a = chosen?.parent ?? null; a; a = a.parent) reveal.add(a);
   let y = base.top;
   const lineH = Math.round(t.text.body * 1.35);
+  const face = isSoft(t) && box.w >= FACE_FROM && ofPeople(base.all) ? FACE : 0, faceW = face ? face + FACE_GAP : 0;
   const visit = (n: TNode) => {
     const open = n.children.length > 0 && (isOpen(v, n, openDepth) || (v?.[`o:${n.id}`] === undefined && reveal.has(n)));
     const x = Math.min(n.depth, base.levels) * base.indent + base.indent;
     const value = n.value ? ellipsize(n.value, box.w * 0.4, base.fonts.value, m) : "";
     const valueW = value ? m.width(value, base.fonts.value) + t.space.md : 0;
-    const textW = Math.max(40, box.w - x - t.space.sm - valueW);
+    const textW = Math.max(40, box.w - x - t.space.sm - valueW - faceW);
     const lines = fitLines(n.label, textW, base.fonts.label, m, 2);
     const h = Math.max(base.rowH, lines.length * lineH + (n.detail ? Math.round((t.text.caption + 1) * 1.4) : 0) + 2 * t.space.sm);
     rows.push({ node: n, value, y, h, open, lines });
@@ -259,7 +292,7 @@ function listLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[]
     if (open) n.children.forEach(visit);
   };
   roots.forEach(visit);
-  return { ...base, rows, bodyH: y - base.top };
+  return { ...base, rows, bodyH: y - base.top, ...(face ? { face } : {}) };
 }
 
 function orgLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[]): TreeGeometry {
@@ -270,7 +303,8 @@ function orgLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[])
   const boxW = Math.max(132, Math.min(widest + 2 * padX + 4, 220, Math.max(132, box.w * 0.45))), gapX = t.space.md, gapY = t.space.xl;
   const labelLH = Math.round(t.text.body * 1.35), smallLH = Math.round((t.text.caption + 1) * 1.4);
   const hasDetail = base.all.some((n) => n.detail || n.value);
-  const boxH = 2 * t.space.sm + 2 + labelLH + (hasDetail ? smallLH : 0);
+  const face = isSoft(t) ? ORG_FACE : 0;
+  const boxH = 2 * t.space.sm + 2 + labelLH + (hasDetail ? smallLH : 0) + (face ? face + ORG_FACE_GAP : 0);
   // Each subtree's width: its own box, or its children side by side, whichever is wider.
   const widthOf = new Map<TNode, number>();
   const measureW = (n: TNode): number => {
@@ -308,7 +342,7 @@ function orgLayout(box: Box, ctx: LayoutCtx, base: TreeGeometry, roots: TNode[])
   const scrolls = contentW > viewW + 0.5;
   // Boxes in reading order: top to bottom, left to right (also the Tab order).
   boxes.sort((a, b) => a.y - b.y || a.x - b.x);
-  return { ...base, boxes, links, contentW, viewW, bar: scrolls ? t.space.md : 0, bodyH: maxY - base.top };
+  return { ...base, boxes, links, contentW, viewW, bar: scrolls ? t.space.md : 0, bodyH: maxY - base.top, ...(face ? { face } : {}) };
 }
 
 // ---------------------------------------------------------------- scrolling and parts
@@ -366,6 +400,31 @@ function paintList(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNod
   // One Tab stop for the whole tree (the ARIA tree pattern): the focused row, else the selected one, else the first.
   const focusedRow = d.rows.find((r) => ctx.isFocused(box.node, nodeDetail(r.node)));
   const roving = focusedRow ?? d.rows.find((r) => isSel(r.node)) ?? d.rows[0];
+  const soft = isSoft(theme), faceW = d.face ? d.face + FACE_GAP : 0;
+  /** The soft look's lines: down from each parent, curving into its children, and ending at the last of them. */
+  const branches = (r: Row, y: number, markY: number) => {
+    const at = (level: number) => ox + level * d.indent + d.indent / 2;
+    g.save();
+    g.strokeStyle = c.control;
+    g.globalAlpha *= LINK_ALPHA;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    let n = r.node;
+    const own = n.depth;
+    while (n.parent) {
+      const last = n.parent.children[n.parent.children.length - 1] === n, level = n.depth - 1;
+      if (n.depth <= d.levels) {
+        const gx = at(level);
+        if (n.depth === own) softCorners(g, [{ x: gx, y }, { x: gx, y: markY }, { x: gx + d.indent + (d.face && !n.children.length ? d.indent / 2 - 5 : -8), y: markY }], 10);
+        if (!last) { g.moveTo(gx, y); g.lineTo(gx, y + r.h); }
+      }
+      n = n.parent;
+    }
+    // An open parent's own line starts under its arrow.
+    if (r.open && own < d.levels) { g.moveTo(at(own), markY + 10); g.lineTo(at(own), y + r.h); }
+    g.stroke();
+    g.restore();
+  };
   d.rows.forEach((r, i) => {
     const y = oy + r.y;
     const x = ox + indentOf(r.node);
@@ -385,9 +444,12 @@ function paintList(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNod
       g.stroke();
       g.restore();
     };
-    if (i) rule(x + d.indent);
+    if (i && !soft) rule(x + d.indent);
     // Guides: a faint line down through each level above this row, under its parents' chevrons.
-    for (let k = 0; k < Math.min(r.node.depth, d.levels); k++) {
+    // With a circle of initials, the arrow and the lines meet its middle.
+    const linkY = d.face && r.lines.length === 1 ? y + r.h / 2 : y + theme.space.sm + lineH / 2;
+    if (soft) branches(r, y, linkY);
+    else for (let k = 0; k < Math.min(r.node.depth, d.levels); k++) {
       const gx = Math.round(ox + k * d.indent + d.indent / 2) + 0.5;
       g.beginPath();
       g.moveTo(gx, y);
@@ -398,15 +460,16 @@ function paintList(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNod
     }
     const markY = y + theme.space.sm + lineH / 2;
     if (r.node.children.length) {
-      chevron(g, x + d.indent / 2, markY, 9, r.open ? "down" : "right", c.muted);
+      chevron(g, x + d.indent / 2, linkY, 9, r.open ? "down" : "right", c.muted);
       ctx.addHit(part(box, x, y, d.indent, r.h), { detail: toggleDetail(r.node), focusable: false });
-    } else {
+    } else if (!(soft && d.face)) {
       g.beginPath();
       g.arc(x + d.indent / 2, markY, 2.5, 0, Math.PI * 2);
       g.fillStyle = c.control;
       g.fill();
     }
-    const tx = x + d.indent;
+    const tx = x + d.indent + faceW;
+    if (d.face) paintFace(ctx, r.node.label, x + d.indent + d.face / 2, linkY, d.face);
     const valueW = r.value ? measure.width(r.value, d.fonts.value) + theme.space.md : 0;
     const textW = Math.max(10, ox + box.w - tx - theme.space.sm - valueW);
     let ty = markY;
@@ -425,7 +488,7 @@ function paintList(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNod
       g.textAlign = "right";
       g.fillText(r.value, ox + box.w - theme.space.sm, markY);
     }
-    const rowX = tx - (r.node.children.length ? 0 : d.indent / 2);
+    const rowX = tx - faceW - (r.node.children.length ? 0 : d.indent / 2);
     ctx.addHit(part(box, rowX, y, ox + box.w - rowX, r.h), { detail: nodeDetail(r.node), focusable: r === roving });
     if (ctx.isFocused(box.node, nodeDetail(r.node))) {
       ctx.roundRect(ox + 1, y + 1, box.w - 2, r.h - 2, theme.radius.sm);
@@ -467,7 +530,16 @@ function paintOrg(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNode
   // Elbow lines: down from the parent, across, down to the child.
   g.strokeStyle = c.control;
   g.lineWidth = 1.25;
+  const soft = isSoft(theme), nested = !!(box.data as { nested?: boolean } | undefined)?.nested;
+  if (soft) { g.save(); g.globalAlpha *= LINK_ALPHA; g.lineWidth = 1.5; }
   for (const l of d.links) {
+    if (soft) {
+      const mid = oy + (l.y1 + l.y2) / 2, x1 = cx(l.x1), x2 = cx(l.x2);
+      g.beginPath();
+      softCorners(g, Math.abs(x1 - x2) < 1 ? [{ x: x1, y: oy + l.y1 }, { x: x1, y: oy + l.y2 }] : [{ x: x1, y: oy + l.y1 }, { x: x1, y: mid }, { x: x2, y: mid }, { x: x2, y: oy + l.y2 }], 12);
+      g.stroke();
+      continue;
+    }
     const midY = Math.round(oy + (l.y1 + l.y2) / 2) + 0.5;
     g.beginPath();
     g.moveTo(Math.round(cx(l.x1)) + 0.5, oy + l.y1);
@@ -476,6 +548,7 @@ function paintOrg(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNode
     g.lineTo(Math.round(cx(l.x2)) + 0.5, oy + l.y2);
     g.stroke();
   }
+  if (soft) g.restore();
   const pad = theme.space.sm + 2;
   const labelLH = Math.round(theme.text.body * 1.35);
   for (const b of d.boxes) {
@@ -488,14 +561,14 @@ function paintOrg(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNode
       g.fill();
     }
     ctx.roundRect(x + 0.5, y + 0.5, b.w - 1, b.h - 1, theme.radius.md);
-    g.fillStyle = c.raised;
-    g.fill();
+    const free = fillPanel(g, theme, nested);
+    if (!free) { g.fillStyle = c.raised; g.fill(); }
     if (sel) fillTint(g, c.accent, 0.1);
     g.strokeStyle = sel ? c.accent : c.line;
     g.lineWidth = sel ? 1.5 : 1;
-    g.stroke();
+    if (sel || !free) g.stroke();
     // A band of the accent along the top of the top-level boxes, so the chart reads from the top.
-    if (b.node.depth === 0) {
+    if (b.node.depth === 0 && !soft) {
       g.save();
       ctx.roundRect(x, y, b.w, b.h, theme.radius.md);
       g.clip();
@@ -505,14 +578,16 @@ function paintOrg(box: Box, ctx: PaintContext, d: TreeGeometry, isSel: (n: TNode
     }
     // Words only when the whole box shows, so none run past the tree's edges.
     if (x >= left - 0.5 && x + b.w <= right + 0.5) {
+      const under = d.face ? d.face + ORG_FACE_GAP : 0;
+      if (d.face) paintFace(ctx, b.node.label, x + b.w / 2, y + pad + d.face / 2, d.face);
       g.textAlign = "center";
       g.font = d.fonts.label;
       g.fillStyle = c.ink;
-      g.fillText(b.label, x + b.w / 2, y + pad + 1 + labelLH / 2);
+      g.fillText(b.label, x + b.w / 2, y + under + pad + 1 + labelLH / 2);
       if (b.detail) {
         g.font = d.fonts.small;
         g.fillStyle = c.muted;
-        g.fillText(b.detail, x + b.w / 2, y + pad + 1 + labelLH + Math.round((theme.text.caption + 1) * 0.7));
+        g.fillText(b.detail, x + b.w / 2, y + under + pad + 1 + labelLH + Math.round((theme.text.caption + 1) * 0.7));
       }
     }
     if (ctx.isFocused(box.node, nodeDetail(b.node))) {
