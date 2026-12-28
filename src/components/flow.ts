@@ -17,6 +17,7 @@ import type { PartSemantics } from "../a11y/semantics";
 import { fieldOf, isList, isRecord } from "../data";
 import { ellipsize, fitLines } from "../text";
 import type { Box, Value } from "../types";
+import { arriving, buildIn, drawnTo } from "./build-in";
 import { fillPanel, isSoft, nestedFill, outlineFree, softCorners } from "./soft";
 import { fillTint, onProp, partBox, runOn, themeFont } from "./util";
 
@@ -480,7 +481,14 @@ function paintFlow(box: Box, ctx: PaintContext): void {
   g.clip();
   // Arrows under the boxes.
   const soft = isSoft(theme), nested = !!(box.data as { nested?: boolean } | undefined)?.nested;
+  // The first time it's seen it draws itself, layer by layer.
+  const build = buildIn(box, ctx, Math.max(...d.nodes.map((n) => n.layer), 0) + 1);
+  const lineAt = (e: FEdge) => (!build ? 1 : e.back ? build.line(e.from.layer, e.from.layer + 1) : build.line(e.from.layer, e.to.layer));
   for (const e of d.edges) {
+    const p = lineAt(e);
+    if (p <= 0) continue;
+    g.save();
+    if (p < 1) { if (e.back) g.globalAlpha *= p; else drawnTo(g, e.points, p); }
     g.beginPath();
     if (soft) softCorners(g, e.points.map((pt) => ({ x: cx(pt.x), y: oy + pt.y })), 12);
     else e.points.forEach((pt, i) => (i ? g.lineTo(cx(pt.x), oy + pt.y) : g.moveTo(cx(pt.x), oy + pt.y)));
@@ -489,7 +497,8 @@ function paintFlow(box: Box, ctx: PaintContext): void {
     g.lineJoin = "round";
     if (e.back) g.setLineDash([5, 4]);
     g.stroke();
-    g.setLineDash([]);
+    g.restore();
+    if (p < 1) continue;
     const a = e.points[e.points.length - 2]!, b = e.points[e.points.length - 1]!;
     const ang = Math.atan2(b.y - a.y, b.x - a.x), size = soft ? 6 : 7;
     g.beginPath();
@@ -505,40 +514,42 @@ function paintFlow(box: Box, ctx: PaintContext): void {
   for (const n of d.nodes) {
     const x = cx(n.x), y = oy + n.y;
     if (x + n.w < left - 1 || x > right + 1) continue;
-    const sel = d.pressable && selected !== undefined && selected !== null && (selected === n.key || String(selected) === n.id);
-    const hover = d.pressable && ctx.isHovered(box.node, stepDetail(n));
-    if (hover) { shapePath(ctx, n, x, y + 2); g.fillStyle = c.shadow; g.fill(); }
-    shapePath(ctx, n, x + 0.5, y + 0.5);
-    const free = fillPanel(g, theme, nested);
-    if (!free) { g.fillStyle = c.raised; g.fill(); }
-    const tint = n.kind === "start" || n.kind === "end" ? c.accent : n.kind === "decision" ? (soft ? c.warnFill : c.warn) : null;
-    if (tint) fillTint(g, tint, soft ? 0.16 : 0.1);
-    if (sel) fillTint(g, c.accent, 0.14);
-    g.strokeStyle = sel ? c.accent : n.kind === "decision" ? c.warn : n.kind === "step" ? c.line : c.accent;
-    g.lineWidth = sel ? 2 : 1.25;
-    // In the soft look a tinted shape needs no line, nor does a step that stands apart from what's behind it.
-    if (sel || !(free || (soft && tint))) g.stroke();
-    // Words on the part of the box in sight, so they never run past the edges.
-    const vl = Math.max(x, left), vr = Math.min(x + n.w, right);
-    const inner = Math.min(n.kind === "decision" ? n.w * 0.62 : n.w - 2 * theme.space.sm, vr - vl - 2 * theme.space.sm);
-    if (inner >= 40) {
-      g.font = d.fonts.label;
-      g.fillStyle = c.ink;
-      g.textAlign = "center";
-      const ty0 = y + n.h / 2 - ((n.lines.length - 1) * d.lineH) / 2;
-      const mid = vr - vl < n.w - 0.5 ? (vl + vr) / 2 : x + n.w / 2;
-      n.lines.forEach((l, i) => g.fillText(ellipsize(l, inner, d.fonts.label, measure), mid, ty0 + i * d.lineH));
-    }
-    if (ctx.isFocused(box.node, stepDetail(n))) {
-      ctx.roundRect(x - 3, y - 3, n.w + 6, n.h + 6, theme.radius.md + 2);
-      g.strokeStyle = c.focus;
-      g.lineWidth = 2;
-      g.stroke();
-    }
+    arriving(g, { x, y, w: n.w, h: n.h }, build ? build.box(n.layer) : 1, () => {
+      const sel = d.pressable && selected !== undefined && selected !== null && (selected === n.key || String(selected) === n.id);
+      const hover = d.pressable && ctx.isHovered(box.node, stepDetail(n));
+      if (hover) { shapePath(ctx, n, x, y + 2); g.fillStyle = c.shadow; g.fill(); }
+      shapePath(ctx, n, x + 0.5, y + 0.5);
+      const free = fillPanel(g, theme, nested);
+      if (!free) { g.fillStyle = c.raised; g.fill(); }
+      const tint = n.kind === "start" || n.kind === "end" ? c.accent : n.kind === "decision" ? (soft ? c.warnFill : c.warn) : null;
+      if (tint) fillTint(g, tint, soft ? 0.16 : 0.1);
+      if (sel) fillTint(g, c.accent, 0.14);
+      g.strokeStyle = sel ? c.accent : n.kind === "decision" ? c.warn : n.kind === "step" ? c.line : c.accent;
+      g.lineWidth = sel ? 2 : 1.25;
+      // In the soft look a tinted shape needs no line, nor does a step that stands apart from what's behind it.
+      if (sel || !(free || (soft && tint))) g.stroke();
+      // Words on the part of the box in sight, so they never run past the edges.
+      const vl = Math.max(x, left), vr = Math.min(x + n.w, right);
+      const inner = Math.min(n.kind === "decision" ? n.w * 0.62 : n.w - 2 * theme.space.sm, vr - vl - 2 * theme.space.sm);
+      if (inner >= 40) {
+        g.font = d.fonts.label;
+        g.fillStyle = c.ink;
+        g.textAlign = "center";
+        const ty0 = y + n.h / 2 - ((n.lines.length - 1) * d.lineH) / 2;
+        const mid = vr - vl < n.w - 0.5 ? (vl + vr) / 2 : x + n.w / 2;
+        n.lines.forEach((l, i) => g.fillText(ellipsize(l, inner, d.fonts.label, measure), mid, ty0 + i * d.lineH));
+      }
+      if (ctx.isFocused(box.node, stepDetail(n))) {
+        ctx.roundRect(x - 3, y - 3, n.w + 6, n.h + 6, theme.radius.md + 2);
+        g.strokeStyle = c.focus;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+    });
   }
   // Arrow labels on top, each on a small chip so lines don't run through them.
   for (const e of d.edges) {
-    if (!e.label || !e.labelAt) continue;
+    if (!e.label || !e.labelAt || lineAt(e) < 1) continue;
     const w = measure.width(e.label, d.fonts.small) + 10, h = Math.round(theme.text.caption * 1.6);
     const x0 = cx(e.labelAt.x) - (e.labelBeside === "right" ? -4 : w / 2), y = oy + e.labelAt.y - (e.labelBeside === "above" ? h + 3 : h / 2);
     if (w > box.w - 4) continue;
