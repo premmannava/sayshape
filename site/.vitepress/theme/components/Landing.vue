@@ -95,7 +95,6 @@ onBeforeUnmount(() => revealer?.disconnect());
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
-        <p class="slogan">Let your AI <em>show</em>, not&nbsp;tell.</p>
         <h1 id="hero-title">Generative&nbsp;UI for your AI&nbsp;chatbot</h1>
         <p class="lede">SayShape is a free, open-source library. Your AI answers with live charts, dashboards, forms and tables, drawn right inside the chat as it writes them.</p>
         <div class="actions">
@@ -317,9 +316,7 @@ onBeforeUnmount(() => revealer?.disconnect());
 h1, h2 { margin: 0; font-weight: 500; color: var(--vp-c-text-1); text-wrap: balance }
 h1 { font-size: clamp(42px, 4.9vw, 68px); line-height: 1.04; letter-spacing: -0.045em }
 h2 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1.08; letter-spacing: -0.04em }
-h2 em, .slogan em { font-style: normal }
-/* The slogan is the page's one orange pill. */
-.slogan { align-self: flex-start; display: inline-block; margin: 0 0 22px; padding: 7px 14px; border-radius: 999px; background: var(--ss-orange); color: #000; font-size: 13px; font-weight: 600; line-height: 16px }
+h2 em { font-style: normal }
 h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; letter-spacing: -0.01em; color: var(--vp-c-text-1) }
 a { color: var(--vp-c-text-1); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px }
 a:hover { text-decoration-color: currentColor }
