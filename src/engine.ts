@@ -2796,23 +2796,25 @@ export class SayShape {
     };
     const onLeave = () => {
       if (this.dragging) return; // the pointer is captured; the drag ends on release
+      released();
       this.pointer = null;
       if (this.hover || this.pressed) { this.hover = null; this.pressed = null; this.invalidate("paint"); }
       this.hoverTo(null);
       this.inspector.pointerLeave();
     };
-    // Set while a press is focusing the canvas, so onFocus can tell a click from Tab.
-    let pressing = false;
+    // Whether a press is what's focusing the canvas, so onFocus can tell it from Tab. A mouse focuses it at once, a
+    // finger only after it lifts (the browser's click comes then), so a press counts until a moment after its release.
+    let held = false, pressedAt = -Infinity;
+    const pressing = () => held || this.clock.now() - pressedAt < PRESS_FOCUS_MS;
     const onDown = (e: PointerEvent) => {
       this.personActed();
       this.keyboardMode = false;
+      held = true;
       // A press on a shown tip does nothing (the pointer may rest on it); elsewhere it unpins one.
       const at = local(e);
       if (this.tipShown && inRect(at, this.tipShown.rect)) { this.swallowRelease = true; this.pressed = null; return; }
       this.tipAtDown = this.tipPinned;
       if (this.tipPinned) { this.tipPinned = null; this.invalidate("paint"); }
-      pressing = true;
-      setTimeout(() => { pressing = false; }, 0);
       const p = local(e);
       if (this.inspector.inspecting) return;
       if (this.popup) {
@@ -2856,7 +2858,9 @@ export class SayShape {
         this.dragTo("start", p.x, p.y);
       }
     };
+    const released = () => { if (held) pressedAt = this.clock.now(); held = false; };
     const onUp = (e: PointerEvent) => {
+      released();
       const p = local(e);
       // Letting go after selecting text is the end of the selection, not a click.
       if (this.text?.host.pointerUp?.()) { this.pressed = null; this.dragging = null; c.style.cursor = "text"; this.invalidate("paint"); return; }
@@ -2878,18 +2882,18 @@ export class SayShape {
       if (t && sameTarget(t, was)) this.activate(t);
       this.invalidate("paint");
     };
-    const onKey = (e: KeyboardEvent) => this.onKeyDown(e);
+    const onKey = (e: KeyboardEvent) => { held = false; pressedAt = -Infinity; this.onKeyDown(e); };
     const onFocus = (e: FocusEvent) => {
       // Focus that didn't come from a press came from the keyboard (Tab into the canvas).
-      if (!pressing && !this.returningFromEditor) this.keyboardMode = true;
+      if (!pressing() && !this.returningFromEditor) this.keyboardMode = true;
       if (!this.focus) {
         // Shift+Tab from something after the interface comes in at its last element, Tab at its first.
         const list = this.focusables();
-        const pick = !pressing && cameFromAfter(c, e.relatedTarget, this.a11y) ? list[list.length - 1] : list[0];
+        const pick = !pressing() && cameFromAfter(c, e.relatedTarget, this.a11y) ? list[list.length - 1] : list[0];
         if (pick) this.focus = { node: pick.box.node, box: pick.box, detail: pick.detail };
       }
       // Tabbing onto the canvas when its first element is a field: start typing there.
-      if (!pressing && !this.returningFromEditor && !this.editing && this.focus && this.registry.get(this.focus.node.type)?.editor) {
+      if (!pressing() && !this.returningFromEditor && !this.editing && this.focus && this.registry.get(this.focus.node.type)?.editor) {
         this.keyboardMode = true;
         this.beginEdit(this.focus);
       }
@@ -2907,6 +2911,7 @@ export class SayShape {
     };
     // The browser took over the gesture (a scroll, say): finish the drag where it was.
     const onCancel = () => {
+      released();
       this.pressed = null;
       if (this.dragging) this.dragTo("end", this.dragAt.x, this.dragAt.y, true);
     };
@@ -3244,6 +3249,8 @@ export const MIN_TARGET = 24;
 const TAP_SLOP = 4;
 /** How far a finger moves, in CSS px, before a swipe is locked to one axis. */
 const TOUCH_LOCK = 6;
+/** How long after a press is released the canvas getting focus still counts as that press, in milliseconds. */
+const PRESS_FOCUS_MS = 500;
 /** While rules are what changes the screen, the screen reader mirror is rebuilt at most this often. */
 const RULE_A11Y_MS = 1000;
 
