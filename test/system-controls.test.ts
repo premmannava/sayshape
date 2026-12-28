@@ -170,7 +170,7 @@ describe("native-style controls", () => {
     const at = ops.findIndex((o) => o.shadow);
     expect(ops.filter((o) => o.shadow)).toHaveLength(2);
     const [r, g, b] = parseColor(systemDarkTheme.colors.ink)!;
-    expect(ops[at + 2]!.fillStyle).toBe(`rgba(${r}, ${g}, ${b}, 0.3)`);
+    expect(ops[at + 2]!.fillStyle).toBe(`rgba(${r}, ${g}, ${b}, 0.22)`);
   });
 
   it("still switches, chooses and ticks, and reads the same to a screen reader", () => {

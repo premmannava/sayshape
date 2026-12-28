@@ -142,9 +142,9 @@ tabs bind=view
     const chosen = cells.find((cell) => cell.node.id === selected);
     if (chosen) {
       const b = slideBubble(ctx, box.node, "tabs:bubble", chosen.x - box.x, chosen.w);
-      paintGlassBubble(ctx, { x: box.x + b.x - sx, y: bubbleY, w: b.w, h: bubbleH });
+      paintGlassBubble(ctx, { x: box.x + b.x - sx, y: bubbleY, w: b.w, h: bubbleH }, d.blur);
     }
-    const quiet = quietOnTrack(theme);
+    const quiet = quietOnTrack(theme, d.blur);
     // Where more tabs are out of sight, labels fade out toward that edge.
     const fadeLeft = sx > 0.5, fadeRight = !!d.scroll && sx < d.scroll.max - 0.5;
     const ink = (color: string): string | CanvasGradient => {

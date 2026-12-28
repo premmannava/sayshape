@@ -189,7 +189,7 @@ text "Showing the {lower(view)}" tone=muted`,
     const chosen = cells.find((cell) => cell.option === current);
     if (chosen) {
       const b = slideBubble(ctx, box.node, "segmented:bubble", chosen.x, chosen.w);
-      paintGlassBubble(ctx, { x: box.x + b.x, y: y + INSET, w: b.w, h: tileH });
+      paintGlassBubble(ctx, { x: box.x + b.x, y: y + INSET, w: b.w, h: tileH }, blur);
     }
     g.font = font;
     g.textAlign = "center";
@@ -207,7 +207,7 @@ text "Showing the {lower(view)}" tone=muted`,
       }
       // Native style: every label in ink, the chosen one heavier (each is measured at that weight).
       if (native) g.font = on ? font : themeFont(theme, 500, 13);
-      g.fillStyle = on || native ? c.ink : quietOnTrack(theme);
+      g.fillStyle = on || native ? c.ink : quietOnTrack(theme, blur);
       g.fillText(fitText(g, cell.option, Math.max(0, cell.w - 10)), part.x + part.w / 2, part.y + part.h / 2 + 1);
       ctx.addHit(part, { detail: cell.option, reach: ICON_TAP, ringRadius: radius });
     }

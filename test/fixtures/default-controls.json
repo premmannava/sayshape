@@ -2200,7 +2200,7 @@
     "fillStyle": "#FFFFFF",
     "strokeStyle": "",
     "font": "",
-    "globalAlpha": 0.5,
+    "globalAlpha": 1,
     "textAlign": "",
     "shadow": {
      "color": "rgba(25, 43, 45, 0.065)",
@@ -2214,7 +2214,7 @@
     "fillStyle": "#FFFFFF",
     "strokeStyle": "",
     "font": "",
-    "globalAlpha": 0.5,
+    "globalAlpha": 1,
     "textAlign": "",
     "shadow": {
      "color": "rgba(25, 43, 45, 0.065)",
@@ -2225,42 +2225,19 @@
    {
     "op": "fill",
     "args": [],
-    "fillStyle": "rgba(255, 255, 255, 0.96)",
+    "fillStyle": "rgba(255, 255, 255, 0.8)",
     "gradientStops": [
      {
       "offset": 0,
-      "color": "rgba(255, 255, 255, 0.96)"
+      "color": "rgba(255, 255, 255, 0.8)"
      },
      {
-      "offset": 0.55,
-      "color": "rgba(255, 255, 255, 0.72)"
-     },
-     {
-      "offset": 1,
-      "color": "rgba(255, 255, 255, 0.9)"
-     }
-    ],
-    "strokeStyle": "",
-    "font": "",
-    "globalAlpha": 1,
-    "textAlign": ""
-   },
-   {
-    "op": "fill",
-    "args": [],
-    "fillStyle": "rgba(23, 111, 105, 0)",
-    "gradientStops": [
-     {
-      "offset": 0,
-      "color": "rgba(23, 111, 105, 0)"
-     },
-     {
-      "offset": 0.55,
-      "color": "rgba(23, 111, 105, 0)"
+      "offset": 0.5,
+      "color": "rgba(255, 255, 255, 0.45)"
      },
      {
       "offset": 1,
-      "color": "rgba(23, 111, 105, 0.1)"
+      "color": "rgba(255, 255, 255, 0.65)"
      }
     ],
     "strokeStyle": "",
@@ -2492,6 +2469,62 @@
     15
    ],
    [
+    86.75,
+    23,
+    86.75,
+    53,
+    15
+   ],
+   [
+    86.75,
+    53,
+    23,
+    53,
+    15
+   ],
+   [
+    23,
+    53,
+    23,
+    23,
+    15
+   ],
+   [
+    23,
+    23,
+    86.75,
+    23,
+    15
+   ],
+   [
+    86.75,
+    23,
+    86.75,
+    53,
+    15
+   ],
+   [
+    86.75,
+    53,
+    23,
+    53,
+    15
+   ],
+   [
+    23,
+    53,
+    23,
+    23,
+    15
+   ],
+   [
+    23,
+    23,
+    86.75,
+    23,
+    15
+   ],
+   [
     86.25,
     23.5,
     86.25,
@@ -2585,7 +2618,7 @@
     "fillStyle": "#1D2629",
     "strokeStyle": "",
     "font": "",
-    "globalAlpha": 0.35,
+    "globalAlpha": 1,
     "textAlign": "",
     "shadow": {
      "color": "rgba(0, 0, 0, 0.38)",
@@ -2599,7 +2632,7 @@
     "fillStyle": "#1D2629",
     "strokeStyle": "",
     "font": "",
-    "globalAlpha": 0.35,
+    "globalAlpha": 1,
     "textAlign": "",
     "shadow": {
      "color": "rgba(0, 0, 0, 0.38)",
@@ -2610,42 +2643,19 @@
    {
     "op": "fill",
     "args": [],
-    "fillStyle": "rgba(237, 242, 241, 0.3)",
+    "fillStyle": "rgba(237, 242, 241, 0.22)",
     "gradientStops": [
      {
       "offset": 0,
-      "color": "rgba(237, 242, 241, 0.3)"
+      "color": "rgba(237, 242, 241, 0.22)"
      },
      {
       "offset": 0.5,
-      "color": "rgba(237, 242, 241, 0.19)"
+      "color": "rgba(237, 242, 241, 0.1)"
      },
      {
       "offset": 1,
-      "color": "rgba(237, 242, 241, 0.24)"
-     }
-    ],
-    "strokeStyle": "",
-    "font": "",
-    "globalAlpha": 1,
-    "textAlign": ""
-   },
-   {
-    "op": "fill",
-    "args": [],
-    "fillStyle": "rgba(114, 198, 187, 0)",
-    "gradientStops": [
-     {
-      "offset": 0,
-      "color": "rgba(114, 198, 187, 0)"
-     },
-     {
-      "offset": 0.55,
-      "color": "rgba(114, 198, 187, 0)"
-     },
-     {
-      "offset": 1,
-      "color": "rgba(114, 198, 187, 0.2)"
+      "color": "rgba(237, 242, 241, 0.16)"
      }
     ],
     "strokeStyle": "",
@@ -2772,6 +2782,62 @@
     202.45,
     20.5,
     17.5
+   ],
+   [
+    86.75,
+    23,
+    86.75,
+    53,
+    15
+   ],
+   [
+    86.75,
+    53,
+    23,
+    53,
+    15
+   ],
+   [
+    23,
+    53,
+    23,
+    23,
+    15
+   ],
+   [
+    23,
+    23,
+    86.75,
+    23,
+    15
+   ],
+   [
+    86.75,
+    23,
+    86.75,
+    53,
+    15
+   ],
+   [
+    86.75,
+    53,
+    23,
+    53,
+    15
+   ],
+   [
+    23,
+    53,
+    23,
+    23,
+    15
+   ],
+   [
+    23,
+    23,
+    86.75,
+    23,
+    15
    ],
    [
     86.75,
