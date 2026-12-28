@@ -13,6 +13,8 @@ import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { render } from "../src/testing";
 import { dialogTheme } from "../src/glass";
+import { personColors } from "../src/components/content";
+import { quietCrumb } from "../src/components/navigation";
 import { quietOnTrack } from "../src/components/glass-pill";
 import { darkTheme, lightTheme, parseColor, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 import { walkBoxes } from "../src/layout";
@@ -190,8 +192,11 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
     it("uses only theme colors and the theme font", () => {
       const ui = render(exampleSpec(def), { components: ALL, theme });
       // A QR code is dark on white in every theme, so phones can read it. A tab that isn't chosen is
-      // the muted color, moved toward ink until it reads on the glass.
-      const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : []), quietOnTrack(theme), ...Object.values(dialogTheme(theme).colors)]);
+      // the muted color, moved toward ink until it reads on the glass. A breadcrumb step is lifted the same way
+      // for a page, and each person's avatar is mixed from a series color.
+      const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : []), quietOnTrack(theme), ...Object.values(dialogTheme(theme).colors),
+        ...(def.type === "breadcrumb" ? [quietCrumb(theme)] : []),
+        ...(def.type === "avatar" ? ["Ada Lovelace", "Jordan Reyes"].flatMap((n) => Object.values(personColors(theme, n) ?? {})) : [])]);
       const ops = ui.drawOps;
       if (def.paint || def.paintOver) expect(ops.length, "painting the example should draw something").toBeGreaterThan(0);
       for (const op of ops) {

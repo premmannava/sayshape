@@ -1,5 +1,7 @@
 import { toNumber } from "../data";
-import { parseColor } from "../theme";
+import { liftUntil } from "../contrast";
+import { isForcedColors, SCRIM_CONTRAST } from "../scrim";
+import { mixColors, parseColor, type Theme } from "../theme";
 import { MOTION } from "../design";
 import type { ComponentDef, ElementView, LayoutContext, PropReader } from "../component";
 import type { Box, SayShapeNode, Value } from "../types";
@@ -233,22 +235,38 @@ export const tab: ComponentDef = {
 
 // ---------------------------------------------------------------- breadcrumb
 
-const CRUMB_H = 22, SEP = " / ";
+const CRUMB_H = 22;
+/** The space between two steps, with the chevron in its middle. */
+const SEP_W = 20;
 
 interface Crumb { text: string; x: number; y: number; w: number; last: boolean }
 
 /** Lay crumbs out left to right, wrapping onto a new line when one doesn't fit. */
-function flowCrumbs(box: Box, ctx: LayoutContext, items: string[], font: string): { crumbs: Crumb[]; sepW: number; height: number } {
-  const sepW = ctx.measure.width(SEP, font);
+function flowCrumbs(box: Box, ctx: LayoutContext, items: string[], font: string, currentFont: string): { crumbs: Crumb[]; height: number } {
   const crumbs: Crumb[] = [];
   let x = box.x, y = box.y;
   items.forEach((text, i) => {
-    const w = Math.min(box.w, ctx.measure.width(text, font));
+    const last = i === items.length - 1;
+    // A step that isn't the last keeps room for its chevron.
+    const w = Math.min(box.w - (last ? 0 : SEP_W), ctx.measure.width(text, last ? currentFont : font));
     if (x > box.x && x + w > box.x + box.w) { x = box.x; y += CRUMB_H; }
-    crumbs.push({ text, x, y, w, last: i === items.length - 1 });
-    x += w + sepW;
+    crumbs.push({ text, x, y, w, last });
+    x += w + SEP_W;
   });
-  return { crumbs, sepW, height: crumbs.length ? y - box.y + CRUMB_H : CRUMB_H };
+  return { crumbs, height: crumbs.length ? y - box.y + CRUMB_H : CRUMB_H };
+}
+
+const quietCrumbs = new WeakMap<Theme, string>();
+
+/** The muted color, moved toward ink until it reads on the page and on a card. */
+export function quietCrumb(theme: Theme): string {
+  let out = quietCrumbs.get(theme);
+  if (out === undefined) {
+    const c = theme.colors;
+    out = liftUntil(c.muted, c.ink, [c.surface, c.raised], SCRIM_CONTRAST);
+    quietCrumbs.set(theme, out);
+  }
+  return out;
 }
 
 export const breadcrumb: ComponentDef = {
@@ -277,39 +295,30 @@ breadcrumb "Shop / Shoes / Trail runners" bind=at`,
   layout(box, ctx) {
     const items = ctx.props(box.node).text().split("/").map((s) => s.trim()).filter(Boolean);
     const font = themeFont(ctx.theme, 400, 14);
-    const { crumbs, sepW, height } = flowCrumbs(box, ctx, items, font);
-    box.data = { crumbs, sepW, font };
+    const { crumbs, height } = flowCrumbs(box, ctx, items, font, themeFont(ctx.theme, 600, 14));
+    box.data = { crumbs, font };
     box.h = height;
   },
   paint(box, ctx) {
     const p = ctx.props(box.node);
     const { g, theme } = ctx;
     const c = theme.colors;
-    const { crumbs, font } = box.data as { crumbs: Crumb[]; sepW: number; font: string };
+    const { crumbs, font } = box.data as { crumbs: Crumb[]; font: string };
     const pressable = p.has("bind") || p.has("on");
+    const quiet = quietCrumb(theme);
+    // Forced colors keep the person's link color: it is how they tell what can be pressed.
+    const link = isForcedColors(theme) ? c.accent : quiet;
     g.textAlign = "left";
     g.textBaseline = "middle";
     for (const cr of crumbs) {
       const active = pressable && !cr.last;
+      const hover = active ? ctx.tween(box.node, "crumb:hover:" + cr.text, ctx.isHovered(box.node, cr.text) ? 1 : 0, MOTION.hover) : 0;
       g.font = cr.last ? ctx.font(600, 14) : font;
-      g.fillStyle = cr.last ? c.ink : active ? c.accent : c.muted;
+      const rest = active ? link : quiet;
+      g.fillStyle = cr.last ? c.ink : hover > 0 ? (mixColors(rest, c.ink, hover) ?? c.ink) : rest;
       g.fillText(fitText(g, cr.text, box.x + box.w - cr.x), cr.x, cr.y + CRUMB_H / 2);
-      if (!cr.last) {
-        g.font = font;
-        g.fillStyle = c.muted;
-        g.fillText(SEP, cr.x + cr.w, cr.y + CRUMB_H / 2);
-      }
-      if (active) {
-        const hover = ctx.tween(box.node, "crumb:hover:" + cr.text, ctx.isHovered(box.node, cr.text) ? 1 : 0, MOTION.hover);
-    if (hover > 0) {
-      g.fillStyle = c.accent;
-      g.save();
-      g.globalAlpha *= hover;
-      g.fillRect(cr.x, cr.y + CRUMB_H - 3, cr.w, 1.5);
-      g.restore();
-    }
-        ctx.addHit(partBox(box, cr.x, cr.y, cr.w, CRUMB_H), { detail: cr.text });
-      }
+      if (!cr.last) chevron(g, cr.x + cr.w + SEP_W / 2, cr.y + CRUMB_H / 2, 8, "right", quiet);
+      if (active) ctx.addHit(partBox(box, cr.x, cr.y, cr.w, CRUMB_H), { detail: cr.text });
     }
   },
   press(ctx) {
@@ -362,7 +371,8 @@ pagination bind=page pages=12`,
       ],
     };
   },
-  layout(box) {
+  layout(box, ctx) {
+    box.data = { blur: hasBackdrop(box.node, ctx) };
     box.h = PAGE;
   },
   paint(box, ctx) {
@@ -377,6 +387,19 @@ pagination bind=page pages=12`,
     ];
     const size = Math.max(16, Math.min(PAGE, (box.w - PAGE_GAP * (slots.length - 1)) / slots.length));
     const y = box.y + (box.h - size) / 2;
+    const { blur } = box.data as { blur: boolean };
+    const round = capsuleRadius(theme, size);
+    const at = slots.findIndex((slot) => slot.page === current);
+    // One bubble that slides to the chosen page, drawn before the numbers.
+    const b = slideBubble(ctx, box.node, "pagination:bubble", at * (size + PAGE_GAP), size);
+    const bubble = { x: box.x + b.x, y, w: b.w, h: size };
+    // With no track behind it, a soft ink capsule keeps the clear glass apart from a white card.
+    // Not over a photo or gradient, where ink would take contrast from the number.
+    if (!blur && !isForcedColors(theme)) {
+      ctx.roundRect(bubble.x, bubble.y, bubble.w, bubble.h, round);
+      fillTint(g, c.ink, 0.1);
+    }
+    paintGlassBubble(ctx, bubble, blur);
     g.textAlign = "center";
     g.textBaseline = "middle";
     slots.forEach((slot, i) => {
@@ -385,15 +408,11 @@ pagination bind=page pages=12`,
       const target = slot.kind === "prev" ? current - 1 : slot.kind === "next" ? current + 1 : slot.page;
       const enabled = target !== undefined && target >= 1 && target <= pages && target !== current;
       const detail = slot.kind === "page" ? slot.page : slot.kind;
-      if (slot.kind === "page" && slot.page === current) {
-        ctx.roundRect(x, y, size, size, theme.radius.sm);
-        g.fillStyle = c.accent;
-        g.fill();
-      } else {
+      if (slot.page !== current) {
         const hover = ctx.tween(box.node, "pagination:hover:" + String(detail),
           enabled && ctx.isHovered(box.node, detail) ? 1 : 0, MOTION.hover);
         if (hover > 0) {
-          ctx.roundRect(x, y, size, size, theme.radius.sm);
+          ctx.roundRect(x, y, size, size, round);
           fillTint(g, c.ink, 0.055 * hover);
         }
       }
@@ -404,10 +423,10 @@ pagination bind=page pages=12`,
         g.restore();
       } else {
         g.font = ctx.font(slot.page === current ? 600 : 400, 14);
-        g.fillStyle = slot.page === current ? c.onAccent : slot.kind === "gap" ? c.muted : c.ink;
+        g.fillStyle = slot.kind === "gap" ? c.muted : c.ink;
         g.fillText(slot.kind === "gap" ? "…" : String(slot.page), x + size / 2, y + size / 2 + 1, size - 4);
       }
-      if (enabled) ctx.addHit(part, { detail });
+      if (enabled) ctx.addHit(part, { detail, ringRadius: round });
     });
   },
   press(ctx) {

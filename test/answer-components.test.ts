@@ -1,8 +1,9 @@
 /** timeline and step, segmented, carousel, compare and compare-row. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { coreComponents } from "../src/components";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
+import * as corners from "../src/corners";
 import { BLOCKS_WIDTH } from "../src/components/compare";
 import { render } from "./teal";
 import { lightTheme } from "../src/theme";
@@ -168,11 +169,10 @@ compare items=plans pick="Pro"
         // The label heads its block, the values sit under it, each under its option's name.
         const label = Number(at(ui, "Price")[0]!.args[2]);
         const value = Number(at(ui, "$19.00")[0]!.args[2]);
-        const name = at(ui, "Pro").map((o) => Number(o.args[2])).filter((y) => y > label && y < value);
-        expect(name).toHaveLength(1);
-        // Each option's name: once at the top, and once over its value in each of the 3 blocks.
-        expect(at(ui, "Basic")).toHaveLength(4);
-        expect(at(ui, "Pro")).toHaveLength(4);
+        expect(value).toBeGreaterThan(label);
+        // Each option's name is written once, at the top: the columns line up under it all the way down.
+        expect(at(ui, "Basic")).toHaveLength(1);
+        expect(at(ui, "Pro")).toHaveLength(1);
         // The value is in its option's column.
         expect(Number(at(ui, "$19.00")[0]!.args[1])).toBeCloseTo(Number(at(ui, "Pro")[0]!.args[1]), 0);
         expect(ui.warnings).toEqual([]);
@@ -202,14 +202,27 @@ compare items=plans pick="Pro"
       const ui = render(TWO, { width: 360 });
       const c = lightTheme.colors;
       expect(texts(ui)).toContain("RECOMMENDED");
-      // The recommended option's name over each of its values is in the accent; the others are muted.
-      expect(at(ui, "Pro").filter((o) => o.fillStyle === c.accent)).toHaveLength(3);
-      expect(at(ui, "Basic").filter((o) => o.fillStyle === c.muted)).toHaveLength(3);
-      // Its cells are outlined in the accent: the name at the top and one per block.
-      expect(ui.drawOps.filter((o) => o.op === "stroke" && o.strokeStyle === c.accent)).toHaveLength(4);
       const best = ui.drawOps.filter((o) => o.op === "fillText" && o.fillStyle === c.good).map((o) => o.args[0]);
       expect(best).toEqual(["$9.00", "500"]);
       ui.destroy();
+    });
+
+    it("tints the recommended option once, from its name to the last row", () => {
+      for (const width of [440, 1000]) {
+        const paths = vi.spyOn(corners, "themedRectPath");
+        const ui = render(TWO, { width });
+        const box = ui.find("compare").box!;
+        const accent = lightTheme.colors.accent;
+        expect(ui.drawOps.filter((o) => o.op === "fill" && o.fillStyle === accent)).toHaveLength(1);
+        expect(ui.drawOps.filter((o) => o.op === "stroke" && o.strokeStyle === accent)).toHaveLength(0);
+        // The one rounded shape: (g, theme, x, y, w, h, radius), down to the last row.
+        expect(paths.mock.calls).toHaveLength(1);
+        const [, , , y, , h] = paths.mock.calls[0]!;
+        expect(y + h).toBeCloseTo(box.y + box.h, 0);
+        paths.mockRestore();
+        expect(at(ui, "Basic")).toHaveLength(1);
+        ui.destroy();
+      }
     });
 
     it("reads well with three and four options", () => {

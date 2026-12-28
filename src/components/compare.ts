@@ -13,16 +13,18 @@
  *
  * On a phone (narrower than BLOCKS_WIDTH, or too narrow for a label column
  * beside the options) each row is a block of its own: its label on top, then
- * a cell per option, in the same columns as the option names above, each
- * headed by its option's name, so a value says whose it is however far down
- * the list it is. The recommended option's cells are tinted and outlined.
+ * a value per option, in the same columns as the option names above, so the
+ * names are written once. The recommended option is one tinted column from
+ * its name down to the last row, the same as side by side.
  */
 import { readFormat } from "../currency";
 import type { PartSemantics } from "../a11y/semantics";
 import type { ComponentDef, LayoutContext, PaintContext } from "../component";
 import { fieldOf, isList, isRecord } from "../data";
 import { drawIcon } from "../icons";
-import { ellipsize, fitLines, wrapText } from "../text";
+import { isForcedColors } from "../scrim";
+import { fitLines, wrapText } from "../text";
+import { isDarkTheme } from "../theme";
 import type { Box, SayShapeNode, Value } from "../types";
 import { cellText, EMPTY_CELL } from "./table";
 import { fillTint, partBox, themeFont } from "./util";
@@ -38,8 +40,10 @@ const PAD = 12, MIN_OPTION_W = 96, MIN_STACKED_W = 56, LINES = 2;
  * two lines; every phone (up to 430 px) is under it.
  */
 export const BLOCKS_WIDTH = 480;
-/** Blocks: the space between a block's label and its cells. */
+/** Blocks: the space between a block's label and its values. */
 const BLOCK_GAP = 6;
+/** Blocks: how far the labels move in when the recommended column is the first, so they don't sit on its edge. */
+const PICK_INSET = 10;
 
 interface Cell { lines: string[]; check?: boolean; best: boolean }
 type CompareLayout = {
@@ -47,12 +51,8 @@ type CompareLayout = {
   message?: string[];
   labelW: number;
   colW: number;
-  /** Narrow: each row is a block, its label above a cell per option, each cell headed by its option's name. */
+  /** Narrow: each row is a block, its label above a value per option. */
   blocks: boolean;
-  /** Blocks: each option's name as it fits on one line above its cells. */
-  heads: string[];
-  /** Blocks: the line height of those names. */
-  headLH: number;
   /** The option names' font at the top: a size smaller in blocks when a word wouldn't fit its column. */
   nameFont: string;
   top: number;
@@ -63,7 +63,7 @@ type CompareLayout = {
   badge: string;
   /** Each row, with its element and its tip= (shown from its label). */
   rows: Array<{ label: string[]; cells: Cell[]; y: number; h: number; node: SayShapeNode; tip: string }>;
-  fonts: { title: string; name: string; label: string; cell: string; badge: string; block: string; head: string };
+  fonts: { title: string; name: string; label: string; cell: string; badge: string; block: string };
   lh: number;
   titleLH: number;
 };
@@ -123,14 +123,13 @@ compare items=plans pick="Pro"
     const fonts = {
       title: themeFont(t, 600, t.text.body), name: themeFont(t, 600, t.text.body), label: themeFont(t, 400, t.text.caption + 1),
       cell: themeFont(t, 400, t.text.body), badge: themeFont(t, 600, 11),
-      block: themeFont(t, 600, t.text.caption + 1), head: themeFont(t, 400, t.text.caption),
+      block: themeFont(t, 600, t.text.caption + 1),
     };
     const lh = Math.round(t.text.body * 1.35), titleLH = Math.round(t.text.body * 1.4);
     const title = p.text() ? wrapText(p.text(), box.w, fonts.title, m) : [];
     const top = title.length ? title.length * titleLH + t.space.sm : 0;
     const items = p.expr("items");
-    const headLH = Math.round(t.text.caption * 1.4);
-    const base: CompareLayout = { title, labelW: 0, colW: 0, blocks: false, heads: [], headLH, nameFont: fonts.name, top, headerH: 0, names: [], pick: -1, badge: "", rows: [], fonts, lh, titleLH };
+    const base: CompareLayout = { title, labelW: 0, colW: 0, blocks: false, nameFont: fonts.name, top, headerH: 0, names: [], pick: -1, badge: "", rows: [], fonts, lh, titleLH };
     const say = (message: string, warning?: string) => {
       if (warning) ctx.warn?.(`compare on line ${box.node.line}: ${warning}`);
       const lines = fitLines(message, Math.max(20, box.w - 2 * PAD), fonts.label, m, 3);
@@ -155,7 +154,6 @@ compare items=plans pick="Pro"
     const names = nameTexts.map((n) => fitLines(n, cellW, nameFont, m, LINES));
     const pickName = p.str("pick");
     const pick = pickName ? options.findIndex((o) => String(fieldOf(o, nameField) ?? "") === pickName) : -1;
-    const heads = blocks ? nameTexts.map((n) => ellipsize(n, cellW, fonts.head, m)) : [];
     const badge = ["RECOMMENDED", "TOP PICK", "★"].find((b) => m.width(b, fonts.badge) <= colW - 8) ?? "";
     const headerH = (pick >= 0 ? 22 : 0) + Math.max(...names.map((n) => n.length)) * lh + PAD * 2;
 
@@ -173,17 +171,17 @@ compare items=plans pick="Pro"
         const text = cellText(v, format).text;
         return { lines: fitLines(text, cellW, fonts.cell, m, LINES), best: target !== null && v === target };
       });
-      const label = fitLines(rp.text() || field, blocks ? box.w : labelW - PAD, blocks ? fonts.block : fonts.label, m, LINES);
+      const label = fitLines(rp.text() || field, blocks ? box.w - (pick === 0 ? PICK_INSET : 0) : labelW - PAD, blocks ? fonts.block : fonts.label, m, LINES);
       const valueLines = Math.max(...cells.map((c) => c.lines.length || 1));
-      // A block: padding, its label, a gap, then cells of an option's name over its value, and padding.
+      // A block: padding, its label, a gap, its values, and padding.
       const h = blocks
-        ? PAD + label.length * lh + BLOCK_GAP + headLH + valueLines * lh + PAD * 2
+        ? PAD + label.length * lh + BLOCK_GAP + valueLines * lh + PAD
         : Math.max(label.length, valueLines) * lh + PAD * 2;
       const row = { label, cells, y, h, node: r, tip: rp.str("tip", "").trim() };
       y += h;
       return row;
     });
-    box.data = { ...base, labelW, colW, blocks, heads, nameFont, headerH, names, pick, badge, rows };
+    box.data = { ...base, labelW, colW, blocks, nameFont, headerH, names, pick, badge, rows };
     box.h = y - box.y;
   },
   paint(box, ctx) {
@@ -212,18 +210,7 @@ compare items=plans pick="Pro"
     if (d.blocks) return paintBlocks(box, ctx, d, top);
     const bottom = box.y + box.h;
     const colX = (i: number) => box.x + d.labelW + i * d.colW;
-    // The recommended option: a tinted, outlined column with a label on top.
-    if (d.pick >= 0) {
-      ctx.roundRect(colX(d.pick) + 2, top, d.colW - 4, bottom - top, theme.radius.md);
-      fillTint(g, c.accent, 0.07);
-      g.lineWidth = 1.5;
-      g.strokeStyle = c.accent;
-      g.stroke();
-      g.font = d.fonts.badge;
-      g.fillStyle = c.accent;
-      g.textAlign = "center";
-      g.fillText(d.badge, colX(d.pick) + d.colW / 2, top + PAD + 6);
-    }
+    if (d.pick >= 0) paintPick(ctx, d, colX(d.pick), top, bottom - top);
     // Option names.
     const nameTop = top + PAD + (d.pick >= 0 ? 22 : 0);
     g.font = d.fonts.name;
@@ -248,16 +235,16 @@ compare items=plans pick="Pro"
 type Row = CompareLayout["rows"][number];
 
 /** A row's label from its first line's middle at ly; with a tip, underlined with dots and pressable for it. */
-function paintLabel(box: Box, ctx: PaintContext, d: CompareLayout, r: Row, ri: number, ly: number): void {
-  const g = ctx.g;
-  r.label.forEach((l, j) => g.fillText(l, box.x, ly + j * d.lh));
+function paintLabel(box: Box, ctx: PaintContext, d: CompareLayout, r: Row, ri: number, ly: number, inset = 0): void {
+  const g = ctx.g, x0 = box.x + inset;
+  r.label.forEach((l, j) => g.fillText(l, x0, ly + j * d.lh));
   if (!r.tip) return;
   const w = Math.max(...r.label.map((l) => g.measureText(l).width));
   for (let j = 0; j < r.label.length; j++) {
     const lw = g.measureText(r.label[j]!).width;
-    for (let x = 0; x < lw; x += 4) g.fillRect(box.x + x, ly + j * d.lh + d.lh / 2 - 2, 2, 1);
+    for (let x = 0; x < lw; x += 4) g.fillRect(x0 + x, ly + j * d.lh + d.lh / 2 - 2, 2, 1);
   }
-  ctx.addHit(partBox(box, box.x, ly - d.lh / 2, w, r.label.length * d.lh), { detail: `tip:${ri}` });
+  ctx.addHit(partBox(box, x0, ly - d.lh / 2, w, r.label.length * d.lh), { detail: `tip:${ri}` });
 }
 
 /** One option's value, centred on (cx, cy): a check or a dash for true and false, the best in the good color. */
@@ -276,52 +263,53 @@ function paintCell(ctx: PaintContext, d: CompareLayout, cell: Cell, cx: number, 
 }
 
 /**
+ * The recommended option: one tinted column from its name to the last row,
+ * with a label on top. No outline, which would cross the rows' labels; forced
+ * colors, where a tint hardly shows, get one.
+ */
+function paintPick(ctx: PaintContext, d: CompareLayout, x: number, top: number, h: number): void {
+  const { g, theme } = ctx;
+  const c = theme.colors;
+  ctx.roundRect(x + 2, top, d.colW - 4, h, theme.radius.md);
+  // A dark page swallows a faint tint, so it gets twice as much.
+  fillTint(g, c.accent, isDarkTheme(theme) ? 0.16 : 0.08);
+  if (isForcedColors(theme)) {
+    g.lineWidth = 1;
+    g.strokeStyle = c.accent;
+    g.stroke();
+  }
+  g.font = d.fonts.badge;
+  g.fillStyle = c.accent;
+  g.textAlign = "center";
+  g.fillText(d.badge, x + d.colW / 2, top + PAD + 6);
+}
+
+/**
  * Narrow: the option names across the top, then a block per row: a rule, its
- * label, and under it a cell per option in that option's column, headed by
- * its name. The recommended option's name and cells are tinted and outlined.
+ * label, and under it a value per option in that option's column.
  */
 function paintBlocks(box: Box, ctx: PaintContext, d: CompareLayout, top: number): void {
   const { g, theme } = ctx;
   const c = theme.colors;
   const colX = (i: number) => box.x + i * d.colW;
-  const outline = (x: number, y: number, w: number, h: number) => {
-    ctx.roundRect(x, y, w, h, theme.radius.md);
-    fillTint(g, c.accent, 0.07);
-    g.lineWidth = 1.5;
-    g.strokeStyle = c.accent;
-    g.stroke();
-  };
-  if (d.pick >= 0) {
-    outline(colX(d.pick) + 2, top, d.colW - 4, d.headerH - 4);
-    g.font = d.fonts.badge;
-    g.fillStyle = c.accent;
-    g.textAlign = "center";
-    g.fillText(d.badge, colX(d.pick) + d.colW / 2, top + PAD + 6);
-  }
+  if (d.pick >= 0) paintPick(ctx, d, colX(d.pick), top, box.y + box.h - top);
   const nameTop = top + PAD + (d.pick >= 0 ? 22 : 0);
   g.font = d.nameFont;
   g.fillStyle = c.ink;
   g.textAlign = "center";
   d.names.forEach((lines, i) => lines.forEach((l, j) => g.fillText(l, colX(i) + d.colW / 2, nameTop + j * d.lh + d.lh / 2)));
+  const inset = d.pick === 0 ? PICK_INSET : 0;
   for (const [ri, r] of d.rows.entries()) {
     g.fillStyle = c.line;
     g.fillRect(box.x, Math.round(r.y), box.w, 1);
     g.font = d.fonts.block;
     g.fillStyle = c.ink;
     g.textAlign = "left";
-    paintLabel(box, ctx, d, r, ri, r.y + PAD + d.lh / 2);
-    // The cells: from under the label to the block's bottom padding.
-    const cellTop = r.y + PAD + r.label.length * d.lh + BLOCK_GAP;
-    const cellH = r.y + r.h - PAD - cellTop;
-    if (d.pick >= 0) outline(colX(d.pick) + 2, cellTop - 4, d.colW - 4, cellH + 8);
-    d.heads.forEach((name, i) => {
-      g.font = d.fonts.head;
-      g.fillStyle = i === d.pick ? c.accent : c.muted;
-      g.textAlign = "center";
-      g.fillText(name, colX(i) + d.colW / 2, cellTop + d.headLH / 2);
-    });
-    const valueTop = cellTop + d.headLH;
-    r.cells.forEach((cell, i) => paintCell(ctx, d, cell, colX(i) + d.colW / 2, valueTop + (cellH - d.headLH) / 2));
+    paintLabel(box, ctx, d, r, ri, r.y + PAD + d.lh / 2, inset);
+    // The values: from under the label to the block's bottom padding.
+    const valueTop = r.y + PAD + r.label.length * d.lh + BLOCK_GAP;
+    const valueH = r.y + r.h - PAD - valueTop;
+    r.cells.forEach((cell, i) => paintCell(ctx, d, cell, colX(i) + d.colW / 2, valueTop + valueH / 2));
   }
 }
 
