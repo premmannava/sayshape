@@ -8,7 +8,8 @@
  * Each stage only re-runs when its inputs change: editing the spec re-parses,
  * changing state re-lays out, hovering only repaints.
  */
-import { GLASS_BLUR, GlassCache, POPUP_TINT, popupTheme } from "./glass";
+import { SCREEN_MS, SCREEN_SHADOW, screenPose, Swaps, type LeavingScreen } from "./swaps";
+import { GLASS_BLUR, GlassCache, platformScratch, POPUP_TINT, popupTheme } from "./glass";
 import { MOTION } from "./design";
 import { isForcedColors } from "./scrim";
 import { paintGlassPanel } from "./glass-panel";
@@ -783,6 +784,12 @@ export class SayShape {
     this.emitDiagnostics();
   }
 
+  /** The screen that go: or back left, while it slides out. */
+  private leaving: LeavingScreen | null = null;
+  private readonly swaps = new Swaps();
+  /** Painting the screen that's sliding in: what's on it comes with it, instead of fading in too. */
+  private arriving = false;
+
   /** Something laid out in the last pass is on its way to its size: the next frame lays out again. */
   private growing = false;
 
@@ -1296,7 +1303,7 @@ export class SayShape {
       appear: (n) => {
         if (!animate || n.id === "root") return 1;
         let first = this.starts.get(n.id, "appear");
-        if (first === undefined) this.starts.set(n.id, "appear", (first = t));
+        if (first === undefined) this.starts.set(n.id, "appear", (first = this.arriving ? t - APPEAR_MS : t));
         const a = Math.min(1, (t - first) / APPEAR_MS);
         if (a < 1) this.invalidate("paint");
         return a;
@@ -1338,6 +1345,7 @@ export class SayShape {
 
   /** Paint an element and what's in it, on its way to its new place if a list around or above it changed (src/moves.ts). */
   private paintBox(box: Box, ctx: PaintContext, parentAlpha: number, cue?: StaggerCue): void {
+    if (this.leaving && box.node.type === "screen" && this.paintArriving(box, ctx, parentAlpha)) return;
     const m = this.moves.pose(box.node.id, ctx.now);
     if (!m) { this.paintInPlace(box, ctx, parentAlpha, 0, cue); return; }
     this.animatedSoFar = true;
@@ -1408,7 +1416,11 @@ export class SayShape {
       if (p) inner = { ...inner, pointer: { x: (p.x - tr.dx) / tr.scale, y: (p.y - tr.dy) / tr.scale } };
     }
     const kidsAlpha = staggers ? parentAlpha * drawIn : alpha;
-    for (const k of box.children) this.paintBox(k, inner, kidsAlpha, kids);
+    // Another of its children is showing (a tab): it eases in from the side it's on.
+    const now = def?.showing?.(box), swap = now ? this.swaps.pose(box.node.id, now, ctx.now, ctx.motion) : null;
+    if (swap) { this.animatedSoFar = true; this.invalidate("paint"); ctx.g.save(); ctx.g.translate(swap.dx, 0); }
+    for (const k of box.children) this.paintBox(k, inner, swap ? kidsAlpha * swap.alpha : kidsAlpha, kids);
+    if (swap) ctx.g.restore();
     if (tr) { this.xform = xf; ctx.g.restore(); }
     if (clip) { this.clips.pop(); ctx.g.restore(); }
     if (def?.paintOver && !(loading && (def.paintLoading || !box.children.length))) {
@@ -2293,6 +2305,7 @@ export class SayShape {
     const from = this.currentScreen;
     if (from === screen) return;
     if (from !== undefined) this.history.push(from);
+    this.leaveScreen(1);
     this.state.set(SCREEN_KEY, screen);
     this.events.emit("navigate", { screen, from });
     this.announceScreen(screen);
@@ -2305,9 +2318,56 @@ export class SayShape {
     // Skip screens that are no longer in the spec.
     while (prev !== undefined && !this.screens.includes(prev)) prev = this.history.pop();
     if (prev === undefined) return;
+    this.leaveScreen(-1);
     this.state.set(SCREEN_KEY, prev);
     this.events.emit("navigate", { screen: prev, from });
     this.announceScreen(prev);
+  }
+
+  /** Keep a picture of the screen showing now, to slide out as the next one slides in. */
+  private leaveScreen(dir: 1 | -1): void {
+    this.leaving = null;
+    const box = this.rootBox?.children.find((b) => b.node.type === "screen");
+    // A screen left from an open dialog is under its dim page, so the next one just shows.
+    if (!box || !this.motionOn() || this.modal || this.popup || this.drawingPicture) return;
+    const { width, height } = this.metrics, dpr = this.canvas.width / Math.max(1, width);
+    // Card shadows reach a little past the screen's own box.
+    const y = Math.max(0, box.y - SCREEN_SHADOW), h = Math.min(height, box.y + box.h + SCREEN_SHADOW) - y;
+    const pw = this.canvas.width, ph = Math.round(h * dpr);
+    if (!(pw > 0 && ph > 0) || h > MAX_BLURRED_PAGE) return;
+    const picture = platformScratch(), g = picture?.getContext("2d");
+    if (!picture || !g) return;
+    picture.width = pw;
+    picture.height = ph;
+    g.drawImage(this.g.canvas, 0, Math.round(y * dpr), pw, ph, 0, 0, pw, ph);
+    this.leaving = { picture, rect: { x: 0, y, w: width, h }, dir, at: null };
+  }
+
+  /** Draw the arriving screen beside the one that's leaving. False when nothing is. */
+  private paintArriving(box: Box, ctx: PaintContext, parentAlpha: number): boolean {
+    const l = this.leaving;
+    if (!l) return false;
+    l.at ??= ctx.now;
+    const p = (ctx.now - l.at) / SCREEN_MS;
+    if (p >= 1 || !this.motionOn()) { this.leaving = null; return false; }
+    this.animatedSoFar = true;
+    this.invalidate("paint");
+    const { g } = ctx, pose = screenPose(p, l.dir, this.width, this.phone);
+    // What's under the screen on the page stays put: the old one is drawn only as far as the new one reaches.
+    const last = this.rootBox?.children[this.rootBox.children.length - 1] === box;
+    g.save();
+    g.beginPath();
+    g.rect(0, l.rect.y, this.width, (last ? this.metrics.height : box.y + box.h + SCREEN_SHADOW) - l.rect.y);
+    g.clip();
+    g.save();
+    g.globalAlpha = parentAlpha * pose.outAlpha;
+    if (pose.outAlpha > 0) g.drawImage(l.picture as unknown as CanvasImageSource, l.rect.x + pose.outDx, l.rect.y, l.rect.w, l.rect.h);
+    g.restore();
+    g.translate(pose.inDx, 0);
+    this.arriving = true;
+    try { this.paintInPlace(box, ctx, parentAlpha * pose.inAlpha, 0); } finally { this.arriving = false; }
+    g.restore();
+    return true;
   }
 
   /** Tell screen readers a new screen is showing, by its title (or its name when it has none). */
