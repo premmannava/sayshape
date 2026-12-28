@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { darkTheme, lightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
+import { darkTheme, lightTheme, parseColor, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 import { render } from "../src/testing";
 import type { DrawOp } from "../src/testing/canvas";
 import { buttonRadius } from "../src/components/input";
@@ -154,22 +154,23 @@ describe("native-style controls", () => {
     expect(fillsOf(cap)).not.toContain(FILL);
   });
 
-  it("draws the chosen segment as a raised thumb in a soft shadow, every label in ink", () => {
+  it("draws the chosen segment as a glass bubble in a soft shadow, every label in ink", () => {
     const cap = capture(`state view="Chart"\nsegmented bind=view options="Chart,Table,Map"\n`, systemLightTheme);
     const thumb = cap.ops.filter((o) => o.op === "fill" && o.fillStyle === systemLightTheme.colors.raised && o.shadow);
     expect(thumb).toHaveLength(2);
-    expect(Math.max(...thumb.map((o) => o.shadow!.blur))).toBe(8);
+    expect(Math.max(...thumb.map((o) => o.shadow!.blur))).toBe(10);
     const labels = cap.ops.filter((o) => o.op === "fillText");
     expect(labels.map((o) => o.fillStyle)).toEqual(Array(3).fill(systemLightTheme.colors.ink));
     expect(labels.find((o) => o.args[0] === "Chart")!.font).toMatch(/600/);
     expect(labels.find((o) => o.args[0] === "Table")!.font).toMatch(/500/);
   });
 
-  it("lifts the dark thumb toward the ink", () => {
+  it("lights the dark bubble with the ink, brightest at the top", () => {
     const ops = capture(`state view="Chart"\nsegmented bind=view options="Chart,Table"\n`, systemDarkTheme).ops.filter((o) => o.op === "fill");
     const at = ops.findIndex((o) => o.shadow);
     expect(ops.filter((o) => o.shadow)).toHaveLength(2);
-    expect(ops[at + 2]).toMatchObject({ fillStyle: systemDarkTheme.colors.ink, globalAlpha: 0.3 });
+    const [r, g, b] = parseColor(systemDarkTheme.colors.ink)!;
+    expect(ops[at + 2]!.fillStyle).toBe(`rgba(${r}, ${g}, ${b}, 0.3)`);
   });
 
   it("still switches, chooses and ticks, and reads the same to a screen reader", () => {

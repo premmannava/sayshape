@@ -3,15 +3,14 @@
  * The everyday way to switch a view (Chart | Table) or a period
  * (Week, Month, Year), lighter than tabs or a select.
  */
-import { isDarkTheme, sizesOf } from "../theme";
+import { sizesOf } from "../theme";
 import { MOTION } from "../design";
 import type { ComponentDef, LayoutContext, PressContext } from "../component";
 import type { SayShapeNode } from "../types";
 import { fitText, ICON_TAP } from "./input";
+import { capsuleRadius, GLASS_INSET as INSET, hasBackdrop, paintGlassBubble, paintGlassTrack, quietOnTrack, slideBubble } from "./glass-pill";
 import { FORM_FIELDS, fillTint, onProp, partBox, readsName, runOn, siblingsOf, themeFont } from "./util";
 
-/** The track's inset around the chosen tile. Its height and each option's padding are the theme's (sizesOf: segmented, segmentedPadX). */
-const INSET = 3;
 const MAX_OPTIONS = 6;
 
 /**
@@ -167,14 +166,14 @@ text "Showing the {lower(view)}" tone=muted`,
     const s = sizesOf(ctx.theme);
     const field = label ? Math.max(ctx.theme.control.height, s.segmented) : s.segmented;
     const top = label ? s.label + 4 + s.labelGap + (field - s.segmented) / 2 : 0;
-    box.data = { cells, font, width, label, top };
+    box.data = { cells, font, width, label, top, blur: hasBackdrop(box.node, ctx) };
     box.h = top + s.segmented + (label ? (field - s.segmented) / 2 : 0);
   },
   paint(box, ctx) {
     const { g, theme } = ctx;
     const c = theme.colors, H = sizesOf(theme).segmented;
     const p = ctx.props(box.node);
-    const { cells, font, width, label, top } = box.data as { cells: Array<{ option: string; x: number; w: number }>; font: string; width: number; label: string; top: number };
+    const { cells, font, width, label, top, blur } = box.data as { cells: Array<{ option: string; x: number; w: number }>; font: string; width: number; label: string; top: number; blur: boolean };
     if (label) {
       g.font = ctx.font(600, sizesOf(theme).label);
       g.textAlign = "left";
@@ -185,85 +184,32 @@ text "Showing the {lower(view)}" tone=muted`,
     const y = box.y + top;
     const current = chosenOf(cells.map((cell) => cell.option), p.bound());
     const native = theme.shapes?.controls === "native";
-    const dark = isDarkTheme(theme);
-    ctx.roundRect(box.x, y, width, H, theme.radius.md);
-    // Native style: a grey track, a touch stronger on dark.
-    if (native) fillTint(g, c.muted, dark ? 0.24 : 0.12);
-    else fillTint(g, c.ink, 0.06);
+    const tileH = H - INSET * 2, radius = capsuleRadius(theme, tileH);
+    paintGlassTrack(ctx, box, { x: box.x, y, w: width, h: H }, blur);
+    const chosen = cells.find((cell) => cell.option === current);
+    if (chosen) {
+      const b = slideBubble(ctx, box.node, "segmented:bubble", chosen.x, chosen.w);
+      paintGlassBubble(ctx, { x: box.x + b.x, y: y + INSET, w: b.w, h: tileH });
+    }
     g.font = font;
     g.textAlign = "center";
     g.textBaseline = "middle";
     for (const cell of cells) {
       const on = cell.option === current;
       const part = partBox(box, box.x + cell.x, y + INSET, cell.w, H - INSET * 2);
-      if (on && native) {
-        // Native style: a raised thumb, white (on dark a grey lifted toward the ink) with a soft two-layer shadow.
-        const tileX = ctx.tween(box.node, "segmented:x", part.x, MOTION.navigation);
-        const tileW = ctx.tween(box.node, "segmented:w", part.w, MOTION.navigation);
-        for (const [blur, offsetY] of [[8, 3], [1, 1]] as const) {
-          ctx.roundRect(tileX, part.y, tileW, part.h, Math.max(2, theme.radius.md - INSET));
-          g.save();
-          g.shadowColor = c.shadow;
-          g.shadowBlur = blur;
-          g.shadowOffsetY = offsetY;
-          g.fillStyle = c.raised;
-          g.fill();
-          g.restore();
-        }
-        if (dark) fillTint(g, c.ink, 0.3);
-        else {
-          // A hairline edge keeps the white thumb apart from a white card around the track.
-          g.save();
-          g.globalAlpha *= 0.8;
-          g.lineWidth = 1;
-          g.strokeStyle = c.line;
-          g.stroke();
-          g.restore();
-        }
-      } else if (on) {
-        // The chosen option is a small raised tile: lighter than the track in both themes.
-        const tileX = ctx.tween(box.node, "segmented:x", part.x, MOTION.navigation);
-        const tileW = ctx.tween(box.node, "segmented:w", part.w, MOTION.navigation);
-        ctx.roundRect(tileX, part.y, tileW, part.h, Math.max(2, theme.radius.md - INSET));
-        g.save();
-        g.shadowColor = c.shadow;
-        g.shadowBlur = 2;
-        g.shadowOffsetY = 1;
-        g.fillStyle = c.raised;
-        g.fill();
-        g.restore();
-        // Tiny upper highlight adds material definition to the moving tile.
-        if (tileW > 22) {
-          g.beginPath();
-          g.moveTo(tileX + 10, part.y + 1.5);
-          g.lineTo(tileX + tileW - 10, part.y + 1.5);
-          g.save();
-          g.strokeStyle = c.ink;
-          g.lineWidth = 1;
-          g.globalAlpha *= 0.075;
-          g.stroke();
-          g.restore();
-        }
-        if (isDarkTheme(theme)) fillTint(g, c.ink, 0.1);
-        g.save();
-        g.globalAlpha *= isDarkTheme(theme) ? 0.5 : 0.8;
-        g.lineWidth = 1;
-        g.strokeStyle = c.line;
-        g.stroke();
-        g.restore();
-      } else {
+      if (!on) {
         const hover = ctx.tween(box.node, "segmented:hover:" + cell.option,
           ctx.isHovered(box.node, cell.option) ? 1 : 0, MOTION.hover);
         if (hover > 0) {
-          ctx.roundRect(part.x, part.y, part.w, part.h, Math.max(2, theme.radius.md - INSET));
+          ctx.roundRect(part.x, part.y, part.w, part.h, radius);
           fillTint(g, c.ink, 0.05 * hover);
         }
       }
       // Native style: every label in ink, the chosen one heavier (each is measured at that weight).
       if (native) g.font = on ? font : themeFont(theme, 500, 13);
-      g.fillStyle = on || native ? c.ink : c.muted;
+      g.fillStyle = on || native ? c.ink : quietOnTrack(theme);
       g.fillText(fitText(g, cell.option, Math.max(0, cell.w - 10)), part.x + part.w / 2, part.y + part.h / 2 + 1);
-      ctx.addHit(part, { detail: cell.option, reach: ICON_TAP });
+      ctx.addHit(part, { detail: cell.option, reach: ICON_TAP, ringRadius: radius });
     }
   },
   press(ctx) {

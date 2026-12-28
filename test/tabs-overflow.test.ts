@@ -57,7 +57,7 @@ describe("tabs that don't fit", () => {
     const fades = () => ui.drawOps.filter((o) => o.op === "fillText" && o.gradientStops?.length);
     expect(fades().length).toBeGreaterThan(0);
     const fits = render(`state view=a\ntabs bind=view\n  tab "A" value=a\n  tab "B" value=b\n`, { width: 390 });
-    expect(fits.drawOps.some((o) => o.gradientStops?.length)).toBe(false);
+    expect(fits.drawOps.some((o) => o.op === "fillText" && o.gradientStops?.length)).toBe(false);
     expect((fits.find("tabs").box!.data as unknown as Data).scroll).toBeUndefined();
   });
 
