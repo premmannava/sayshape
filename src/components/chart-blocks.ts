@@ -21,7 +21,7 @@ import type { PartSemantics } from "../a11y/semantics";
 import { fieldOf, isList, isRecord } from "../data";
 import { traceGroup } from "../expr";
 import { easeOut } from "../ghost";
-import { accentFillOf, type Theme } from "../theme";
+import { seriesColors, type Theme } from "../theme";
 import type { Box, Value } from "../types";
 import { preciseText, shareText, type ChartGeometry, type Format, type Kind, type Rect } from "./chart-kit";
 import { squarify } from "./chart-kinds/treemap";
@@ -378,7 +378,7 @@ export function paintBlocks(
     const anchor = ctx.pointer && ctx.isHovered(box.node, blockDetail(hot))
       ? ctx.pointer
       : { x: ox + hot.rect.x + hot.rect.w / 2 - 13, y: oy + hot.rect.y, gap: 6 };
-    tip(anchor, hot.name, [{ text: detailText(hot, bg.labels, bg.format), color: accentFillOf(theme) }]);
+    tip(anchor, hot.name, [{ text: detailText(hot, bg.labels, bg.format), color: seriesColors(theme)[0]! }]);
   }
 }
 

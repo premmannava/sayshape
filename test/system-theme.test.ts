@@ -15,10 +15,12 @@ describe("system theme: the bright blue fills what carries no text", () => {
     expect(fills(`progress value=0.6\n`)).toContain("#007AFF");
   });
 
-  it("a chart's only series draws in accentFill, so it matches series 1", () => {
+  it("a chart's only series draws in series 1, the charts' own color, not the buttons'", () => {
     const spec = `state rows=[{m: "Jan", v: 3}, {m: "Feb", v: 5}]\nchart kind=bar items=rows x=m y=v\n`;
-    expect(fills(spec)).toContain("#007AFF");
-    expect(fills(spec)).not.toContain(systemLightTheme.colors.accent);
+    const ui = render(spec, { theme: systemLightTheme });
+    const starts = ui.drawOps.filter((o) => o.op === "fill").map((o) => o.gradientStops?.[0]?.color);
+    expect(starts).toContain(systemLightTheme.colors.series1);
+    expect(fills(spec)).not.toContain("#007AFF");
   });
 
   it("a labelled primary button keeps the deeper accent, where its white label reads at 4.5:1", () => {

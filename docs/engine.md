@@ -270,9 +270,9 @@ Components never use literal colors or sizes. They read design tokens from the t
 - **Shapes:** continuous corners, pill buttons, native-style switches and segmented controls, and inset grouped lists.
 - **Colors:** bright system colors, darkened only where text needs 4.5:1, or where a chart series needs 3:1 and needs to stay distinct for color-blind viewers.
 
-The blue is split in two. `accentFill` (`#007AFF`) fills what carries no text: switches, checked boxes, sliders, progress bars and a chart's only series. The deeper `accent` (`#0066CC`) carries text, links and labelled buttons, because white on `#007AFF` reads at only 4:1.
+The blue is split in two. `accentFill` (`#007AFF`) fills what carries no text: switches, checked boxes, sliders and progress bars. The deeper `accent` (`#0066CC`) carries text, links and labelled buttons, because white on `#007AFF` reads at only 4:1.
 
-`accentFill` is optional in any theme, and without it those fills use the accent. A rebrand that sets only `accent` drops it. The shapes are named traits in `Theme.shapes` (`corners: "continuous"`, `buttons: "pill"`, `controls: "native"`, `lists: "inset"`), so a host can take any of them into its own theme with `extendTheme`. A theme without a trait draws as the default themes do.
+`accentFill` is optional in any theme, and without it those fills use the accent. A rebrand that sets only `accent` drops it. The shapes are named traits in `Theme.shapes` (`corners: "continuous"`, `buttons: "pill"`, `controls: "native"`, `lists: "inset"`, `charts: "shaded"`), so a host can take any of them into its own theme with `extendTheme`. A theme without a trait draws as the default themes do.
 
 A spec's look line (`look mood=bold type=editorial shape=soft density=airy`, [Look](language.md#look)) lays its choices over whatever theme you pass: it scales your spacing, corners, control height and heading sizes, picks a heading face from a fixed list of font stacks that fall back to system faces (or your own mono), and touches only the accent's gradient end and the shadow. It never brings colors of its own, and Windows Contrast Themes still win over it. `look: false` keeps your theme exactly as it is; `sayshape.look` holds the choices in use.
 
@@ -285,7 +285,7 @@ canvas {
 }
 ```
 
-Charts color their series and pie slices with six categorical tokens, `series1` to `series6` (`--sayshape-series-1` to `--sayshape-series-6` in CSS). `series1` is the accent: change only the accent and it follows. The defaults are checked against the card surface in both modes, and the first four stay distinguishable with protanopia and deuteranopia.
+Charts color their series and pie slices with six categorical tokens, `series1` to `series6` (`--sayshape-series-1` to `--sayshape-series-6` in CSS). `series1` is the charts' own indigo, not the interface's blue; change only the accent and it follows yours, so a rebranded theme shows none of the default first color. Bars and slices ease from a color to a deeper shade of it, and lines glow a little on dark pages; the shades come from whatever colors you set. For plain colors, `extendTheme(theme, { shapes: { charts: "flat" } })`. The defaults are checked against the card surface in both modes, and the first four stay distinguishable with protanopia and deuteranopia.
 
 Cards and buttons sit on a soft shadow in the `shadow` color (`--sayshape-shadow`), a low-opacity color such as `rgba(16, 24, 40, 0.07)`. Set it to `transparent` for a flat look. An open dialog dims the screen behind it with `scrim` (`--sayshape-scrim`), dark in every theme.
 

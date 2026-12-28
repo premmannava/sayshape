@@ -148,7 +148,7 @@ describe("multi-series line", () => {
     expect(g.segments).toBe(g.seriesSegments[0]);
   });
 
-  it("paints each series in its theme color, and one series in the accent", () => {
+  it("paints each series in its theme color, and one series in the first of them", () => {
     for (const theme of [lightTheme, darkTheme]) {
       const multi = render(SPECS["3-series line"]!, { theme });
       const strokes = new Set(multi.drawOps.filter((o) => o.op === "stroke").map((o) => o.strokeStyle));
@@ -156,8 +156,8 @@ describe("multi-series line", () => {
       expect(strokes.has(seriesColors(theme)[3]!)).toBe(false);
       const one = render(`${sales}\nchart kind=line items=sales x=month y=revenue\n`, { theme: extendTheme(theme, { colors: { series1: "#123456" } }) });
       const used = new Set(one.drawOps.map((o) => o.strokeStyle));
-      expect(used.has(theme.colors.accent)).toBe(true);
-      expect(used.has("#123456")).toBe(false);
+      expect(used.has("#123456")).toBe(true);
+      expect(used.has(theme.colors.accent)).toBe(false);
     }
   });
 });

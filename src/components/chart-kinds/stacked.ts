@@ -17,7 +17,7 @@
  */
 import { easeOut, staggered } from "../../ghost";
 import {
-  barPath, mutedBar, onFill, chartScale, chartSeries, flowLegend, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintLegend, paintSlotLabels, valueStyle,
+  barPath, mutedBar, onFill, chartScale, chartSeries, flowLegend, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintLegend, paintSlotLabels, shaded, valueStyle,
   plotHeight, preciseText, slotLabels, labelRows, fieldTitle, tickLabels, type ChartGeometry, type ChartSlot, type Rect, uprightBar, chartSizes,
 } from "../chart-kit";
 import { fillTint } from "../util";
@@ -191,7 +191,7 @@ export const stacked: ChartKindDef = {
         else { g.beginPath(); g.rect(ox + r.x, oy + top, r.w, h); }
         const color = palette[seg.series % palette.length]!;
         const fill = d.highlight && !d.highlight.includes(i) ? mutedBar(theme, color) : color;
-        g.fillStyle = fill;
+        g.fillStyle = shaded(g, theme, fill, 0, oy + top, 0, oy + top + h);
         g.fill();
         if (glow > 0) fillTint(g, c.raised, 0.14 * glow);
         // A thin seam in the surface color where it meets the segment before it (not on the zero line).

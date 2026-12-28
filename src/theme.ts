@@ -164,6 +164,8 @@ export interface ThemeShapes {
   buttons?: "pill";
   controls?: "native";
   lists?: "inset";
+  /** Bars and slices ease from a color to a deeper shade of it, and lines glow a little on dark pages. "flat" (or none) draws plain colors. */
+  charts?: "shaded" | "flat";
 }
 
 /**
@@ -461,7 +463,7 @@ const systemBase = {
   },
   text: { caption: 12, body: 15, lead: 17, title: 22, display: 34 },
   control: { height: 44 },
-  shapes: { corners: "continuous", buttons: "pill", controls: "native", lists: "inset" } as ThemeShapes,
+  shapes: { corners: "continuous", buttons: "pill", controls: "native", lists: "inset", charts: "shaded" } as ThemeShapes,
   slide: {
     space: { xs: 6, sm: 12, md: 22, lg: 36, xl: 48 },
     radius: { sm: 12, md: 16, lg: 24 },
@@ -493,12 +495,12 @@ export const systemLightTheme: Theme = {
     debug: "#C96800",
     shadow: "rgba(0, 0, 0, 0.06)",
     scrim: "rgba(0, 0, 0, 0.4)",
-    series1: "#007AFF",
-    series2: "#C96800",
-    series3: "#B469D2",
-    series4: "#0F8796",
-    series5: "#F02D87",
-    series6: "#785A1E",
+    series1: "#5D57F9",
+    series2: "#D37228",
+    series3: "#9A46D4",
+    series4: "#0A8FCB",
+    series5: "#E03F99",
+    series6: "#9D6900",
   },
 };
 
@@ -523,12 +525,12 @@ export const systemDarkTheme: Theme = {
     debug: "#FF9F0A",
     shadow: "rgba(0, 0, 0, 0.5)",
     scrim: "rgba(0, 0, 0, 0.6)",
-    series1: "#0A84FF",
-    series2: "#FF9F0A",
-    series3: "#C378D2",
-    series4: "#00C3D2",
-    series5: "#FF5AA5",
-    series6: "#A5873C",
+    series1: "#7E77FF",
+    series2: "#FB944F",
+    series3: "#BA81EE",
+    series4: "#4CC2F5",
+    series5: "#FF67B9",
+    series6: "#FFD057",
   },
 };
 
@@ -556,32 +558,29 @@ export function seriesColors(theme: Theme): string[] {
 export const SERIES_COUNT = 6;
 
 /**
- * The six series tokens feed every chart. Pie slices are a little different
- * from line strokes so the accent stays reserved for hover: the first slice
- * is the accent nudged toward the ink; in light themes the rest are softened
- * a touch toward the surface (dark themes and vivid ones, Studio, use their
- * series colors as they are). Custom host series colors follow.
+ * What pie and donut slices are filled with. Themes that shade their charts
+ * use the series colors as they are, so a slice and a line for the same thing
+ * match. In the others the first slice is series 1 nudged toward the ink, and
+ * in light ones the rest are softened a touch toward the surface.
  */
 export function sliceColors(theme: Theme): string[] {
-  const [accent, ...rest] = seriesColors(theme) as [string, ...string[]];
-  const { raised, ink } = theme.colors;
-  const dark = isDarkTheme(theme);
-  const first = mixColors(accent, ink, dark ? 0.12 : 0.15) ?? accent;
+  const [first, ...rest] = seriesColors(theme) as [string, ...string[]];
   // A theme with an accent gradient (Studio) is a vivid one: its slices are its series colors.
-  if (theme.colors.accent2 !== theme.colors.accent) return seriesColors(theme);
-  return [first, ...rest.map((c) => (dark ? c : mixColors(c, raised, 0.12) ?? c))];
+  if (theme.shapes?.charts === "shaded" || theme.colors.accent2 !== theme.colors.accent) return [first, ...rest];
+  const { raised, ink } = theme.colors, dark = isDarkTheme(theme);
+  return [mixColors(first, ink, dark ? 0.12 : 0.15) ?? first, ...rest.map((c) => (dark ? c : mixColors(c, raised, 0.12) ?? c))];
 }
 
 /**
- * Series 1 is the accent: when an override changes the accent but says
- * nothing about series1, series1 follows it, so a rebranded theme's charts
- * still open in its own color.
+ * Series 1 follows a changed accent: when an override changes the accent but
+ * says nothing about series1, series1 becomes that accent, so a rebranded
+ * theme's charts open in its own color and not the default one's.
  */
 function followAccent(from: Theme["colors"], to: Theme["colors"], patch: Partial<Theme["colors"]>): void {
   if (patch.accent === undefined) return;
   // A rebrand that names only the accent fills in that accent too, not the old theme's brighter one.
   if (patch.accentFill === undefined) delete to.accentFill;
-  if (patch.series1 === undefined && from.series1 === (from.accentFill ?? from.accent)) to.series1 = to.accentFill ?? to.accent;
+  if (patch.series1 === undefined) to.series1 = to.accentFill ?? to.accent;
   // A rebrand that names only the accent gets a flat accent, not half of the old gradient.
   if (patch.accent2 === undefined) to.accent2 = to.accent;
 }
@@ -738,6 +737,8 @@ export function forcedColorsTheme(base: Theme, resolve: (systemColor: string) =>
   return {
     ...base,
     name: `${base.name}-forced-colors`,
+    // Only the person's own colors, never shades between them.
+    shapes: { ...base.shapes, charts: "flat" },
     colors: {
       ...base.colors,
       surface: canvas, raised: canvas,
