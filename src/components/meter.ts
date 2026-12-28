@@ -56,6 +56,8 @@ export interface MeterGeometry {
   cy: number;
   r: number;
   stroke: number;
+  /** Gauge: the knob's radius, wider than the arc so it stands out from it. */
+  knob?: number;
   /** Where the number's centre is drawn. */
   textY: number;
   /** Gauge: min and max under the arc's ends. */
@@ -149,9 +151,12 @@ export function meterLayout(box: { w: number; node: { line: number } }, ctx: Pic
   }
 
   const gw = Math.min(box.w, MAX_GAUGE);
-  const stroke = Math.round(Math.max(10, gw * 0.07));
-  const r = (gw - stroke) / 2;
-  const cy = stroke / 2 + r;
+  const stroke = Math.round(Math.max(7, gw * 0.05));
+  const knob = Math.round(stroke * 0.6);
+  // Room for the knob and its ring at the top and at either end.
+  const reach = knob + 1.25;
+  const r = gw / 2 - reach;
+  const cy = reach + r;
   const size = gw >= 200 ? t.text.display : t.text.title;
   const textFont = themeFont(t, 700, size);
   const shown = textIn(Math.max(0, 2 * (r - stroke)), textFont);
@@ -160,10 +165,11 @@ export function meterLayout(box: { w: number; node: { line: number } }, ctx: Pic
   // The ends' labels sit under the arc's ends, each in half the arc's width.
   const half = Math.max(0, gw / 2 - t.space.sm);
   const fmt = (v: number) => ellipsize(meterText(v, min, max, format, (s) => m.width(s, endFont) <= half), half, endFont, m);
-  const ends = { min: fmt(min), max: fmt(max), y: cy + t.space.xs + endLH / 2, font: endFont };
-  const labelY = cy + t.space.xs + endLH + (label.length ? t.space.sm : 0);
+  // Under the round ends, and under the knob when it sits on one.
+  const ends = { min: fmt(min), max: fmt(max), y: cy + reach + endLH / 2, font: endFont };
+  const labelY = cy + reach + endLH + (label.length ? t.space.sm : 0);
   return {
-    g: { kind, frac, zone, zones, text: shown, textFont, label, labelFont, labelLH, cx: box.w / 2, cy, r, stroke, textY: cy - size * 0.45, ends, labelY },
+    g: { kind, frac, zone, zones, text: shown, textFont, label, labelFont, labelLH, cx: box.w / 2, cy, r, stroke, textY: cy - size * 0.45, knob, ends, labelY },
     h: labelY + label.length * labelLH,
   };
 }
@@ -249,37 +255,47 @@ meter "Health score" kind=gauge value=score max=100 bands="60,85"`,
       // The zones as a quiet track, so the value's own arc stands out against them.
       const from = Math.PI, sweep = Math.PI;
       g.lineCap = "butt";
-      if (d.zones.length) {
-        for (const z of d.zones) {
-          if (z.to <= z.from) continue;
-          g.beginPath();
-          g.arc(cx, cy, d.r, from + sweep * z.from, from + sweep * z.to);
-          g.strokeStyle = colorOf(z.zone);
-          g.globalAlpha = base * 0.28;
-          g.stroke();
-        }
+      // The round ends are half discs below the arc's ends, so the gaps between zones stay square.
+      const cap = (x: number, color: string) => {
+        g.beginPath();
+        g.arc(x, cy, d.stroke / 2, 0, Math.PI);
+        g.fillStyle = color;
+        g.fill();
+      };
+      const arc = (a: number, b: number, color: string) => {
+        g.beginPath();
+        g.arc(cx, cy, d.r, from + a, from + b);
+        g.strokeStyle = color;
+        g.stroke();
+      };
+      const zones = d.zones.filter((z) => z.to > z.from);
+      if (zones.length) {
+        const half = 1.5 / d.r;
+        g.globalAlpha = base * 0.28;
+        zones.forEach((z, i) => {
+          const a = sweep * z.from + (i ? half : 0), b = sweep * z.to - (i < zones.length - 1 ? half : 0);
+          if (b > a) arc(a, b, colorOf(z.zone));
+        });
+        cap(cx - d.r, colorOf(zones[0]!.zone));
+        cap(cx + d.r, colorOf(zones[zones.length - 1]!.zone));
         g.globalAlpha = base;
       } else {
-        g.beginPath();
-        g.arc(cx, cy, d.r, from, from + sweep);
-        g.strokeStyle = c.line;
-        g.stroke();
+        arc(0, sweep, c.line);
+        cap(cx - d.r, c.line);
+        cap(cx + d.r, c.line);
       }
       if (frac > 0.001) {
-        g.beginPath();
-        g.arc(cx, cy, d.r, from, from + sweep * frac);
-        g.strokeStyle = colorOf(d.zone);
-        g.stroke();
+        arc(0, sweep * frac, colorOf(d.zone));
+        cap(cx - d.r, colorOf(d.zone));
       }
       if (d.frac !== null) {
         // A knob at the value: easier to read than the arc's end alone.
         const a = from + sweep * frac;
-        const kx = cx + Math.cos(a) * d.r, ky = cy + Math.sin(a) * d.r;
         g.beginPath();
-        g.arc(kx, ky, d.stroke * 0.42, 0, Math.PI * 2);
+        g.arc(cx + Math.cos(a) * d.r, cy + Math.sin(a) * d.r, d.knob!, 0, Math.PI * 2);
         g.fillStyle = c.raised;
         g.fill();
-        g.lineWidth = 2;
+        g.lineWidth = 2.5;
         g.strokeStyle = colorOf(d.zone);
         g.stroke();
       }
