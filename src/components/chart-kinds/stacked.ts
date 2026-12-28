@@ -18,10 +18,10 @@
 import { easeOut, staggered } from "../../ghost";
 import {
   barPath, mutedBar, onFill, chartScale, chartSeries, flowLegend, header, INSET, MAX_CHART_ITEMS, paintAxisGrid, paintLegend, paintSlotLabels, valueStyle,
-  plotHeight, preciseText, slotLabels, labelRows, fieldTitle, tickLabels, type ChartGeometry, type ChartSlot, type Rect, uprightBar,
+  plotHeight, preciseText, slotLabels, labelRows, fieldTitle, tickLabels, type ChartGeometry, type ChartSlot, type Rect, uprightBar, chartSizes,
 } from "../chart-kit";
 import { fillTint } from "../util";
-import { seriesColors } from "../../theme";
+import { CHART_SIZES, seriesColors } from "../../theme";
 import type { ChartKindDef } from "./types";
 import { grown } from "../../scale";
 
@@ -93,7 +93,8 @@ export const stacked: ChartKindDef = {
     }
     // Halves, so (max - min) can't overflow for values near the largest number.
     const y = (v: number) => plot.y + INSET + (plot.h - 2 * INSET) * (1 - (v / 2 - scale.min / 2) / (scale.max / 2 - scale.min / 2));
-    const barW = uprightBar(slotW, t);
+    // Amounts are written inside: the bars stay wide enough to hold them whole.
+    const barW = input.extra.values ? Math.max(uprightBar(slotW, t), chartSizes(t) === CHART_SIZES ? Math.min(slotW * 0.6, 44) : 0) : uprightBar(slotW, t);
     const placed = slotLabels(d.slots.map((s) => s.label), plot, box.w, labelFont, ctx);
     const showValues = input.extra.values === "true";
     // values=true: a total over every bar it fits over, measured, not only up to 8 wide bars.

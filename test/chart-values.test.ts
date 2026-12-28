@@ -107,9 +107,9 @@ describe("amounts under a million", () => {
   const months = `state rows=[{m: "Jan", v: 172500}, {m: "Feb", v: 98000}, {m: "Mar", v: 240000}, {m: "Apr", v: 310000}, {m: "May", v: 120000}, {m: "Jun", v: 99000}, {m: "Jul", v: 99000}]\nchart "Rev" kind=bar items=rows x=m y=v format=money\n`;
 
   it("are written in full over upright bars, or all short when one has no room", () => {
-    expect(labelsOf(render(months, { width: 520 }))).toEqual(["$172,500", "$98,000", "$240,000", "$310,000", "$120,000", "$99,000", "$99,000"]);
-    // $172,500 no longer fits its slot: every label goes short, so $98,000 doesn't sit beside $172.5K.
-    expect(labelsOf(render(months, { width: 470 }))).toEqual(["$172.5K", "$98K", "$240K", "$310K", "$120K", "$99K", "$99K"]);
+    expect(labelsOf(render(months, { width: 480 }))).toEqual(["$172,500", "$98,000", "$240,000", "$310,000", "$120,000", "$99,000", "$99,000"]);
+    // $172,500 doesn't fit its slot: every label goes short, so $98,000 doesn't sit beside $172.5K.
+    expect(labelsOf(render(months, { width: 420 }))).toEqual(["$172.5K", "$98K", "$240K", "$310K", "$120K", "$99K", "$99K"]);
   });
 
   it("are written in full in a donut's middle, short only where no size holds them", () => {
