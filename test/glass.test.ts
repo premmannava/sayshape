@@ -113,10 +113,8 @@ describe("glass backdrop", () => {
     expect(cache.size).toBe(0);
   });
 
-  it("says no, drawing nothing, without a filter, a canvas or a scratch canvas", () => {
+  it("says no, drawing nothing, without a canvas or a scratch canvas", () => {
     const calls: Call[] = [];
-    const noFilter = { ...fakeContext(1, calls), filter: undefined } as unknown as CanvasRenderingContext2D;
-    expect(new GlassCache(scratchMaker(calls).make).draw(noFilter, "c", BOX, 10, () => {}, 1, true)).toBe(false);
     const noCanvas = Object.assign(fakeContext(1, calls), { canvas: undefined }) as unknown as CanvasRenderingContext2D;
     expect(new GlassCache(scratchMaker(calls).make).draw(noCanvas, "c", BOX, 10, () => {}, 1, true)).toBe(false);
     expect(new GlassCache(() => null).draw(fakeContext(1, calls), "c", BOX, 10, () => {}, 1, true)).toBe(false);

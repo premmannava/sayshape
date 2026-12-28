@@ -443,7 +443,7 @@ date-picker "Due date" bind=due min="2026-01-01" max="2027-12-31"`,
     ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
     const focus = ctx.tween(box.node, "date:field:focus", ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
     const hover = ctx.tween(box.node, "date:field:hover", !disabled && (isOpen || ctx.isHovered(box.node)) ? 1 : 0, MOTION.hover);
-    paintField(g, theme, focus, hover);
+    paintField(g, theme, field, focus, hover);
     const shownAs = r ?? v;
     const text = r?.kind === "range" ? displayRange(r.from, r.to)
       : !r && v.kind === "date" ? displayDate(v.date)

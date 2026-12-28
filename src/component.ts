@@ -124,6 +124,12 @@ export interface LayoutContext {
    */
   view?(node: SayShapeNode): ElementView;
   /**
+   * A number on its way to a new target, for a size that changes smoothly (an
+   * accordion opening): lays out again on each frame until it's there. At the
+   * target at once when nothing animates, and missing with no engine.
+   */
+  tween?(node: SayShapeNode, key: string, target: number, duration?: number): number;
+  /**
    * Whether a chart laid out here offers people its change-shape button: the
    * engine's changeChartShape option is on, no spec is streaming in, and it
    * isn't inside an element that draws its children scaled (a slide).

@@ -19,7 +19,12 @@ const BAR_H = 32, BAR_GAP = 10, ARROW = 32, DOT = 6, DOT_GAP = 8;
 /** Pages per carousel, from its last layout, for the arrow keys. */
 const pagesOf = new WeakMap<SayShapeNode, number>();
 
-type CarouselLayout = { page: number; pages: number };
+type CarouselLayout = { page: number; pages: number; /** How far the cards are from their place this frame, set as they're painted. */ shift: number };
+
+/** What takes a sideways drag: the cards' whole area. */
+const SWIPE = "swipe";
+/** How far a finger goes, in pixels, before letting go turns the page. */
+const SWIPE_DISTANCE = 48;
 
 function pageOf(raw: unknown, pages: number): number {
   const n = Math.round(toNumber(raw as never));
@@ -60,7 +65,7 @@ carousel bind=page
     text "$229 a night · 4.8 stars" tone=muted`,
   minWidth: (node, ctx) => Math.min(ctx.props(node).num("min", 220), 260),
   semantics(box, ctx) {
-    const { page, pages } = (box.data as CarouselLayout | undefined) ?? { page: 0, pages: 1 };
+    const { page, pages } = (box.data as CarouselLayout | undefined) ?? { page: 0, pages: 1, shift: 0 };
     if (pages <= 1) return null;
     // The arrows' details name the page they go to, as painted.
     return {
@@ -93,16 +98,23 @@ carousel bind=page
       box.children.push(kb);
       tallest = Math.max(tallest, kb.h);
     });
-    const data: CarouselLayout = { page, pages };
+    const data: CarouselLayout = { page, pages, shift: 0 };
     box.data = data;
     box.h = tallest + (pages > 1 ? BAR_GAP + BAR_H : 0);
   },
   paint(box, ctx) {
     const { g, theme } = ctx;
     const c = theme.colors;
-    const { page, pages } = box.data as CarouselLayout;
+    const d = box.data as CarouselLayout;
+    const { page, pages } = d;
     if (pages <= 1) return;
     const y = box.y + box.h - BAR_H;
+    // A new page's cards slide in from its side; held, they follow the finger, less so at either end.
+    const v = ctx.view(box.node);
+    const behind = page - ctx.tween(box.node, "carousel:page", page, 320);
+    const held = v.held ?? 0, stuck = (held > 0 && page <= 0) || (held < 0 && page >= pages - 1);
+    d.shift = Math.max(-1, Math.min(1, behind)) * Math.min(box.w, 360) + (stuck ? held * 0.25 : held);
+    ctx.addHit(partBox(box, box.x, box.y, box.w, Math.max(0, y - BAR_GAP - box.y)), { detail: SWIPE, focusable: false });
     const arrow = (x: number, dir: "left" | "right", target: number, enabled: boolean) => {
       const part = partBox(box, x, y, ARROW, BAR_H);
       const detail = dir === "left" ? "prev" : "next";
@@ -113,7 +125,7 @@ carousel bind=page
       g.strokeStyle = c.line;
       g.stroke();
       drawIcon(g, dir === "left" ? "arrow-left" : "arrow-right", x + ARROW / 2 - 8, y + BAR_H / 2 - 8, 16, enabled ? c.ink : c.line);
-      if (enabled) ctx.addHit(part, { detail: `${detail}:${target}` });
+      if (enabled) ctx.addHit(part, { detail: `${detail}:${target}`, drags: false });
     };
     arrow(box.x, "left", page - 1, page > 0);
     arrow(box.x + box.w - ARROW, "right", page + 1, page < pages - 1);
@@ -128,6 +140,27 @@ carousel bind=page
       x += w + DOT_GAP;
     }
   },
+  // Cards on their way stay inside the carousel, with room for their shadows.
+  clipChildren: (box) => (Math.abs((box.data as CarouselLayout).shift) > 0.5 ? { x: box.x - 4, y: box.y - 12, w: box.w + 8, h: box.h + 24 } : null),
+  childTransform(box) {
+    const { shift } = box.data as CarouselLayout;
+    return Math.abs(shift) > 0.5 ? { scale: 1, dx: shift, dy: 0 } : null;
+  },
+  drag(ctx) {
+    const node = ctx.target.node;
+    // The arrows are pressed, not dragged.
+    if (ctx.target.detail !== SWIPE) return;
+    const v = ctx.view(node);
+    if (ctx.phase === "start") { v.from = ctx.x; v.held = 0; return; }
+    const moved = ctx.x - (v.from ?? ctx.x);
+    if (ctx.phase === "move") { v.held = moved; return; }
+    delete v.from; delete v.held;
+    if (ctx.cancelled || Math.abs(moved) < SWIPE_DISTANCE) return;
+    const pages = pagesOf.get(node) ?? 1, page = pageOf(ctx.props(node).bound(), pages);
+    const to = Math.min(pages - 1, Math.max(0, page + (moved < 0 ? 1 : -1)));
+    if (to !== page) goTo(ctx, to);
+  },
+  cursor: (target) => (target.detail === SWIPE ? "default" : "pointer"),
   press(ctx) {
     const d = ctx.target.detail;
     if (typeof d !== "string") return;

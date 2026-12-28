@@ -12,6 +12,7 @@ import { deviceComponents } from "../src/components/device";
 import { parse } from "../src/parser";
 import { Registry } from "../src/registry";
 import { render } from "../src/testing";
+import { dialogTheme } from "../src/glass";
 import { quietOnTrack } from "../src/components/glass-pill";
 import { darkTheme, lightTheme, parseColor, studioDarkTheme, studioLightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 import { walkBoxes } from "../src/layout";
@@ -190,7 +191,7 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
       const ui = render(exampleSpec(def), { components: ALL, theme });
       // A QR code is dark on white in every theme, so phones can read it. A tab that isn't chosen is
       // the muted color, moved toward ink until it reads on the glass.
-      const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : []), quietOnTrack(theme)]);
+      const palette = new Set<string>([...Object.values(theme.colors), ...(def.type === "qr" ? ["#FFFFFF", "#111111"] : []), quietOnTrack(theme), ...Object.values(dialogTheme(theme).colors)]);
       const ops = ui.drawOps;
       if (def.paint || def.paintOver) expect(ops.length, "painting the example should draw something").toBeGreaterThan(0);
       for (const op of ops) {

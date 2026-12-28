@@ -8,7 +8,11 @@
  * Each stage only re-runs when its inputs change: editing the spec re-parses,
  * changing state re-lays out, hovering only repaints.
  */
-import { GlassCache } from "./glass";
+import { GLASS_BLUR, GlassCache, POPUP_TINT, popupTheme } from "./glass";
+import { MOTION } from "./design";
+import { isForcedColors } from "./scrim";
+import { paintGlassPanel } from "./glass-panel";
+import { capsuleRadius } from "./components/glass-pill";
 import { themedRectPath } from "./corners";
 import { parseActions, runActions } from "./actions";
 import { MAX_RULE_LIST, realClock, RULE_OPS, RuleRunner, type Clock, type RuleDef } from "./behavior";
@@ -396,7 +400,9 @@ export class SayShape {
   /** Layout warnings already reported for this spec, so a list problem isn't repeated every frame. */
   private warned = new Set<string>();
   /** The open popup, if any: its owner, its transient state, and where it was placed. */
-  private popup: { owner: HitTarget; state: PopupState; area: Rect | null } | null = null;
+  private popup: { owner: HitTarget; state: PopupState; area: Rect | null; openedAt: number } | null = null;
+  /** The dialog open now and since when, for its entrance. */
+  private modalSince: { id: string; at: number } | null = null;
   /** The open popup's hit regions from the latest frame, checked before the screen's. */
   private popupHits: HitRegion[] = [];
   /** Set when a press outside an open popup closed it, so its release does nothing either. */
@@ -669,6 +675,8 @@ export class SayShape {
   }
 
   private runStages(): void {
+    // An element growing into place (an accordion opening) is laid out again on each frame.
+    if (this.growing) { this.growing = false; this.dirty.layout = true; this.dirty.paint = true; }
     if (this.dirty.parse) this.runParse();
     if (this.dirty.layout) this.runLayout();
     if (this.dirty.paint) this.runPaint();
@@ -746,6 +754,9 @@ export class SayShape {
     this.emitDiagnostics();
   }
 
+  /** Something laid out in the last pass is on its way to its size: the next frame lays out again. */
+  private growing = false;
+
   private runLayout(): void {
     if (!this.parsed) return;
     const t = this.clock.now();
@@ -764,6 +775,8 @@ export class SayShape {
     const ctx = createLayoutContext(this.registry, this.theme, this.measurer, scope, (m) => this.layoutWarning(m), this.today, (n) => lv.isLoading(n, scopeOf(n, scope)), this.viewOf,
       (node, message) => { if (!lv.isLoading(node, scopeOf(node, scope))) found.push({ line: node.line, message }); },
       { changeChartShape: this.opts.changeChartShape !== false && !this.streaming, derived: this.parsed.derived, picture: this.drawingPicture, isLeftOut: this.leftOutCheck() });
+    const motion = this.motionOn() && !this.drawingPicture;
+    ctx.tween = (node, key, target, duration = MOTION.navigation) => this.transitions.value(node, key, target, t, duration, motion, () => { this.growing = true; });
     if (this.opts.bareRootCard) {
       const root = this.parsed.root;
       const top = ctx.visibleChildren(root).filter((n) => !this.registry.get(n.type)?.overlay);
@@ -808,6 +821,7 @@ export class SayShape {
     Object.assign(this.metrics, { width, height, pixelWidth: pw, pixelHeight: ph, layoutMs: this.clock.now() - t });
     this.dirty.layout = false;
     this.collectDataDiagnostics(found);
+    if (this.growing) this.invalidate("paint");
     this.a11yDirty = true;
     this.refreshTargets();
   }
@@ -929,17 +943,33 @@ export class SayShape {
     this.animatedSoFar = false;
     try { this.paintBox(this.rootBox, ctx, 1); } finally { this.painting = false; }
     this.modalFrom = -1;
+    if (!this.modal) this.modalSince = null;
     if (this.modal) {
       // What's behind an open dialog isn't reachable, so its words aren't in the layer either.
       this.text?.collector.discardFrame();
+      if (this.modalSince?.id !== this.modal.node.id) this.modalSince = { id: this.modal.node.id, at: t };
+      const arrived = this.motionOn() ? Math.min(1, (t - this.modalSince.at) / PANEL_MS) : 1;
+      if (arrived < 1) this.invalidate("paint");
+      const pose = enterPose("scale", arrived, 0);
+      const { width: mw, height: mh } = this.metrics;
+      // The page goes softly out of focus behind it. Not a very long one: the copy it's blurred on would be huge.
+      if (mh <= MAX_BLURRED_PAGE && !this.reducedTransparency() && !isForcedColors(this.theme)) {
+        this.glass.draw(g, "page", { x: 0, y: 0, w: mw, h: mh }, PAGE_BLUR, () => { g.beginPath(); g.rect(0, 0, mw, mh); }, this.backdropGen, !this.animatedSoFar);
+      }
+      g.save();
+      g.globalAlpha = pose.alpha;
       // The screen behind is dimmed and inert; only the overlay's regions count from here on.
       g.fillStyle = this.theme.colors.scrim;
-      g.fillRect(0, 0, this.metrics.width, this.metrics.height);
+      g.fillRect(0, 0, mw, mh);
+      g.restore();
       // Nothing behind can be pressed, hovered or reached with Tab while it's open.
       this.hits.length = 0;
       this.modalFrom = 0;
       this.painting = true;
-      try { this.paintBox(this.modal, ctx, 1); } finally { this.painting = false; }
+      g.save();
+      applyPose(g, this.modal, pose);
+      try { this.paintBox(this.modal, ctx, pose.alpha); } finally { this.painting = false; }
+      g.restore();
     }
     if (this.grew) trimReach(this.hits);
     this.trapFocus();
@@ -1605,15 +1635,20 @@ export class SayShape {
     const x = (width - w) / 2;
     const y = Math.max(8, this.visibleBottom() - h - 16);
     g.save();
+    // It rises into place as it fades in.
+    if (alpha < 1 && age < TOAST_FADE) g.translate(0, (1 - alpha) * 10);
     g.globalAlpha = alpha;
-    themedRectPath(g, this.theme, x, y, w, h, t.radius.md);
+    paintGlassPanel(g, t, { x, y, w, h }, lines.length === 1 ? capsuleRadius(t, h) : t.radius.md, this.glassPanel(g, "toast", { x, y, w, h }, 18));
     g.fillStyle = t.colors.ink;
-    g.fill();
-    g.fillStyle = t.colors.surface;
     g.textAlign = "center";
     g.textBaseline = "middle";
     lines.forEach((l, i) => g.fillText(l, width / 2, y + 10 + lh * i + lh / 2 + 1, maxW - 24));
     g.restore();
+  }
+
+  /** What a floating panel of the engine's own is drawn with: its blur, kept between frames, and how far its shadow reaches. */
+  private glassPanel(g: CanvasRenderingContext2D, id: string, r: Rect, shadow: number) {
+    return { shadow, least: POPUP_TINT, reduced: this.reducedTransparency(), blur: (path: () => void) => this.glass.draw(g, id, r, GLASS_BLUR, path, this.backdropGen, !this.animatedSoFar) };
   }
 
   /** The lowest point of the canvas the user can see, so a message isn't drawn off screen. */
@@ -1779,7 +1814,7 @@ export class SayShape {
     this.endEdit();
     // A part that opens it (a chart's shape button) keeps focus while it's open, and gets it back after.
     const part = owner.detail !== undefined ? { detail: owner.detail } : {};
-    this.popup = { owner: { node: owner.node, box: owner.box, ...part }, state: { ...state }, area: null };
+    this.popup = { owner: { node: owner.node, box: owner.box, ...part }, state: { ...state }, area: null, openedAt: this.clock.now() };
     this.popupHits = [];
     this.focus = { node: owner.node, box: owner.box, ...part };
     this.invalidate("layout");
@@ -1882,31 +1917,21 @@ export class SayShape {
     const screenHits = this.hits;
     this.hits = [];
     g.save();
-    // The panel floats: a raised surface with a wide soft shadow, then its content clipped to it.
-    themedRectPath(g, this.theme, a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1, t.radius.md);
-    g.save();
-    g.shadowColor = t.colors.shadow;
-    g.shadowBlur = 24;
-    g.shadowOffsetY = 8;
-    g.fillStyle = t.colors.raised;
-    g.fill();
-    g.shadowBlur = 3;
-    g.shadowOffsetY = 1;
-    g.fill();
-    g.restore();
-    // In dark themes a floating panel is lighter still than the card under it.
-    if (isDarkTheme(t)) {
-      g.globalAlpha = 0.05;
-      g.fillStyle = t.colors.ink;
-      g.fill();
-      g.globalAlpha = 1;
+    // It grows out of the element that opened it, from the edge nearest to it.
+    const own = p.owner.box, below = a.y >= own.y;
+    const pose = enterPose("scale", this.motionOn() ? Math.min(1, (this.clock.now() - p.openedAt) / PANEL_MS) : 1, 0);
+    if (pose.scale < 1) {
+      this.invalidate("paint");
+      const cx = Math.min(a.x + a.w, Math.max(a.x, own.x + own.w / 2)), cy = below ? a.y : a.y + a.h;
+      g.translate(cx, cy);
+      g.scale(pose.scale, pose.scale);
+      g.translate(-cx, -cy);
+      g.globalAlpha *= pose.alpha;
     }
-    g.strokeStyle = t.colors.line;
-    g.lineWidth = 1;
-    g.stroke();
+    paintGlassPanel(g, t, a, t.radius.md, this.glassPanel(g, "popup", a, 24));
     themedRectPath(g, this.theme, a.x, a.y, a.w, a.h, t.radius.md);
     g.clip();
-    def.paint(p.owner.box, a, ctx, p.state);
+    def.paint(p.owner.box, a, { ...ctx, theme: popupTheme(t) }, p.state);
     g.restore();
     // Only regions inside the panel count.
     this.popupHits = this.hits.filter((h) => h.box.y + h.box.h > a.y && h.box.y < a.y + a.h);
@@ -3249,6 +3274,10 @@ export const MIN_TARGET = 24;
 const TAP_SLOP = 4;
 /** How far a finger moves, in CSS px, before a swipe is locked to one axis. */
 const TOUCH_LOCK = 6;
+/** How long an opened list, menu, calendar or dialog takes to grow into place, in milliseconds. */
+const PANEL_MS = 200;
+/** How far the page is blurred behind an open dialog, and the tallest page it's done for, in CSS pixels. */
+const PAGE_BLUR = 5, MAX_BLURRED_PAGE = 2400;
 /** How long after a press is released the canvas getting focus still counts as that press, in milliseconds. */
 const PRESS_FOCUS_MS = 500;
 /** While rules are what changes the screen, the screen reader mirror is rebuilt at most this often. */

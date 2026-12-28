@@ -373,7 +373,7 @@ select "Team" items=teams value=id label=name bind=team placeholder="Choose a te
     ctx.roundRect(field.x + 0.5, field.y + 0.5, field.w - 1, field.h - 1, theme.radius.md);
     const focus = ctx.tween(box.node, "select:field:focus", ctx.isFocused(box.node) ? 1 : 0, MOTION.selection);
     const hover = ctx.tween(box.node, "select:field:hover", hot || isOpen ? 1 : 0, MOTION.hover);
-    paintField(g, theme, focus, hover);
+    paintField(g, theme, field, focus, hover);
     g.font = ctx.font(400, sizes.fieldText);
     g.textAlign = "left";
     g.textBaseline = "middle";
