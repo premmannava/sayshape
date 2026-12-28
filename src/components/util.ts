@@ -1,6 +1,7 @@
 import { drawIcon, ICON_NAMES, isIconName, nearestIcon, type IconName } from "../icons";
 import type { LayoutContext, PaintContext, PressContext, PropDef } from "../component";
 import type { Theme } from "../theme";
+import { isSoft } from "./soft";
 import { displayFamily } from "../look";
 import type { Box, SayShapeNode } from "../types";
 import { ellipsize, fitLines } from "../text";
@@ -477,15 +478,16 @@ export function pillWidth(ctx: LayoutContext, label: string, lead: PillLead): nu
 /** Draw a pill (w from pillWidth) in a tone color: the label in that color, or the theme's on-accent color on a solid fill. */
 export function paintPill(ctx: PaintContext, at: { x: number; y: number; w: number; h: number }, label: string, color: string, variant: PillVariant, lead: PillLead): void {
   const { g, theme } = ctx;
+  const radius = isSoft(theme) ? at.h / 2 : theme.radius.sm;
   const ink = variant === "solid" ? theme.colors.onAccent : color;
   g.font = ctx.font(600, 12);
   if (variant === "outline") {
-    ctx.roundRect(at.x + 0.5, at.y + 0.5, at.w - 1, at.h - 1, theme.radius.sm);
+    ctx.roundRect(at.x + 0.5, at.y + 0.5, at.w - 1, at.h - 1, radius);
     g.strokeStyle = color;
     g.lineWidth = 1;
     g.stroke();
   } else {
-    ctx.roundRect(at.x, at.y, at.w, at.h, theme.radius.sm);
+    ctx.roundRect(at.x, at.y, at.w, at.h, radius);
     if (variant === "solid") { g.fillStyle = color; g.fill(); }
     else fillTint(g, color, color === theme.colors.muted ? 0.1 : 0.12);
   }

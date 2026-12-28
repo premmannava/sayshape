@@ -24,6 +24,7 @@ import { ellipsize, wrapText } from "../text";
 import type { Theme } from "../theme";
 import type { Box, Value } from "../types";
 import { flowLegend, type LegendItem } from "./chart-kit";
+import { fillSoftly, isSoft, noticeColors, outlineFree } from "./soft";
 import { fillTint, onProp, partBox, runOn, themeFont, toneColor, TONES, type Tone } from "./util";
 
 export const VIEWS = ["day", "week", "timeline"] as const;
@@ -551,14 +552,18 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
 
   const fy = oy + d.frame.y, fh = d.frame.h;
   ctx.roundRect(ox + 0.5, fy + 0.5, box.w - 1, fh - 1, theme.radius.md);
-  g.fillStyle = c.raised;
-  g.fill();
-  g.save();
-  g.strokeStyle = c.line;
-  g.lineWidth = 1;
-  g.globalAlpha *= 0.72;
-  g.stroke();
-  g.restore();
+  // The soft look: no frame; in a card, the card is the frame.
+  const soft = isSoft(theme), free = outlineFree(theme);
+  if (free && !(box.data as { nested?: boolean } | undefined)?.nested) fillSoftly(g, theme, c.raised);
+  else { g.fillStyle = c.raised; g.fill(); }
+  if (!free) {
+    g.save();
+    g.strokeStyle = c.line;
+    g.lineWidth = 1;
+    g.globalAlpha *= 0.72;
+    g.stroke();
+    g.restore();
+  }
 
   if (d.message) {
     g.font = d.fonts.label;
@@ -604,7 +609,7 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
   g.save();
   ctx.roundRect(ox + 1, fy + 1, box.w - 2, fh - 2, theme.radius.md - 1);
   g.clip();
-  if (d.headH) {
+  if (d.headH && !soft) {
     g.beginPath();
     g.rect(ox, fy, box.w, d.headH);
     fillTint(g, c.ink, 0.018);
@@ -648,7 +653,9 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
     // Hour lines across the body, and the hour beside each on the pinned axis.
     g.font = d.fonts.small;
     for (const tk of d.ticks) {
-      hline(oy + tk.at, left, right - 1, 0.9);
+      // Faint in the soft look, and none along the edges, where they only draw a box.
+      if (!soft) hline(oy + tk.at, left, right - 1, 0.9);
+      else if (oy + tk.at > by + 1 && oy + tk.at < by + d.bodyH - 2) hline(oy + tk.at, left, right - theme.space.sm, 0.6);
       if (oy + tk.at < by + d.bodyH - 2) {
         g.fillStyle = c.muted;
         g.textAlign = "right";
@@ -657,7 +664,7 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
     }
     clipContent(() => {
       d.columns.forEach((col, i) => {
-        if (i) vline(cx(col.x), fy + (d.headH ? 0 : 0), by + d.bodyH, 0.9);
+        if (i) vline(cx(col.x), soft ? by : fy, by + d.bodyH, soft ? 0.45 : 0.9);
         // A label stays on the part of its column that shows, so it never runs past the edges.
         const l = Math.max(cx(col.x), left), r = Math.min(cx(col.x) + col.w, right);
         if (col.label && d.headH && r - l >= 30 + 2 * theme.space.sm) {
@@ -668,8 +675,8 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
         }
       });
     });
-    if (d.headH) hline(fy + d.headH, ox + 1, right - 1, 1);
-    vline(left, fy + d.headH, by + d.bodyH, 1);
+    if (d.headH) hline(fy + d.headH, ox + (soft ? theme.space.sm : 1), right - (soft ? theme.space.sm : 1), soft ? 0.7 : 1);
+    if (!soft) vline(left, fy + d.headH, by + d.bodyH, 1);
   } else {
     // Month and day marks across the header; month lines down the body.
     const rowA = fy + d.headH * 0.3, rowB = fy + d.headH * 0.72;
@@ -679,7 +686,7 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
         // A mark's label is drawn only when it's all in sight, so none is cut at either edge.
         const labelled = x >= left - 1 && x + (tk.strong ? 6 : 3) + measure.width(tk.label, tk.strong ? d.fonts.head : d.fonts.small) <= right;
         if (tk.strong) {
-          vline(x, fy + 4, by + d.bodyH, 0.9);
+          vline(x, fy + 4, by + d.bodyH, soft ? 0.5 : 0.9);
           if (!labelled) continue;
           g.font = d.fonts.head;
           g.fillStyle = c.ink;
@@ -720,12 +727,12 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
         g.fillText("Today", px + w / 2, rowA);
       }
     });
-    hline(fy + d.headH, ox + 1, right - 1, 1);
-    vline(left, fy, by + d.bodyH, 1);
+    hline(fy + d.headH, ox + (soft ? theme.space.sm : 1), right - (soft ? theme.space.sm : 1), soft ? 0.7 : 1);
+    if (!soft) vline(left, fy, by + d.bodyH, 1);
     // Lane names on the pinned left, a line under each lane.
     g.font = themeFont(theme, 400, theme.text.caption + 1);
     d.lanes.forEach((ln, i) => {
-      if (i) hline(oy + ln.y, ox + 1, right - 1, 0.7);
+      if (i) hline(oy + ln.y, ox + (soft ? theme.space.sm : 1), right - (soft ? theme.space.sm : 1), soft ? 0.45 : 0.7);
       g.fillStyle = c.ink;
       g.textAlign = "left";
       g.fillText(ellipsize(ln.label, d.axisW - 2 * theme.space.md, g.font, measure), ox + theme.space.md, oy + ln.y + theme.control.height / 2);
@@ -752,22 +759,37 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
         }
         continue;
       }
-      ctx.roundRect(x, y, b.w, b.h, radius);
-      g.fillStyle = c.raised;
-      g.fill();
-      fillTint(g, color, isSel ? 0.32 : hover ? 0.26 : 0.18);
-      // A bar of the full color down the left edge (or across, for a timeline bar's start).
-      g.save();
-      ctx.roundRect(x, y, b.w, b.h, radius);
-      g.clip();
-      g.fillStyle = color;
-      g.fillRect(x, y, Math.min(4, b.w), b.h);
-      g.restore();
-      if (isSel) {
-        ctx.roundRect(x + 0.5, y + 0.5, b.w - 1, b.h - 1, radius);
-        g.strokeStyle = color;
-        g.lineWidth = 1.5;
-        g.stroke();
+      if (soft) {
+        // A clean block with air round it, so neighbours never touch.
+        const gap = d.view === "timeline" ? 1 : 2, w = Math.max(2, b.w - 2 * gap), h = Math.max(2, b.h - 2 * gap), r = Math.min(theme.radius.sm + 2, w / 2, h / 2);
+        ctx.roundRect(x + gap, y + gap, w, h, r);
+        g.fillStyle = c.raised;
+        g.fill();
+        fillTint(g, color, isSel ? 0.42 : hover ? 0.34 : 0.24);
+        if (isSel) {
+          ctx.roundRect(x + gap + 0.5, y + gap + 0.5, w - 1, h - 1, r);
+          g.strokeStyle = color;
+          g.lineWidth = 1.5;
+          g.stroke();
+        }
+      } else {
+        ctx.roundRect(x, y, b.w, b.h, radius);
+        g.fillStyle = c.raised;
+        g.fill();
+        fillTint(g, color, isSel ? 0.32 : hover ? 0.26 : 0.18);
+        // A bar of the full color down the left edge (or across, for a timeline bar's start).
+        g.save();
+        ctx.roundRect(x, y, b.w, b.h, radius);
+        g.clip();
+        g.fillStyle = color;
+        g.fillRect(x, y, Math.min(4, b.w), b.h);
+        g.restore();
+        if (isSel) {
+          ctx.roundRect(x + 0.5, y + 0.5, b.w - 1, b.h - 1, radius);
+          g.strokeStyle = color;
+          g.lineWidth = 1.5;
+          g.stroke();
+        }
       }
       paintBlockText(g, d, b, x, y, theme, measure, left, right);
       if (d.pressable && ctx.isFocused(box.node, b.detail)) {
@@ -803,7 +825,7 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
   g.font = d.legendFont;
   g.textAlign = "left";
   for (const it of d.legend) {
-    ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, theme.radius.sm / 2);
+    ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, soft ? it.swatch.w / 2 : theme.radius.sm / 2);
     g.fillStyle = blockColor(theme, { color: it.color, tone: null });
     g.fill();
     g.fillStyle = c.muted;
@@ -873,11 +895,13 @@ function paintBlockText(g: CanvasRenderingContext2D, d: ScheduleGeometry, b: Blo
     if (s.length > 1) g.fillText(s, x + padX, y + b.h / 2);
     return;
   }
+  // On the soft look's stronger tint, the time steps toward the ink so it still reads.
+  const soft = isSoft(theme), quiet = soft ? noticeColors(theme, c.accent).quiet : c.muted;
   const lines: Array<{ text: string; font: string; color: string }> = [{ text: b.label, font: d.fonts.label, color: c.ink }];
-  lines.push({ text: b.when, font: d.fonts.small, color: c.muted });
-  if (d.view === "week" && d.laneHead && b.lane) lines.push({ text: b.lane, font: d.fonts.small, color: c.muted });
+  lines.push({ text: b.when, font: d.fonts.small, color: quiet });
+  if (d.view === "week" && d.laneHead && b.lane) lines.push({ text: b.lane, font: d.fonts.small, color: quiet });
   const fit = Math.max(1, Math.floor((b.h - 6) / lineH));
-  let ty = y + 4 + lineH / 2;
+  let ty = y + (soft && b.h > lineH + 14 ? 7 : 4) + lineH / 2;
   if (fit === 1) ty = y + b.h / 2;
   for (const l of lines.slice(0, fit)) {
     g.font = l.font;

@@ -4,7 +4,8 @@ import { drawIcon, isIconName } from "../icons";
 import { fillTint, iconBefore, iconProblems, onProp, partBox, themeFont } from "./util";
 import { fitText, ICON_TAP } from "./input";
 import { paintGhost } from "../ghost";
-import { sizesOf } from "../theme";
+import { sizesOf, type Theme } from "../theme";
+import { glow, isSoft, QUIET_FILL } from "./soft";
 
 const SHAPES = ["text", "block", "circle"] as const;
 const LINE_H = 12, LINE_GAP = 10;
@@ -50,6 +51,8 @@ skeleton shape=block height=80`,
 
 /** The tray's size at the default emptyIcon, which its lines are drawn for. */
 const TRAY_DRAWN = 40;
+/** The soft look's icon is larger, on a circle with a glow round it. */
+const emptyIconOf = (theme: Theme): number => Math.round(sizesOf(theme).emptyIcon * (isSoft(theme) ? 1.5 : 1));
 
 export const empty: ComponentDef = {
   type: "empty",
@@ -86,7 +89,7 @@ export const empty: ComponentDef = {
     const detail = p.has("detail") ? wrapText(p.str("detail"), w, detailFont, ctx.measure) : [];
     const titleLH = Math.round(t.text.lead * 1.35), detailLH = Math.round(t.text.body * 1.4);
     const hasAction = p.has("action");
-    const { emptyIcon: ICON, emptyButton: BUTTON_H, emptyPad: PAD } = sizesOf(t);
+    const { emptyButton: BUTTON_H, emptyPad: PAD } = sizesOf(t), ICON = emptyIconOf(t);
     box.data = { title, detail, titleFont, detailFont, titleLH, detailLH };
     box.h = PAD + ICON + 14 + title.length * titleLH + (detail.length ? 4 + detail.length * detailLH : 0) + (hasAction ? 18 + BUTTON_H : 0) + PAD;
   },
@@ -96,25 +99,33 @@ export const empty: ComponentDef = {
     const c = theme.colors;
     const d = box.data as { title: string[]; detail: string[]; titleFont: string; detailFont: string; titleLH: number; detailLH: number };
     const cx = box.x + box.w / 2;
-    const { emptyIcon: ICON, emptyButton: BUTTON_H, emptyPad: PAD } = sizesOf(theme);
+    const { emptyButton: BUTTON_H, emptyPad: PAD } = sizesOf(theme), ICON = emptyIconOf(theme);
+    const soft = isSoft(theme), mark = soft ? c.accent : c.muted;
     let y = box.y + PAD;
     // An empty tray on a quiet tile: a box with an open top edge, in the muted color.
-    ctx.roundRect(cx - ICON / 2 + 0.5, y + 0.5, ICON - 1, ICON - 1, theme.radius.md);
-    fillTint(g, c.ink, 0.04);
-    g.save();
-    g.globalAlpha *= 0.8;
-    g.strokeStyle = c.line;
-    g.lineWidth = 1;
-    g.stroke();
-    g.restore();
+    if (soft) {
+      glow(g, c.accent, cx, y + ICON / 2, ICON / 2 + PAD, 0.22);
+      g.beginPath();
+      g.arc(cx, y + ICON / 2, ICON / 2, 0, Math.PI * 2);
+      fillTint(g, c.accent, 0.13);
+    } else {
+      ctx.roundRect(cx - ICON / 2 + 0.5, y + 0.5, ICON - 1, ICON - 1, theme.radius.md);
+      fillTint(g, c.ink, 0.04);
+      g.save();
+      g.globalAlpha *= 0.8;
+      g.strokeStyle = c.line;
+      g.lineWidth = 1;
+      g.stroke();
+      g.restore();
+    }
     const named = p.str("icon");
     if (isIconName(named)) {
       // The spec's own symbol in place of the tray.
-      const s = Math.round(ICON * 0.55);
-      drawIcon(g, named, cx - s / 2, y + (ICON - s) / 2, s, c.muted);
+      const s = Math.round(ICON * (soft ? 0.46 : 0.55));
+      drawIcon(g, named, cx - s / 2, y + (ICON - s) / 2, s, mark);
     } else {
       // The tray's lines are drawn for TRAY_DRAWN; about the tile's middle, so a smaller tile scales them down.
-      const k = ICON / TRAY_DRAWN;
+      const k = (soft ? 0.9 : 1) * ICON / TRAY_DRAWN;
       g.save();
       g.translate(cx, y + ICON / 2);
       g.scale(k, k);
@@ -130,7 +141,7 @@ export const empty: ComponentDef = {
       g.lineTo(cx + 2, y + 22);
       g.lineTo(cx + 4, y + 20);
       g.lineTo(cx + 9, y + 20);
-      g.strokeStyle = c.muted;
+      g.strokeStyle = mark;
       g.lineWidth = 1.6;
       g.lineJoin = "round";
       g.lineCap = "round";
@@ -156,20 +167,25 @@ export const empty: ComponentDef = {
     const w = Math.min(box.w, g.measureText(label).width + 40);
     const btn = partBox(box, cx - w / 2, y, w, BUTTON_H);
     // Drawn like a secondary button, so it's clearly pressable without competing with the message.
-    ctx.roundRect(btn.x + 0.5, btn.y + 0.5, btn.w - 1, btn.h - 1, theme.radius.md);
-    g.save();
-    g.shadowColor = c.shadow;
-    g.shadowBlur = 2;
-    g.shadowOffsetY = 1;
-    g.fillStyle = c.raised;
-    g.fill();
-    g.restore();
+    ctx.roundRect(btn.x + 0.5, btn.y + 0.5, btn.w - 1, btn.h - 1, soft ? BUTTON_H / 2 : theme.radius.md);
+    if (soft) fillTint(g, c.ink, QUIET_FILL);
+    else {
+      g.save();
+      g.shadowColor = c.shadow;
+      g.shadowBlur = 2;
+      g.shadowOffsetY = 1;
+      g.fillStyle = c.raised;
+      g.fill();
+      g.restore();
+    }
     const hot = ctx.isHovered(box.node, "action");
     if (hot) fillTint(g, c.ink, 0.04);
-    g.strokeStyle = c.line;
-    g.lineWidth = 1;
-    g.stroke();
-    if (hot) { g.save(); g.globalAlpha *= 0.22; g.strokeStyle = c.ink; g.stroke(); g.restore(); }
+    if (!soft) {
+      g.strokeStyle = c.line;
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    if (hot && !soft) { g.save(); g.globalAlpha *= 0.22; g.strokeStyle = c.ink; g.stroke(); g.restore(); }
     g.fillStyle = c.ink;
     g.fillText(fitText(g, label, w - 16), cx, btn.y + BUTTON_H / 2 + 1);
     if (p.has("on")) ctx.addHit(btn, { detail: "action", reach: ICON_TAP });

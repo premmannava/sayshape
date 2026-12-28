@@ -3,7 +3,7 @@ import { buttonTop, iconTile, noticeColors, outlineFree } from "../src/component
 import { contrastRatio } from "../src/contrast";
 import { ICON_NAMES } from "../src/icons";
 import { render } from "../src/testing";
-import { extendTheme, forcedColorsTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
+import { extendTheme, forcedColorsTheme, lightTheme, systemDarkTheme, systemLightTheme, type Theme } from "../src/theme";
 
 const BRAND = "#7A1FA2";
 const themes: Array<[string, Theme]> = [
@@ -28,6 +28,25 @@ describe.each(themes)("the soft look, %s", (_n, theme) => {
     expect(lines(`card\n  text "Hi"\n`, theme)).toBe(0);
     const fills = new Set(render(`card\n  card\n    text "Hi"\n`, { theme }).drawOps.filter((o) => o.op === "fill").map((o) => o.fillStyle));
     expect(fills.size).toBeGreaterThanOrEqual(2);
+  });
+});
+
+const CHART = `state p=[{id: 1, name: "Ana Ruiz", role: "COO"}, {id: 2, parent: 1, name: "Ben Okafor", role: "Claims"}]\n`;
+const words = (spec: string, theme: Theme, width = 600) => render(spec, { theme, width }).drawOps.filter((o) => o.op === "fillText").map((o) => String(o.args[0]));
+
+describe("the rest of the soft look", () => {
+  it("draws accordions and flow steps without outlines", () => {
+    for (const t of [systemLightTheme, systemDarkTheme]) {
+      expect(lines(`accordion "Returns"\n  text "30 days"\n`, t)).toBe(0);
+      expect(lines(`state s=[{id: 1, t: "Filed", next: 2}, {id: 2, t: "Paid"}]\nflow items=s label=t next=next\n`, t)).toBe(0);
+    }
+  });
+  it("puts initials on people in trees, and never on folders or in other looks", () => {
+    expect(words(CHART + `tree items=p detail=role kind=org\n`, systemLightTheme)).toContain("AR");
+    expect(words(CHART + `tree items=p detail=role open=2\n`, systemLightTheme)).toEqual(expect.arrayContaining(["AR", "BO"]));
+    expect(words(CHART + `tree items=p detail=role open=2\n`, lightTheme)).not.toContain("AR");
+    const folders = `state p=[{id: 1, name: "Claims files", size: "2 GB"}, {id: 2, parent: 1, name: "Q3 Reports", size: "1 GB"}]\ntree items=p detail=size open=2\n`;
+    expect(words(folders, systemLightTheme)).not.toContain("CF");
   });
 });
 

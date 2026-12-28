@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lightTheme, systemDarkTheme, systemLightTheme } from "../src/theme";
+import { lightTheme, mixColors, systemDarkTheme, systemLightTheme } from "../src/theme";
 import { render } from "../src/testing";
 
 /** The fills an element drew, with the theme given. */
@@ -35,6 +35,7 @@ describe("system theme: the bright blue fills what carries no text", () => {
 
   it("dark has one blue, with a dark label on it", () => {
     expect(systemDarkTheme.colors.accentFill).toBeUndefined();
-    expect(fills(`progress value=0.6\n`, systemDarkTheme)).toContain(systemDarkTheme.colors.accent);
+    // The bar is shaded from a little lighter than the accent.
+    expect(fills(`progress value=0.6\n`, systemDarkTheme)).toContain(mixColors(systemDarkTheme.colors.accent, "#ffffff", 0.1));
   });
 });

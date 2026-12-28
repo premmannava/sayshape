@@ -17,6 +17,7 @@ import type { PartSemantics } from "../a11y/semantics";
 import { fieldOf, isList, isRecord } from "../data";
 import { ellipsize, fitLines } from "../text";
 import type { Box, Value } from "../types";
+import { fillPanel, isSoft, nestedFill, outlineFree, softCorners } from "./soft";
 import { fillTint, onProp, partBox, runOn, themeFont } from "./util";
 
 /** The most steps one flow draws; more shows a message. */
@@ -417,7 +418,13 @@ const stepDetail = (n: FNode) => `step:${n.id}`;
 
 function shapePath(ctx: PaintContext, n: FNode, x: number, y: number): void {
   const g = ctx.g;
-  if (n.kind === "decision") {
+  if (n.kind === "decision" && isSoft(ctx.theme)) {
+    // A diamond with its corners eased.
+    const mid = { x: x + n.w, y: y + n.h / 2 }, from = { x: x + n.w * 0.75, y: y + n.h * 0.25 };
+    g.beginPath();
+    softCorners(g, [from, mid, { x: x + n.w / 2, y: y + n.h }, { x, y: y + n.h / 2 }, { x: x + n.w / 2, y }, from], 7);
+    g.closePath();
+  } else if (n.kind === "decision") {
     g.beginPath();
     g.moveTo(x + n.w / 2, y);
     g.lineTo(x + n.w, y + n.h / 2);
@@ -472,9 +479,11 @@ function paintFlow(box: Box, ctx: PaintContext): void {
   g.rect(left, oy + d.top - 4, box.w, d.bodyH + 8);
   g.clip();
   // Arrows under the boxes.
+  const soft = isSoft(theme), nested = !!(box.data as { nested?: boolean } | undefined)?.nested;
   for (const e of d.edges) {
     g.beginPath();
-    e.points.forEach((pt, i) => (i ? g.lineTo(cx(pt.x), oy + pt.y) : g.moveTo(cx(pt.x), oy + pt.y)));
+    if (soft) softCorners(g, e.points.map((pt) => ({ x: cx(pt.x), y: oy + pt.y })), 12);
+    else e.points.forEach((pt, i) => (i ? g.lineTo(cx(pt.x), oy + pt.y) : g.moveTo(cx(pt.x), oy + pt.y)));
     g.strokeStyle = e.back ? c.muted : c.control;
     g.lineWidth = 1.5;
     g.lineJoin = "round";
@@ -482,7 +491,7 @@ function paintFlow(box: Box, ctx: PaintContext): void {
     g.stroke();
     g.setLineDash([]);
     const a = e.points[e.points.length - 2]!, b = e.points[e.points.length - 1]!;
-    const ang = Math.atan2(b.y - a.y, b.x - a.x), size = 7;
+    const ang = Math.atan2(b.y - a.y, b.x - a.x), size = soft ? 6 : 7;
     g.beginPath();
     g.moveTo(cx(b.x), oy + b.y);
     g.lineTo(cx(b.x) - size * Math.cos(ang - 0.45), oy + b.y - size * Math.sin(ang - 0.45));
@@ -500,14 +509,15 @@ function paintFlow(box: Box, ctx: PaintContext): void {
     const hover = d.pressable && ctx.isHovered(box.node, stepDetail(n));
     if (hover) { shapePath(ctx, n, x, y + 2); g.fillStyle = c.shadow; g.fill(); }
     shapePath(ctx, n, x + 0.5, y + 0.5);
-    g.fillStyle = c.raised;
-    g.fill();
-    const tint = n.kind === "start" || n.kind === "end" ? c.accent : n.kind === "decision" ? c.warn : null;
-    if (tint) fillTint(g, tint, n.kind === "decision" ? 0.1 : 0.1);
+    const free = fillPanel(g, theme, nested);
+    if (!free) { g.fillStyle = c.raised; g.fill(); }
+    const tint = n.kind === "start" || n.kind === "end" ? c.accent : n.kind === "decision" ? (soft ? c.warnFill : c.warn) : null;
+    if (tint) fillTint(g, tint, soft ? 0.16 : 0.1);
     if (sel) fillTint(g, c.accent, 0.14);
     g.strokeStyle = sel ? c.accent : n.kind === "decision" ? c.warn : n.kind === "step" ? c.line : c.accent;
     g.lineWidth = sel ? 2 : 1.25;
-    g.stroke();
+    // In the soft look a tinted shape needs no line, nor does a step that stands apart from what's behind it.
+    if (sel || !(free || (soft && tint))) g.stroke();
     // Words on the part of the box in sight, so they never run past the edges.
     const vl = Math.max(x, left), vr = Math.min(x + n.w, right);
     const inner = Math.min(n.kind === "decision" ? n.w * 0.62 : n.w - 2 * theme.space.sm, vr - vl - 2 * theme.space.sm);
@@ -535,11 +545,14 @@ function paintFlow(box: Box, ctx: PaintContext): void {
     // Moved into sight rather than cut off at an edge.
     const x = Math.max(left + 2, Math.min(right - w - 2, x0));
     ctx.roundRect(x, y, w, h, h / 2);
-    g.fillStyle = c.raised;
+    // Opaque, so the line doesn't run through the word: the page's own color, or the card's.
+    g.fillStyle = outlineFree(theme) ? (nested ? nestedFill(theme) : c.raised) : c.raised;
     g.fill();
-    g.strokeStyle = c.line;
-    g.lineWidth = 1;
-    g.stroke();
+    if (!outlineFree(theme)) {
+      g.strokeStyle = c.line;
+      g.lineWidth = 1;
+      g.stroke();
+    }
     g.font = d.fonts.small;
     g.fillStyle = c.muted;
     g.textAlign = "center";

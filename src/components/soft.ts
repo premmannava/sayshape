@@ -6,7 +6,7 @@
  * without the trait, and Windows Contrast Themes, draw as before.
  */
 import { contrastRatio, isForcedColors } from "../scrim";
-import { accentFillOf, isDark, isDarkTheme, mixColors, seriesColors, type Theme } from "../theme";
+import { accentFillOf, isDark, isDarkTheme, mixColors, parseColor, seriesColors, type Theme } from "../theme";
 import { ICON_NAMES, type IconName } from "../icons";
 
 export const isSoft = (theme: Theme): boolean => theme.shapes?.depth === "soft" && !isForcedColors(theme);
@@ -97,4 +97,41 @@ export function noticeColors(theme: Theme, tone: string): { fill: string; quiet:
     fill: mixColors(theme.surfaces === "lines" ? c.surface : c.raised, tone, isDarkTheme(theme) ? 0.16 : 0.1) ?? c.raised,
     quiet: mixColors(c.muted, c.ink, 0.4) ?? c.muted,
   };
+}
+
+/** A light fill of a color behind an icon, fading to nothing round it. */
+export function glow(g: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, strength: number): void {
+  const c = parseColor(color);
+  if (!c) return;
+  const fill = g.createRadialGradient(x, y, 0, x, y, r);
+  fill.addColorStop(0, color);
+  fill.addColorStop(1, `rgba(${c[0]}, ${c[1]}, ${c[2]}, 0)`);
+  g.save();
+  g.globalAlpha *= strength;
+  g.fillStyle = fill;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+/** A line through points with its corners rounded, as far as its shorter stretches allow. Adds to the current path. */
+export function softCorners(g: CanvasRenderingContext2D, points: readonly { x: number; y: number }[], radius: number): void {
+  points.forEach((p, i) => {
+    const before = points[i - 1], after = points[i + 1];
+    if (!before) { g.moveTo(p.x, p.y); return; }
+    if (!after) { g.lineTo(p.x, p.y); return; }
+    const r = Math.min(radius, Math.hypot(p.x - before.x, p.y - before.y) / 2, Math.hypot(after.x - p.x, after.y - p.y) / 2);
+    if (r < 0.5) g.lineTo(p.x, p.y); else g.arcTo(p.x, p.y, after.x, after.y, r);
+  });
+}
+
+/**
+ * Fill a panel's path (an accordion section, a flow step): softly on the page,
+ * or a tint away from the card it's in. False where it needs an outline instead.
+ */
+export function fillPanel(g: CanvasRenderingContext2D, theme: Theme, nested: boolean): boolean {
+  if (!outlineFree(theme)) return false;
+  if (nested) { g.fillStyle = nestedFill(theme); g.fill(); } else fillSoftly(g, theme, theme.colors.raised);
+  return true;
 }
