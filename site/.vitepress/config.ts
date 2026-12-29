@@ -143,16 +143,17 @@ export default defineConfig({
   cleanUrls: false,
   // The Markdown preview's sample documents are its data, not pages.
   srcExclude: ["README.md", "**/node_modules/**", "examples/documents/**"],
-  // Dark unless the visitor picks light with the switch in the menu.
-  appearance: "dark",
+  // Light unless the visitor picks dark with the switch in the menu, whatever their system prefers. VitePress reads
+  // this value as it is, but its types only name "dark" here.
+  appearance: { initialValue: "light" as "dark" },
   sitemap: { hostname: SITE_URL },
   head: [
-    // The site used to open light and saved "light" for every visitor, chosen or not. That is cleared once, so
-    // they get the dark default too; a choice made with the switch after that is kept (theme/index.ts). This runs
+    // The site opened dark for a while and saved "dark" for every visitor, chosen or not. That is cleared once, so
+    // they get the light default too; a choice made with the switch after that is kept (theme/index.ts). This runs
     // after VitePress's own appearance script and before anything is drawn.
-    ["script", {}, `(()=>{try{const k="${APPEARANCE_KEY}",m=k+"-dark-default";if(!localStorage.getItem(m)){localStorage.setItem(m,"1");if(localStorage.getItem(k)==="light"){localStorage.removeItem(k);document.documentElement.classList.add("dark")}}}catch{}})()`],
+    ["script", {}, `(()=>{try{const k="${APPEARANCE_KEY}",m=k+"-light-default";if(!localStorage.getItem(m)){localStorage.setItem(m,"1");localStorage.removeItem(k+"-dark-default");localStorage.removeItem(k);document.documentElement.classList.remove("dark")}}catch{}})()`],
     ["link", { rel: "icon", type: "image/svg+xml", href: `${BASE}favicon.svg` }],
-    ["meta", { name: "theme-color", content: "#030303" }],
+    ["meta", { name: "theme-color", content: "#fafafa" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: TITLE }],
     // og:title, og:description and og:url are per page, from transformHead below.
