@@ -183,6 +183,11 @@ async function browserCheck() {
   const contexts = [];
   for (const scheme of ["light", "dark"]) {
     const context = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
+    // The site opens light whatever the system prefers, so each pass picks its mode the way a visitor's saved choice does.
+    await context.addInitScript((mode) => {
+      localStorage.setItem("vitepress-theme-appearance", mode);
+      localStorage.setItem("vitepress-theme-appearance-light-default", "1");
+    }, scheme);
     contexts.push(context);
     for (const path of pages) jobs.push({ context, scheme, path });
   }

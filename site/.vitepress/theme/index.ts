@@ -43,7 +43,7 @@ export default {
     app.component("MarkdownPreview", MarkdownPreview);
   },
   setup() {
-    // The site opens dark (config.ts). VitePress saves "auto" when someone picks what their system already
+    // The site opens light (config.ts). VitePress saves "auto" when someone picks what their system already
     // uses, which would lose that choice if the system changed, so the choice itself is saved instead.
     const { isDark } = useData();
     onMounted(() => {
