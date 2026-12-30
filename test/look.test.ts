@@ -256,7 +256,7 @@ const SINGLE_LOOKS: Look[] = LOOK_PROPS.flatMap((p) => Object.keys(LOOK_OPTIONS[
 
 describe("look line: text still fits", () => {
   const ALL = [...coreComponents];
-  const skip = new Set(["deck", "slide", "design"]);
+  const skip = new Set(["deck", "slide", "design", "infographic", "part"]);
   for (const look of [{ density: "airy", type: "editorial", shape: "round", mood: "bold" }, { density: "compact", type: "classic", shape: "sharp" }] as Look[]) {
     const line = `look ${Object.entries(look).map(([k, v]) => `${k}=${v}`).join(" ")}`;
     describe.each([240, 360, 600])(`${line} at %ipx`, (width) => {

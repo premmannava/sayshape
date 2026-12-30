@@ -3,7 +3,7 @@
 <!-- CATEGORIES:START (generated from src/components) -->
 | Category | Components |
 |---|---|
-| Layout | [`column`](#column), [`row`](#row), [`overlap`](#overlap), [`grid`](#grid), [`card`](#card), [`list`](#list), [`list-item`](#list-item), [`accordion`](#accordion), [`divider`](#divider), [`spacer`](#spacer), [`each`](#each), [`timeline`](#timeline), [`step`](#step), [`carousel`](#carousel), [`scroll`](#scroll), [`deck`](#deck), [`design`](#design), [`slide`](#slide) |
+| Layout | [`column`](#column), [`row`](#row), [`overlap`](#overlap), [`grid`](#grid), [`card`](#card), [`list`](#list), [`list-item`](#list-item), [`accordion`](#accordion), [`divider`](#divider), [`spacer`](#spacer), [`each`](#each), [`timeline`](#timeline), [`step`](#step), [`carousel`](#carousel), [`scroll`](#scroll), [`deck`](#deck), [`design`](#design), [`infographic`](#infographic), [`part`](#part), [`slide`](#slide) |
 | Content | [`text`](#text), [`image`](#image), [`code`](#code), [`badge`](#badge), [`avatar`](#avatar), [`callout`](#callout), [`icon`](#icon), [`tile`](#tile), [`qr`](#qr) |
 | Data | [`stat`](#stat), [`rating`](#rating), [`chart`](#chart), [`chart-line`](#chart-line), [`chart-rule`](#chart-rule), [`chart-band`](#chart-band), [`chart-note`](#chart-note), [`meter`](#meter), [`table`](#table), [`table-column`](#table-column), [`compare`](#compare), [`compare-row`](#compare-row), [`details`](#details), [`detail`](#detail), [`schedule`](#schedule), [`board`](#board), [`tree`](#tree), [`flow`](#flow) |
 | Input | [`button`](#button), [`link`](#link), [`check`](#check), [`switch`](#switch), [`radio`](#radio), [`select`](#select), [`date-picker`](#date-picker), [`stepper`](#stepper), [`slider`](#slider), [`input`](#input), [`segmented`](#segmented), [`menu`](#menu), [`menu-item`](#menu-item) |
@@ -1306,6 +1306,43 @@ A finished design at a real size, such as a business card, a poster, a social po
 
 ```
 design "Maya Chen" size=business-card subtitle="Head of Sales" brand="Northwind" details="maya@northwind.com; +1 602 555 0142; northwind.com"
+```
+
+### `infographic`
+
+One tall picture that explains a topic: a title, a picture and two to four parts, each drawn as steps, shares, a comparison, bars or a big number.
+
+| Prop | Type | Description |
+|---|---|---|
+| `"text"` | text, required | The title, short. |
+| `subtitle` | string | One line under the title. |
+| `picture` | string | The picture beside the title: house, person, bottle, cup, battery, tree, phone, heart, coin, bulb, apple, cherry, bean, ball, book, chat, globe, moon, sun, drop, cloud, bank, clock, shield, plant, rocket, car, robot, plane, graduation, meal, dumbbell, bag, calendar, briefcase, medkit, office, team, growth, document, server, factory, truck, target, or an icon's name. |
+| `mood` | `calm` / `bold` / `elegant` / `playful` | The lettering: calm (plain), bold (tall and loud), elegant (serif) or playful (rounded). |
+
+Children: `part`.
+
+```
+infographic "From cherry to cup" picture=cup subtitle="Five steps behind your coffee"
+  part "How it's made" kind=steps items="Grow | Trees fruit after 3 to 4 years | plant; Pick | Cherries turn red | basket"
+```
+
+### `part`
+
+One part of an infographic: its kind says how its items are drawn.
+
+| Prop | Type | Description |
+|---|---|---|
+| `"text"` | text, required | Its heading. For kind=number, what the number counts. |
+| `kind` | `steps` / `list` / `timeline` / `fill` / `split` / `count` / `bars` / `levels` / `compare` / `cycle` / `figures` / `map` / `number` | steps, list (no order), timeline, fill (a picture cut into shares), split (a bar cut into shares), count (3 of 10, or 5 to 1), bars, levels, compare, cycle, figures, map (countries) or number. |
+| `items` | string | The part's items, separated by semicolons, each one's fields by \|. |
+| `value` | string | kind=number: the figure, e.g. 7–9. kind=count: 3 of 10, or 5 to 1. |
+| `picture` | string | kind=fill, count and cycle: the picture's name; for a count like 5 to 1, two names separated by a semicolon. |
+| `levels` | string | kind=levels: the levels, top first, separated by semicolons. |
+| `axis` | string | kind=levels: labels along the bottom, evenly spaced, separated by semicolons. |
+| `note` | string | A line under the heading. |
+
+```
+part "Where the money goes" kind=fill picture=house items="Interest | 56% | Paid to the bank; Loan | 44% | What you borrowed"
 ```
 
 ### `slide`

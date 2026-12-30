@@ -127,9 +127,10 @@ export interface Theme {
    * an image address (from the page's own origin or imageHosts) drawn small in
    * each slide's bottom left corner; square draws slides without their rounded
    * frame, for pictures that fill a page. still is set by a deck with
-   * motion=none, never by a host.
+   * motion=none, never by a host. brand is the brand's colors as given, before
+   * they're moved to read as text: an infographic fills with the first two.
    */
-  deck?: { logo?: string; square?: boolean; still?: boolean };
+  deck?: { logo?: string; square?: boolean; still?: boolean; brand?: readonly string[] };
   /**
    * For slides: set on the theme inside a slide, never by
    * a host: how much larger than the screen's its type is. Elements with sizes

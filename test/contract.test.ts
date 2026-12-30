@@ -33,7 +33,7 @@ const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents, ...deviceCom
  */
 const SCENE_TYPES = new Set(sceneComponents.map((c) => c.type));
 /** Slides draw a slide, and everything on it, scaled to fit (childTransform), which the text check can't follow either. */
-const SLIDE_TYPES = new Set(["deck", "slide", "design"]);
+const SLIDE_TYPES = new Set(["deck", "slide", "design", "infographic", "part"]);
 /** A device draws its screen, and everything on it, scaled to fit (childTransform) too. */
 const DEVICE_TYPES = new Set(deviceComponents.map((c) => c.type));
 const registry = new Registry(ALL);

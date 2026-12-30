@@ -137,7 +137,7 @@ export function pageColors(theme: Theme): string[] {
 /** The colors the art is drawn in: the accent, and the chart colors nearest to and furthest from it. */
 export interface Art { main: string; near: string; far: string }
 
-function hueOf(color: string): number | null {
+export function hueOf(color: string): number | null {
   const p = parseColor(color);
   if (!p) return null;
   const [r, g, b] = p, max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;

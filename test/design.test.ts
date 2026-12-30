@@ -155,7 +155,7 @@ describe("how a model learns to write a design", () => {
     expect(languageMap(core)).not.toMatch(/^- design:/m);
     const map = languageMap(core, { design: true });
     expect(map).toMatch(/^- design: .*poster.*menu/m);
-    expect(map.length - languageMap(core).length).toBeLessThan(170);
+    expect(map.length - languageMap(core).length).toBeLessThan(210);
     expect(assembleGuide(core, ["design"]).problems[0]!.message).toContain("doesn't draw finished designs");
   });
   it("asked for alone, by either name, is only the design guide", () => {

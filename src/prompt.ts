@@ -28,6 +28,7 @@ import { reportGuide } from "./presets/report";
 import { lookGuide } from "./look";
 import { BACKDROP_OPTIONS, PALETTE_OPTIONS } from "./palettes";
 import { designSyntax } from "./components/design/guide";
+import { infographicSyntax } from "./components/infographic/guide";
 import { FORMAT_NAMES } from "./components/card-format";
 import { assembleGuide } from "./capabilities";
 
@@ -161,7 +162,7 @@ export function scaleGuide(mode: "full" | "compact"): string {
 }
 
 /** What the guide says about pieces made to be looked at (GuideOptions.design). */
-export function designGuide(_mode: "full" | "compact" = "compact"): string {
+export function designGuide(mode: "full" | "compact" = "compact"): string {
   const names = (o: object) => Object.keys(o).join("|");
   const lines = [
     `look also takes palette=${names(PALETTE_OPTIONS)}, a color set, and backdrop=${names(BACKDROP_OPTIONS)}, a gradient behind the whole page. Only for a menu, poster, invitation, card, landing page or when asked; never on a working screen.`,
@@ -169,7 +170,7 @@ export function designGuide(_mode: "full" | "compact" = "compact"): string {
     `card format=${FORMAT_NAMES.join("|")} keeps that shape; also on an image with elements over it. A spacer inside pushes what follows to the bottom.`,
     `qr "https://…" label="Scan for our menu": only an address they gave.`,
   ];
-  return `${designSyntax()}
+  return `${designSyntax()}${mode === "full" ? `\n\n${infographicSyntax()}` : ""}
 
 PIECES OF YOUR OWN (optional, when no design size fits)\n${lines.map((l) => `- ${l}`).join("\n")}`;
 }

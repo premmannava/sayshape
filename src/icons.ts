@@ -335,7 +335,7 @@ export function nearestIcon(name: string): CanonicalIconName | null {
   return ICON_NAMES.find((i) => i.replace(/-/g, "") === n || i.startsWith(n) || n.startsWith(i.replace(/-.*/, ""))) ?? null;
 }
 
-type Shape =
+export type Shape =
   | { k: "path"; ops: Array<[string, number[]]> }
   | { k: "circle"; cx: number; cy: number; r: number }
   | { k: "arc"; cx: number; cy: number; r: number; from: number; to: number }
@@ -344,7 +344,7 @@ type Shape =
 
 const parsed = new Map<string, Shape[]>();
 
-function parseShape(src: string): Shape {
+export function parseShape(src: string): Shape {
   const tokens = src.match(/[A-Za-z]|-?\d*\.?\d+/g) ?? [];
   const first = tokens[0] ?? "";
   const nums = (from: number) => tokens.slice(from).map(Number);
@@ -367,7 +367,7 @@ function shapesOf(name: IconName): Shape[] {
   return s;
 }
 
-function tracePath(g: CanvasRenderingContext2D, ops: Array<[string, number[]]>): void {
+export function tracePath(g: CanvasRenderingContext2D, ops: Array<[string, number[]]>): void {
   let x = 0, y = 0;
   g.beginPath();
   for (const [c, a] of ops) {
