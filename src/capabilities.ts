@@ -22,12 +22,13 @@ import {
   COMMENTARY, DATA_AS_TEXT, elementGuide, elementIndex, guideSections, languageGuide, WORKED_EXAMPLES,
   type GuideOptions, type GuideSection, type WorkedExampleName,
 } from "./prompt";
+import { designSyntax } from "./components/design/guide";
 import { reportSyntax } from "./presets/report";
 import { ALWAYS_EXPOSED, resolveProfile } from "./profiles";
 import type { Registry } from "./registry";
 
 /** What has to be on for a capability to be offered. */
-type Requirement = "presets" | "scenes" | "behavior" | "look" | "motion" | "pictures";
+type Requirement = "presets" | "scenes" | "behavior" | "look" | "motion" | "pictures" | "design";
 
 export interface CapabilityDef {
   name: string;
@@ -57,6 +58,7 @@ export interface CapabilityDef {
  */
 export const CAPABILITIES: readonly CapabilityDef[] = [
   { name: "report", requires: "presets", instead: ["data", "lists"], when: "figures, charts and a table over one list, with filters, and nothing else on screen reads those filters" },
+  { name: "design", requires: "design", elements: ["design", "qr"], instead: ["layout", "content"], when: "one finished piece to look at, print or share: a business card, poster, social post, invitation, menu with prices, certificate or event ticket" },
   { name: "lists", elements: ["each"], fullSections: ["data"], examples: ["orders", "todo", "shopping"], when: "lists and records in state: repeat with each; filter, sort, group and total them" },
   { name: "calculations", elements: ["stat", "stepper", "slider"], examples: ["calculator"], when: "values worked out from other values with derive, updating as people change inputs" },
   { name: "forms", categories: ["input"], except: ["link", "menu", "menu-item"], examples: ["signup", "form"], when: "fields, choices and buttons people fill in: required=, error= and disabled= checks, and emit: to send it" },
@@ -138,6 +140,7 @@ const WHY_OFF: Record<Requirement, string> = {
   look: "this app's theme decides the style",
   motion: "this app doesn't play entrance motion",
   pictures: "this app shows images as plain pictures",
+  design: "this app doesn't draw finished designs",
 };
 
 /** The capabilities this registry and these options offer. */
@@ -151,7 +154,8 @@ export function capabilityElements(registry: Registry, name: string): string[] {
   if (!def) return [];
   const scene = new Set(sceneElements(registry));
   const own = new Set([...(def.elements ?? []), ...(def.details ?? []), ...(def.name === "scenes" ? scene : [])]);
-  return registry.all().filter((c) => !c.optIn)
+  // An opt-in element is in no category's capability, only in one that names it.
+  return registry.all().filter((c) => !c.optIn || own.has(c.type))
     .filter((c) => own.has(c.type) || (!!def.categories?.includes(c.category) && !scene.has(c.type) && !def.except?.includes(c.type)))
     .map((c) => c.type);
 }
@@ -187,6 +191,14 @@ function buildSections(registry: Registry, caps: readonly CapabilityDef[], named
     };
   }
 
+  if (caps.length === 1 && has("design") && !named.length) {
+    // A design alone is one line with its words in it: nothing else of the language is needed to write it.
+    return {
+      sections: [{ name: "intro", text: "You draw finished designs in SayShape. Output only SayShape: no prose, no code fences." }, { name: "design", text: designSyntax() }, ...notes],
+      exposed: ["grid", "design"].filter((t) => registry.has(t)),
+    };
+  }
+
   const wanted = new Set<string>(BASE_ELEMENTS.filter((t) => registry.has(t)));
   for (const c of caps) capabilityElements(registry, c.name).forEach((t) => wanted.add(t));
   named.forEach((t) => wanted.add(t));
@@ -208,6 +220,8 @@ function buildSections(registry: Registry, caps: readonly CapabilityDef[], named
     look: !!opts.look && has("look"),
     motion: !!opts.motion && has("motion"),
     pictures: !!opts.pictures && has("pictures"),
+    // An opt-in element asked for by name (qr) is shown as well.
+    design: !!opts.design && (has("design") || named.some((t) => !!registry.get(t)?.optIn)),
   };
   const compact = guideSections(registry, base);
   const swaps = new Set(caps.flatMap((c) => c.fullSections ?? []));
@@ -251,7 +265,7 @@ export function assembleGuide(registry: Registry, topics: readonly string[], opt
   const { capabilities: _ignored, ...rest } = opts;
   const offered = availableCapabilities(registry, rest);
   const allNames = CAPABILITIES.map((c) => c.name);
-  const elements = registry.all().filter((c) => !c.optIn).map((c) => c.type);
+  const elements = registry.all().filter((c) => !c.optIn || rest.design).map((c) => c.type);
   const caps = new Set<string>();
   const named = new Set<string>();
   const problems: TopicProblem[] = [];

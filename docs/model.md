@@ -189,7 +189,7 @@ The MCP server never turns these three on in its quick start or guide, so each c
 
 `scale: true` (`GuideOptions.scale`) adds a short SIZE section to the guide, full or compact, about `scale=lg|xl|full`, `bars=thin|thick` ([Larger charts and text](language.md#larger-charts-and-text)) and a row's `split=1:2`; off (default), the guide is exactly what it was.
 
-`design: true` (`GuideOptions.design`) adds a short DESIGN section about pieces made to be looked at: color sets, page gradients, faded photos, fixed shapes and QR codes ([Pieces to look at](language.md#pieces-to-look-at-color-sets-backdrops-shapes-and-qr-codes)); off (default), the guide is exactly what it was.
+`design: true` (`GuideOptions.design`) teaches the `design` element (business cards, posters, social posts, invitations, menus, certificates and tickets) and turns on the `design` capability. It also covers pieces built by hand: color sets, page gradients, faded photos, fixed shapes and QR codes ([Pieces to look at](language.md#pieces-to-look-at-color-sets-backdrops-shapes-and-qr-codes)); off (default), the guide is exactly what it was.
 
 ### Data answers with the report preset (opt-in)
 

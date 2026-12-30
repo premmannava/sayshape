@@ -43,6 +43,7 @@ import { Registry } from "../../src/registry";
 import { coreComponents } from "../../src/components";
 import { sceneComponents, reviewScenes } from "../../src/components/scene";
 import type { ComponentDef } from "../../src/component";
+import { designSyntax } from "../../src/components/design/guide";
 import { elementGuide, elementIndex, guideSections, languageGuide, motionGuide, picturesGuide, pickList, PICKS_HEADING, PICKS_HEADING_SHORT } from "../../src/prompt";
 import { lookGuide } from "../../src/look";
 import { assembleGuide, availableCapabilities, FULL_GUIDE_TOPIC, languageMap, problemsText } from "../../src/capabilities";
@@ -147,6 +148,7 @@ function adaptiveOptions(textOnly: boolean, fileMode: boolean): GuideOptions {
     look: own,
     motion: own,
     pictures: own,
+    design: own,
     ...(layoutFirstOn ? { layoutFirst: true } : {}),
   };
 }
@@ -243,7 +245,7 @@ function topics(withData: boolean, withMcp = false, textOnly = false, fileMode =
     examples: sectionText("full", "example"),
     // On demand only, from the same generators as the guide's optional sections: the quick start and the
     // default guide never carry them, so a call costs no more input tokens unless a model asks.
-    ...(ownEngine(textOnly, fileMode) ? { look: lookGuide("full"), motion: motionGuide("full"), pictures: picturesGuide("full") } : {}),
+    ...(ownEngine(textOnly, fileMode) ? { look: lookGuide("full"), motion: motionGuide("full"), pictures: picturesGuide("full"), design: designSyntax() } : {}),
     chat: CHAT_NOTES.split("\n").slice(1).map((line) => (line === CHAT_EMIT ? emitLine : line)).join("\n"),
     ...(withData ? { database: DATA_NOTES } : {}),
     ...(withMcp ? { datasets: MCP_NOTES } : {}),
@@ -293,7 +295,7 @@ function extraTopics(withData: boolean, withMcp = false, textOnly = false, fileM
   return Object.fromEntries(Object.entries(topics(withData, withMcp, textOnly, fileMode, pressesSaved)).filter(([n]) => !caps.has(n) && !CAPABILITY_TOPICS.has(n)));
 }
 /** Old topic names that are capabilities now, so they're asked for through the assembler even where a host has them off. */
-const CAPABILITY_TOPICS = new Set(["actions", "lists", "behavior", "look", "motion", "pictures"]);
+const CAPABILITY_TOPICS = new Set(["actions", "lists", "behavior", "look", "motion", "pictures", "design"]);
 
 /** The one line in a chat about emit:, for every client, as in the quick start. */
 function emitLine(textOnly: boolean, pressesSaved: boolean): string {
@@ -782,7 +784,7 @@ export function createServer(opts: ServerOptions): McpServer {
           : "so when the spec has nothing to fix the result gives a small web page that draws it, to publish or save for the person. ") +
         "Specs can't run code or choose colors. "
       : "Shows an interactive interface inside the conversation, drawn by the SayShape engine from a spec: " +
-        "suited to charts, tables, dashboards, stat cards, forms, calculators and trackers. Specs can't run code or choose colors. ") +
+        "suited to charts, tables, dashboards, stat cards, forms, calculators and trackers, and to finished designs (posters, menus, invitations, business cards). Specs can't run code or choose colors. ") +
     "The result lists lines the parser skipped, with the docs for those elements, so you can fix them." +
     (data ? " To show rows from the database, pass data={\"name\": \"d1\"} with a dataset id from query_data and use that name in the spec (items=name)." : "") +
     (mcpResults ? " For imported MCP results, call list_datasets then pass the selected id in data. The model never needs the full rows." : "") +

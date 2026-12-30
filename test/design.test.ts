@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
+import { DESIGN_EXAMPLES, designSyntax } from "../src/components/design/guide";
+import { assembleGuide, languageMap } from "../src/capabilities";
 import { walkBoxes } from "../src/layout";
+import { languageGuide } from "../src/prompt";
+import { Registry } from "../src/registry";
 import type { Box } from "../src/types";
 import { render } from "./teal";
 
@@ -129,5 +133,49 @@ describe("the typeface of a design's large words", () => {
       expect(ui.text().join(" ")).toContain("Grand opening");
       ui.destroy();
     }
+  });
+});
+
+describe("how a model learns to write a design", () => {
+  const core = new Registry([...coreComponents]), def = core.get("design")!;
+  it("explains every prop and every choice the element has, and its examples draw with nothing to fix", () => {
+    const text = designSyntax();
+    for (const [name, prop] of Object.entries(def.props)) {
+      expect(text, name).toContain(`${name}=`);
+      for (const v of prop.values ?? []) expect(text, `${name}=${v}`).toMatch(new RegExp(`\\b${v}\\b`));
+    }
+    for (const spec of DESIGN_EXAMPLES) {
+      const ui = on(spec);
+      expect(ui.diagnostics).toEqual([]);
+      expect(ui.warnings).toEqual([]);
+      ui.destroy();
+    }
+  });
+  it("is one line in the map, and only where the app offers designs", () => {
+    expect(languageMap(core)).not.toMatch(/^- design:/m);
+    const map = languageMap(core, { design: true });
+    expect(map).toMatch(/^- design: .*poster.*menu/m);
+    expect(map.length - languageMap(core).length).toBeLessThan(170);
+    expect(assembleGuide(core, ["design"]).problems[0]!.message).toContain("doesn't draw finished designs");
+  });
+  it("asked for alone, by either name, is only the design guide", () => {
+    for (const asked of ["design", "designs", "Design"]) {
+      const g = assembleGuide(core, [asked], { design: true });
+      expect(g.problems).toEqual([]);
+      expect(g.sections.map((s) => s.name)).toEqual(["intro", "design"]);
+      expect(g.text.length).toBeLessThan(3600);
+    }
+  });
+  it("comes along with other capabilities, and brings a QR code by name", () => {
+    const g = assembleGuide(core, ["design", "forms"], { design: true });
+    expect(g.exposed).toEqual(expect.arrayContaining(["design", "qr", "input"]));
+    expect(g.text).toContain("DESIGN: one line draws");
+    const qr = assembleGuide(core, ["qr"], { design: true });
+    expect(qr.elements).toEqual(["qr"]);
+    expect(qr.text).toContain("qr \"");
+  });
+  it("adds nothing to a guide that doesn't ask", () => {
+    expect(languageGuide(core)).not.toContain("DESIGN");
+    expect(assembleGuide(core, ["forms"], { design: true }).text).toBe(assembleGuide(core, ["forms"]).text);
   });
 });

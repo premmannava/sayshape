@@ -27,6 +27,7 @@ import { Registry } from "./registry";
 import { reportGuide } from "./presets/report";
 import { lookGuide } from "./look";
 import { BACKDROP_OPTIONS, PALETTE_OPTIONS } from "./palettes";
+import { designSyntax } from "./components/design/guide";
 import { FORMAT_NAMES } from "./components/card-format";
 import { assembleGuide } from "./capabilities";
 
@@ -121,9 +122,10 @@ export interface GuideOptions {
    */
   scale?: boolean;
   /**
-   * Opt-in: a short DESIGN section about the choices for pieces people look at
-   * (a menu, a poster, a card, an invitation): look palette= and backdrop=,
-   * image wash=, card format= and the qr element. Off (default), the guide is
+   * Opt-in: how to write finished pieces people look at (a business card, a poster,
+   * a menu, an invitation) with the design element, and the choices for pieces built
+   * by hand: look palette= and backdrop=, image wash=, card format= and qr. Turns on
+   * the "design" capability too. Off (default), the guide is
    * exactly what it was; the parser accepts them either way.
    */
   design?: boolean;
@@ -167,7 +169,9 @@ export function designGuide(_mode: "full" | "compact" = "compact"): string {
     `card format=${FORMAT_NAMES.join("|")} keeps that shape; also on an image with elements over it. A spacer inside pushes what follows to the bottom.`,
     `qr "https://…" label="Scan for our menu": only an address they gave.`,
   ];
-  return `DESIGN (optional)\n${lines.map((l) => `- ${l}`).join("\n")}`;
+  return `${designSyntax()}
+
+PIECES OF YOUR OWN (optional, when no design size fits)\n${lines.map((l) => `- ${l}`).join("\n")}`;
 }
 
 /** What the guide says about entrance motion (GuideOptions.motion), from MOTION_PROPS. */
