@@ -173,7 +173,7 @@ export function menuList(w: Words, entries: readonly MenuEntry[], area: Rect, on
   }
   const { s, width, note, laid, breaks } = set;
   // Items spread to fill the page, up to a point: a short menu isn't left with its foot empty.
-  const each = breaks.slice(1).map((to, c) => to - breaks[c]! - 1), spare = Math.max(0, area.h - set.h), more = Math.min(s * (set.cols === 1 ? 1.5 : 0.85), spare / Math.max(1, ...each));
+  const each = breaks.slice(1).map((to, c) => to - breaks[c]! - 1), spare = Math.max(0, area.h - set.h), more = Math.min(s * (set.cols === 1 ? 1.5 : 1.3), spare / Math.max(1, ...each));
   let missed = 0;
   for (let c = 0; c < breaks.length - 1; c++) {
     const x = area.x + c * (width + gutter);

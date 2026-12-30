@@ -195,8 +195,13 @@ export interface PaintContext {
    * canvas narrower than PHONE_WIDTH it grows the region around its middle to
    * reach, trimmed where it would cover a neighbour's drawn box, while the focus
    * ring and handlers keep the box as drawn. Wider, the region is the box.
+   *
+   * `ground` is for the area under everything on a page people swipe through (a
+   * deck's slide): a sideways swipe that starts on an element over it, one with
+   * no drag of its own, reaches it, and after a press on it keys go to it,
+   * though it's no Tab stop.
    */
-  addHit(box: Box, opts?: { detail?: unknown; focusable?: boolean; drags?: boolean; claimsSwipe?: boolean; reach?: number; ringRadius?: number }): void;
+  addHit(box: Box, opts?: { detail?: unknown; focusable?: boolean; drags?: boolean; claimsSwipe?: boolean; ground?: boolean; reach?: number; ringRadius?: number }): void;
   hover: HitTarget | null;
   /** Pointer position in canvas CSS pixels, or null when outside. */
   pointer: { x: number; y: number } | null;
@@ -356,6 +361,8 @@ export interface DragContext extends PressContext {
   y: number;
   /** start on press, move while held, end on release (or when the browser cancels). */
   phase: "start" | "move" | "end";
+  /** Whether it's a finger, which never hovers. */
+  touch?: boolean;
   /** On the end phase: the browser took the gesture over (a page scroll), so it wasn't a release. Put things back. */
   cancelled?: boolean;
 }

@@ -14,7 +14,7 @@ import { drawIcon } from "../../icons";
 import type { Box, SayShapeNode } from "../../types";
 import { fillTint, onProp, partBox, runOn } from "../util";
 import { lookFor, MOODS, type Look } from "../design/looks";
-import { backOf, fadeOf, placeOf, pushOf, TALL_BELOW } from "./slide";
+import { backOf, controlOf, fadeOf, placeOf, pushOf, TALL_BELOW } from "./slide";
 import { GLASS_BLUR } from "../../glass";
 import { colorAt } from "../../glass-panel";
 import { isForcedColors } from "../../scrim";
@@ -35,12 +35,14 @@ const lastOf = new WeakMap<SayShapeNode, { page: number; node: SayShapeNode }>()
 const swipeFrom = new WeakMap<SayShapeNode, number>();
 /** How far sideways counts as a swipe to the next or previous slide, in pixels. */
 export const SWIPE_DISTANCE = 48;
+/** Less than this is a tap. */
+const TAP_DISTANCE = 10;
 const TRANSITIONS = ["push", "fade", "none"] as const;
 const MOTIONS = ["auto", "none"] as const;
 /** How long a slide takes to fade in, in milliseconds. */
 const FADE_MS = 260;
 /** The control on the slide: its height, its dots, and how long it takes to come and go. */
-const CONTROL_SIZE = 34, DOT = 6, CONTROLS_MS = 160;
+const DOT = 6, CONTROLS_MS = 160;
 
 const dataOf = (b: Box): DeckData | undefined => b.data as DeckData | undefined;
 
@@ -166,7 +168,7 @@ deck bind=page
         ctx.g.fill();
       } else lastOf.set(box.node, { page: d.page, node: shown.node });
       // Under everything on the slide: a sideways swipe or drag over it moves between slides.
-      if (d.count > 1) ctx.addHit(partBox(box, shown.x, shown.y, shown.w, shown.h), { detail: "swipe", focusable: false });
+      if (d.count > 1) ctx.addHit(partBox(box, shown.x, shown.y, shown.w, shown.h), { detail: "swipe", focusable: false, ground: true });
     }
   },
   // Over the slide: the control for moving between slides, seen only while someone is at the deck.
@@ -178,8 +180,8 @@ deck bind=page
     const at = ctx.pointer;
     const over = !!at && at.x >= shown.x && at.x <= shown.x + shown.w && at.y >= shown.y && at.y <= shown.y + shown.h;
     const keyed = ["prev", "next", ...d.titles.map((_, i) => `slide:${i}`)].some((part) => ctx.isFocused(box.node, part));
-    const seen = ctx.tween(box.node, "controls", over || keyed ? 1 : 0, CONTROLS_MS);
-    const size = Math.min(CONTROL_SIZE, shown.h / 6), y = shown.y + shown.h - size - Math.max(4, shown.h * 0.018);
+    const seen = ctx.tween(box.node, "controls", over || keyed || ctx.view(box.node).controls ? 1 : 0, CONTROLS_MS);
+    const { size, bottom } = controlOf(shown.h), y = shown.y + shown.h - size - bottom;
     // Dark glass on a light slide and on a cover alike, so it reads on whatever it's over.
     const dark = isDarkTheme(theme), forced = isForcedColors(theme), solid = forced || !!ctx.reducedTransparency;
     const glass = dark ? c.surface : c.ink, mark = dark ? c.ink : c.raised;
@@ -247,6 +249,8 @@ deck bind=page
     swipeFrom.delete(node);
     if (from === undefined || ctx.cancelled) return;
     const moved = ctx.x - from;
+    // A finger can't hover: its tap shows the control for moving between slides, and another puts it away.
+    if (ctx.touch && Math.abs(moved) < TAP_DISTANCE) { const v = ctx.view(node); v.controls = v.controls ? 0 : 1; return; }
     if (Math.abs(moved) < SWIPE_DISTANCE) return;
     const page = pageOf(ctx.props(node).bound(), countOf.get(node) ?? 1);
     goTo(ctx, moved < 0 ? page + 1 : page - 1);

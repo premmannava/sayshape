@@ -199,7 +199,7 @@ export const waterfall: ChartKindDef = {
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillStyle = c.muted;
-        const outside = up ? oy + b.y - 9 : oy + b.y + b.h + 9;
+        const off = grown(9, ctx.theme), outside = up ? oy + b.y - off : oy + b.y + b.h + off;
         const inPlot = outside >= oy + d.plot.y + 4 && outside <= oy + d.plot.y + d.plot.h - 4;
         if (inPlot) g.fillText(bar.label, ox + b.x + b.w / 2, outside);
         g.restore();

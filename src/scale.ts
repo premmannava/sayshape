@@ -49,8 +49,11 @@ function remember(theme: Theme, key: string, make: () => Theme): Theme {
 /** The theme a scaled one was made from, or the theme itself. */
 export const plainTheme = (theme: Theme): Theme => plain.get(theme) ?? theme;
 
-/** A size the painter fixes for small figures on bars, grown as much as the chart's labels are (unchanged without scale=). */
-export const grown = (size: number, theme: Theme): number => { const usual = plainTheme(theme); return usual === theme ? size : Math.round((size * theme.text.caption) / usual.text.caption); };
+/** A size the painter fixes for small figures on bars, grown as much as the chart's labels are (unchanged without scale=), and to a slide's size on a slide. */
+export const grown = (size: number, theme: Theme): number => {
+  const usual = plainTheme(theme), k = (theme.zoom ?? 1) * (usual === theme ? 1 : theme.text.caption / usual.text.caption);
+  return k === 1 ? size : Math.round(size * k);
+};
 
 export function textTheme(theme: Theme, node: SayShapeNode): Theme {
   const scale = oneOf<Scale>(node.props.scale, SCALES);

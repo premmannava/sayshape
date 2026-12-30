@@ -1482,7 +1482,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
             g.save();
             g.font = ctx.font(600, grown(11, ctx.theme));
             let label = labelText(value, (text) => g.measureText(text).width < slotRoom);
-            const outside = up ? b.y - 9 : b.y + b.h + 9;
+            const off = grown(9, ctx.theme), outside = up ? b.y - off : b.y + b.h + off;
             const roomOutside = outside >= d.plot.y + 8 && outside <= d.plot.y + d.plot.h - 8;
             // Near the plot edge, place the value inside a tall bar instead
             // of dropping the label or letting it clip above the chart.

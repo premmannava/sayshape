@@ -193,6 +193,54 @@ describe("moving between slides", () => {
     ui.destroy();
   });
 
+  it("moves with the arrow keys after a click on the slide itself", () => {
+    const ui = on(three);
+    ui.click(300, 150);
+    ui.key("ArrowRight");
+    ui.key("ArrowRight");
+    expect(ui.state.page).toBe(2);
+    ui.key("ArrowLeft");
+    expect(ui.state.page).toBe(1);
+    ui.destroy();
+  });
+
+  it("moves with a swipe that starts on a chart, but not with a press or an up-and-down move on it", () => {
+    const ui = on(`state page=0 rows=[{m: "Jul", v: 3}, {m: "Aug", v: 5}]\ndeck bind=page\n  slide "One"\n    chart kind=bar items=rows x=m y=v\n  slide "Two"\n    text "b"`);
+    const c = ui.hits.find((h) => h.box.node.type === "chart")!.box, x = c.x + c.w / 2, y = c.y + c.h / 2;
+    ui.click(x, y);
+    expect(ui.state.page).toBe(0);
+    const drag = (toX: number, toY: number) => ["pointermove", "pointerdown", "pointermove", "pointermove", "pointerup"].forEach((type, i) => {
+      const f = [0, 0, 0.5, 1, 1][i]!;
+      ui.canvas.dispatch(type, { clientX: x + (toX - x) * f, clientY: y + (toY - y) * f, pointerId: 1, pointerType: "mouse", button: 0 });
+    });
+    drag(x - 10, y + 90);
+    expect(ui.state.page).toBe(0);
+    drag(60, y);
+    expect(ui.state.page).toBe(1);
+    ui.destroy();
+  });
+
+  it("shows its control after a finger's tap, and puts it away with the next", () => {
+    const ui = on(three), shown = () => ui.sayshape.viewState(ui.find({ type: "deck" }).node.id)?.controls ?? 0;
+    ui.click(300, 150, { touch: true });
+    expect(shown()).toBe(1);
+    ui.click(300, 150, { touch: true });
+    expect(shown()).toBe(0);
+    ui.click(300, 150);
+    expect(shown()).toBe(0);
+    ui.destroy();
+  });
+
+  it("keeps an opening slide's words clear of the control over its bottom", () => {
+    for (const width of [340, 460, 600]) {
+      const ui = on(`state page=0\ndeck bind=page\n  slide "Q3 business review" layout=title subtitle="Results and next steps"\n  slide "Two"\n    text "b"`, width);
+      const box = slideBox(ui), d = box.data as { scale: number; subtitle: { top: number; lineHeight: number; lines: string[] } };
+      const words = (d.subtitle.top + d.subtitle.lineHeight * d.subtitle.lines.length) * d.scale;
+      expect(words).toBeLessThanOrEqual(box.h - 34 - Math.max(4, box.h * 0.018));
+      ui.destroy();
+    }
+  });
+
   it("names the current slide and where it is to screen readers", () => {
     const ui = on(three);
     ui.set("page", 1);
