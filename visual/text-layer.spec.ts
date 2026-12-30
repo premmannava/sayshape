@@ -150,7 +150,8 @@ test("a light, a dark and a forced-colors page all show the highlight", async ({
     const row = await box(page, "Keyboard");
     const stock = await box(page, "41");
     await drag(page, row, stock);
-    expect(await selection(page)).toBe("Keyboard$7941");
+    // The browser puts line breaks of its own between a row's cells; what copying gives is tested above.
+    expect((await selection(page)).replace(/\s+/g, "")).toBe("Keyboard$7941");
     // The page's own ::selection rule for the layer is in force: it isn't the browser's default for transparent text.
     const bg = await page.evaluate((sel) => {
       const el = document.querySelector<HTMLElement>(`${sel} > div`)!;
