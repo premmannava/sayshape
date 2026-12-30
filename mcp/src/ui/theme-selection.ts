@@ -1,4 +1,5 @@
 import { DEFAULT_PRESET, PRESETS, resolveTheme, type PresetId, type Scheme } from "../../../playground/appearance/presets";
+import { colorList } from "../../../playground/appearance/color";
 import { extendTheme, type Theme } from "../../../src/theme";
 import { hostTheme, type ReadVar } from "./host-theme";
 
@@ -100,7 +101,8 @@ export function isPresetId(value: unknown): value is PresetId {
  * send an accent.
  */
 export function themeForPreset(preset: PresetId, scheme: Scheme, read?: ReadVar, colors?: readonly string[]): Theme {
-  const theme = resolveTheme(preset, scheme, colors ?? null).theme;
+  const resolved = resolveTheme(preset, scheme, colors ?? null).theme, given = colorList(colors ?? []);
+  const theme: Theme = given.length ? { ...resolved, deck: { ...resolved.deck, brand: given.slice(0, 2) } } : resolved;
   return read ? hostTheme(theme, read) : theme;
 }
 

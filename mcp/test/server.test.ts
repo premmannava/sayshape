@@ -87,9 +87,9 @@ describe("SayShape MCP server", () => {
     // About half is the picks list, which is what lets a model choose kind=bullet or details unprompted.
     // (5,350 until range, map, has, is, contains, starts and ends joined the function names it lists: +46,
     // then 5,550 for the one line that teaches map(range(…)): +125, so models build rows from a formula.)
-    expect(quickStart().length).toBeLessThan(5_550);
+    expect(quickStart().length).toBeLessThan(5_570);
     // The longest, with data and MCP tools, too.
-    expect(quickStart(true, true).length).toBeLessThan(5_550);
+    expect(quickStart(true, true).length).toBeLessThan(5_570);
     expect(show.description).toMatch(/PICK BY WHAT YOU'RE SHOWING[\s\S]*against their targets[^\n]*: chart kind=bullet target=goal/);
     expect(guideText().length).toBeGreaterThan(20_000);
   });

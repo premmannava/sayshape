@@ -524,7 +524,11 @@ async function saveImage(): Promise<void> {
   if (showsDeck()) { await saveDeck(); return; }
   let blob = "";
   try {
-    const picture = await sayshape.picture({ pixelRatio: 2 });
+    // An infographic or a design is saved by itself, to its edges and always large, whatever the chat's width.
+    const alone = showsOnly();
+    const picture = await sayshape.picture(alone
+      ? { pixelRatio: 3, width: PIECE_FILE_WIDTH, widen: false, frame: (b) => b.node.type === alone, ...(face ? { theme: { ...face, deck: { ...face.deck, square: true } } } : {}) }
+      : { pixelRatio: 2 });
     blob = picture.toDataURL("image/png").split(",")[1] ?? "";
   } catch {
     blob = "";
@@ -538,6 +542,14 @@ async function saveImage(): Promise<void> {
   } catch {
     sayshape.notify("Couldn't save the image");
   }
+}
+
+/** The width an infographic or a design is drawn at for a file: the widest on screen plus the view's padding. */
+const PIECE_FILE_WIDTH = 700;
+/** "infographic" or "design" when the interface showing is one of them and nothing else on screen. */
+function showsOnly(): string | undefined {
+  const top = (sayshape?.spec ?? "").split("\n").filter((l) => /^\S/.test(l) && !/^(#|state\b|derive\b|look\b)/.test(l));
+  return top.length === 1 ? /^(infographic|design)\b/.exec(top[0]!)?.[1] : undefined;
 }
 
 /** Whether the interface showing is a slide deck, which saves as a file of slides, not one image. */

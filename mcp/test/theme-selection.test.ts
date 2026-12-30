@@ -260,7 +260,9 @@ chart "Sales" kind=bar items=sales x=m y=a,b,c,d,e,f
       const read = hostReader({ "--color-background-primary": "#faf9f5", "--font-sans": "Georgia, serif", "--border-radius-md": "12px" });
       const plain = themeForPreset("teal", "light", read);
       const branded = themeForPreset("teal", "light", read, LIST);
-      expect({ ...branded, colors: undefined }).toEqual({ ...plain, colors: undefined });
+      // The first two go along as given too, for an infographic's fills.
+      expect(branded.deck?.brand).toHaveLength(2);
+      expect({ ...branded, colors: undefined, deck: undefined }).toEqual({ ...plain, colors: undefined, deck: undefined });
       expect(branded.colors.surface).toBe("#faf9f5");
       expect(branded.colors.ink).toBe(plain.colors.ink);
     });

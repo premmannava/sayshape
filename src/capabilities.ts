@@ -23,6 +23,7 @@ import {
   type GuideOptions, type GuideSection, type WorkedExampleName,
 } from "./prompt";
 import { designSyntax } from "./components/design/guide";
+import { infographicSyntax } from "./components/infographic/guide";
 import { reportSyntax } from "./presets/report";
 import { ALWAYS_EXPOSED, resolveProfile } from "./profiles";
 import type { Registry } from "./registry";
@@ -59,6 +60,7 @@ export interface CapabilityDef {
 export const CAPABILITIES: readonly CapabilityDef[] = [
   { name: "report", requires: "presets", instead: ["data", "lists"], when: "figures, charts and a table over one list, with filters, and nothing else on screen reads those filters" },
   { name: "design", requires: "design", elements: ["design", "qr"], instead: ["layout", "content"], when: "one finished piece to look at, print or share: a business card, poster, social post, invitation, menu with prices, certificate or event ticket" },
+  { name: "infographic", requires: "design", elements: ["infographic", "part"], instead: ["layout", "content"], when: "a tall picture explaining a topic" },
   { name: "lists", elements: ["each"], fullSections: ["data"], examples: ["orders", "todo", "shopping"], when: "lists and records in state: repeat with each; filter, sort, group and total them" },
   { name: "calculations", elements: ["stat", "stepper", "slider"], examples: ["calculator"], when: "values worked out from other values with derive, updating as people change inputs" },
   { name: "forms", categories: ["input"], except: ["link", "menu", "menu-item"], examples: ["signup", "form"], when: "fields, choices and buttons people fill in: required=, error= and disabled= checks, and emit: to send it" },
@@ -199,6 +201,14 @@ function buildSections(registry: Registry, caps: readonly CapabilityDef[], named
     };
   }
 
+  if (caps.length === 1 && has("infographic") && !named.length) {
+    // An infographic alone, the same way.
+    return {
+      sections: [{ name: "intro", text: "You draw infographics in SayShape. Output only SayShape: no prose, no code fences." }, { name: "infographic", text: infographicSyntax() }, ...notes],
+      exposed: ["infographic", "part"].filter((t) => registry.has(t)),
+    };
+  }
+
   const wanted = new Set<string>(BASE_ELEMENTS.filter((t) => registry.has(t)));
   for (const c of caps) capabilityElements(registry, c.name).forEach((t) => wanted.add(t));
   named.forEach((t) => wanted.add(t));
@@ -221,14 +231,18 @@ function buildSections(registry: Registry, caps: readonly CapabilityDef[], named
     motion: !!opts.motion && has("motion"),
     pictures: !!opts.pictures && has("pictures"),
     // An opt-in element asked for by name (qr) is shown as well.
-    design: !!opts.design && (has("design") || named.some((t) => !!registry.get(t)?.optIn)),
+    design: !!opts.design && (has("design") || has("infographic") || named.some((t) => !!registry.get(t)?.optIn)),
   };
   const compact = guideSections(registry, base);
   const swaps = new Set(caps.flatMap((c) => c.fullSections ?? []));
   const full = swaps.size ? guideSections(registry, { ...base, mode: "full" }) : [];
   // Without lists in the guide, the expressions section's line on list functions has nothing to work on.
   const lists = profile.types.includes("each") || profile.types.some((t) => registry.get(t)?.category === "data");
-  const sections = compact.map((s) => (swaps.has(s.name) ? full.find((f) => f.name === s.name) ?? s : s))
+  // An infographic beside other capabilities brings its own section, and not the designs'.
+  const pictured = has("infographic") || named.some((t) => t === "infographic" || t === "part");
+  const designs = has("design") || named.some((t) => t !== "infographic" && t !== "part" && !!registry.get(t)?.optIn);
+  const chosen = !pictured ? compact : [...compact.filter((s) => s.name !== "design" || designs), { name: "infographic", text: infographicSyntax() }];
+  const sections = chosen.map((s) => (swaps.has(s.name) ? full.find((f) => f.name === s.name) ?? s : s))
     .map((s) => (s.name === "expressions" && !lists ? { ...s, text: s.text.replace(/\n- On lists: [^\n]*/, "") } : s));
 
   // Full docs, example included, for what was asked for by name and what a capability details.

@@ -317,7 +317,7 @@ export const design: ComponentDef = {
     const full = coverSource(over);
     g.save();
     g.transform(s, 0, 0, s, box.x * (1 - s), box.y * (1 - s));
-    const radius = d.size.radius, path = () => d.tear ? ticketPath(g, box.x, box.y, d.w, d.h, radius, d.tear) : ctx.roundRect(box.x, box.y, d.w, d.h, radius);
+    const radius = theme.deck?.square ? 0 : d.size.radius, path = () => d.tear ? ticketPath(g, box.x, box.y, d.w, d.h, radius, d.tear) : ctx.roundRect(box.x, box.y, d.w, d.h, radius);
     // Lying on the page: a soft shadow under it, then a hairline.
     path();
     g.save();

@@ -123,7 +123,7 @@ describe("the advertised tool surface", () => {
     expect(d).toMatch(/call sayshape_docs once with every capability and element/);
     expect(d).not.toContain("QUICK START");
     const docs = (await connect().then((c) => c.listTools())).tools.find((t) => t.name === "sayshape_docs")!;
-    expect(JSON.stringify(docs.inputSchema)).toMatch(/Capabilities: report, design, lists, calculations, forms, actions, layout, content, data, navigation, feedback, look, motion, pictures, full/);
+    expect(JSON.stringify(docs.inputSchema)).toMatch(/Capabilities: report, design, infographic, lists, calculations, forms, actions, layout, content, data, navigation, feedback, look, motion, pictures, full/);
   });
 
   it("never offers reports to a client on the CDN page, whose pinned engine can't draw them", async () => {
