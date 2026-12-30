@@ -129,8 +129,11 @@ export function paintFlow(g: CanvasRenderingContext2D, x0: number, y0: number, f
   g.restore();
 }
 
+/** What a cover is decorated with: fine flowing lines, or a large glowing disc in rings, for tall pieces. */
+export type ArtKind = "flow" | "disc";
+
 /** An opening slide's background, inside the slide's own clip. */
-export function paintCover(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cover: Cover, art: Art): void {
+export function paintCover(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cover: Cover, art: Art, kind: ArtKind = "flow"): void {
   const bg = g.createLinearGradient(x, y + h, x + w * 0.9, y - h * 0.1);
   bg.addColorStop(0, cover.deep);
   bg.addColorStop(0.5, cover.mid);
@@ -138,6 +141,7 @@ export function paintCover(g: CanvasRenderingContext2D, x: number, y: number, w:
   g.fillStyle = bg;
   g.fillRect(x, y, w, h);
   const light = cover.text !== WHITE;
+  if (kind === "disc") { paintDisc(g, x, y, w, h, cover, art, light); return; }
   // A soft glow in the chart color nearest the accent, in the corner away from the words.
   const p = parseColor(light ? mix(art.near, WHITE, 0.3) : art.near) ?? [0, 0, 0, 1];
   const tint = (a: number) => `rgba(${Math.round(p[0])}, ${Math.round(p[1])}, ${Math.round(p[2])}, ${a})`;
@@ -149,5 +153,43 @@ export function paintCover(g: CanvasRenderingContext2D, x: number, y: number, w:
   g.fillRect(x, y, w, h);
   const line = light ? mix(cover.deep, cover.text, 0.55) : mix(cover.bright, WHITE, 0.45);
   const end = light ? mix(art.far, cover.text, 0.2) : mix(art.far, WHITE, 0.35);
-  paintFlow(g, x, y, { lines: 54, y: h * 0.36, height: h * 0.6, swing: 48, rise: 56, alpha: light ? 0.6 : 0.85, width: w }, [line, light ? cover.text : mix(line, WHITE, 0.6), end]);
+  paintFlow(g, x, y, { lines: 54, y: h * 0.36, height: h * 0.6, swing: h * 0.089, rise: h * 0.104, alpha: light ? 0.6 : 0.85, width: w }, [line, light ? cover.text : mix(line, WHITE, 0.6), end]);
+}
+
+/** A large disc lit from its top, sinking into the background, with fine rings spreading from it. */
+function paintDisc(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cover: Cover, art: Art, light: boolean): void {
+  const rgba = (color: string, a: number) => {
+    const p = parseColor(color) ?? [0, 0, 0, 1];
+    return `rgba(${Math.round(p[0])}, ${Math.round(p[1])}, ${Math.round(p[2])}, ${a})`;
+  };
+  const tall = h > w, r = tall ? Math.min(w * 0.4, h * 0.34) : h * 0.37, cx = x + w * (tall ? 0.62 : 0.68), cy = y + h * (tall ? 0.33 : 0.52);
+  const glow = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 2.1);
+  glow.addColorStop(0, rgba(art.near, light ? 0.3 : 0.5));
+  glow.addColorStop(1, rgba(art.near, 0));
+  g.fillStyle = glow;
+  g.fillRect(x, y, w, h);
+  g.save();
+  g.lineWidth = 1.2;
+  for (let i = 1; i <= 16; i++) {
+    g.strokeStyle = rgba(light ? cover.text : mix(cover.bright, WHITE, 0.6), 0.42 * (1 - i / 17));
+    g.beginPath();
+    g.arc(cx, cy, r + i * r * 0.085, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
+  // Words may run over the disc: its colors are deepened until large type reads on them.
+  const under = (color: string) => {
+    if (light) return mix(color, WHITE, 0.35);
+    let out = color;
+    for (let i = 0; i < 12 && worstContrast(WHITE, [out]) < 3.4; i++) out = mix(out, BLACK, 0.07);
+    return richer(out, 1.15) ?? out;
+  };
+  const disc = g.createLinearGradient(cx + r * 0.3, cy - r, cx - r * 0.3, cy + r);
+  disc.addColorStop(0, under(art.far));
+  disc.addColorStop(0.5, under(art.near));
+  disc.addColorStop(1, rgba(light ? cover.deep : cover.mid, 1));
+  g.fillStyle = disc;
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.fill();
 }

@@ -5,18 +5,18 @@ import { fitLines, wrapText, type TextMeasurer } from "../../text";
 export const TRACK = -0.035;
 
 /**
- * The largest size that keeps a title to two lines (three from `three` down)
- * without breaking a word; at the smallest, it's cut to three.
+ * The largest size that keeps a title to two lines (`most`, three unless
+ * given, from `three` down) without breaking a word; at the smallest, it's cut there.
  */
-export function fitTitle(text: string, width: number, sizes: readonly number[], three: number, family: string, m: TextMeasurer): { size: number; lines: string[] } {
+export function fitTitle(text: string, width: number, sizes: readonly number[], three: number, family: string, m: TextMeasurer, most = 3): { size: number; lines: string[] } {
   const font = (s: number) => `700 ${s}px ${family}`;
   for (const size of sizes) {
     if (text.split(/\s+/).some((w) => m.width(w, font(size)) > width)) continue;
     const lines = wrapText(text, width, font(size), m);
-    if (lines.length <= (size <= three ? 3 : 2)) return { size, lines };
+    if (lines.length <= (size <= three ? most : 2)) return { size, lines };
   }
   const size = sizes[sizes.length - 1]!;
-  return { size, lines: fitLines(text, width, font(size), m, 3) };
+  return { size, lines: fitLines(text, width, font(size), m, most) };
 }
 
 /** Draw with letters `px` apart (tighter when negative). Text is measured untracked, so it always fits; a browser without letterSpacing draws it as is. */
