@@ -703,7 +703,7 @@ list-item "Groceries" detail="Food" trailing="$142"
     const p = ctx.props(box.node);
     const t = ctx.theme;
     const { listPadX: padX, listPadY: padY, listIcon, listIconGap } = sizesOf(t);
-    const titleFont = themeFont(t, 600, t.text.body), detailFont = themeFont(t, 400, 13);
+    const titleFont = themeFont(t, 600, t.text.body), detailFont = themeFont(t, 400, Math.round(13 * (t.zoom ?? 1)));
     const trailing = p.str("trailing");
     const pillW = p.has("tone") && trailing ? pillWidth(ctx, trailing, null) : 0;
     const trailingW = trailing ? (pillW || ctx.measure.width(trailing, titleFont)) + 12 : 0;
@@ -723,7 +723,7 @@ list-item "Groceries" detail="Food" trailing="$142"
       textW += actionsW;
       actions = []; actionWidths = []; actionsW = 0;
     }
-    const titleLH = Math.round(t.text.body * 1.35), detailLH = 18;
+    const titleLH = Math.round(t.text.body * 1.35), detailLH = Math.round(18 * (t.zoom ?? 1));
     // The chat density: title, detail and trailing value on one line when they fit, else as below.
     const titleW = t.listInline && p.has("detail") ? ctx.measure.width(p.text(), titleFont) : 0;
     const inline = titleW > 0 && titleW + ITEM_INLINE_GAP + ctx.measure.width(p.str("detail"), detailFont) <= textW;

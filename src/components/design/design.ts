@@ -8,14 +8,14 @@
  * space. A trial with three sizes: a new one is a row in SIZES.
  */
 import type { ComponentDef } from "../../component";
-import { liftUntil } from "../../contrast";
-import { SCRIM_CONTRAST } from "../../scrim";
 import { balanceText, ellipsize, fitLines, wrapText } from "../../text";
 import { isDarkTheme, type Theme } from "../../theme";
 import type { Box, Rect } from "../../types";
-import { ART_KINDS, coverSource, coverTheme, paintCover, type ArtKind, type Tone } from "./art";
-import { fitTitle, tracked, TRACK } from "./fit";
+import { coverSource, coverTheme, paintCover, type ArtKind } from "./art";
+import { fitTitle } from "./fit";
+import { lookFor, MOODS, photoTheme, type Look } from "./looks";
 import { paintLogo, paintPhoto, type LogoSlot } from "./picture";
+import { paintRuns, roomOf, runner, type Run } from "./runs";
 
 const SIZE_NAMES = ["business-card", "poster", "social-post"] as const;
 type SizeName = (typeof SIZE_NAMES)[number];
@@ -60,29 +60,11 @@ const SIZES: Record<SizeName, Size> = {
 const LAYOUTS = ["split", "clean", "cover"] as const;
 type DesignLayout = (typeof LAYOUTS)[number];
 
-/** A look a design can have: its art, and how it uses the accent. */
-type Look = readonly [ArtKind, Tone];
-const MOODS = ["calm", "bold", "elegant", "playful"] as const;
-/** What each mood chooses from, best first: variant= walks along the row. */
-const MOOD_LOOKS: Record<(typeof MOODS)[number], readonly Look[]> = {
-  calm: [["blobs", "pale"], ["flow", "full"], ["disc", "pale"], ["dots", "pale"]],
-  bold: [["blocks", "full"], ["letter", "full"], ["dots", "deep"], ["disc", "full"]],
-  elegant: [["flow", "deep"], ["letter", "deep"], ["disc", "deep"], ["flow", "pale"]],
-  playful: [["blocks", "pale"], ["dots", "full"], ["blobs", "full"], ["disc", "pale"]],
-};
-/** With no mood: the size's own art, then the others. */
-const usualLooks = (own: ArtKind): readonly Look[] => [own, ...ART_KINDS.filter((k) => k !== own)].map((k) => [k, "full"] as const);
 
-/** A run of lines as drawn: its left edge (or right, for align right) and first line's middle, in design pixels. */
-interface Run { lines: string[]; font: string; size: number; lh: number; x: number; y: number; color: "ink" | "muted" | "accent"; on: "card" | "cover"; right?: boolean; tight?: boolean;
-  /** The company's name, which a host's logo takes the place of. */
-  brand?: boolean }
 interface DesignData { [key: string]: unknown; scale: number; w: number; h: number; size: Size; layout: DesignLayout; panel: { w: number; h: number } | null; runs: Run[]; said: string;
   look: Look; photo: string; logo: (LogoSlot & { on: "card" | "cover" }) | null; avoid: Rect[]; wordsTop: number; initial: string }
 
 const dataOf = (b: Box): DesignData | undefined => b.data as DesignData | undefined;
-/** The accent for words on a plain card: a pale brand color (yellow) is deepened until it reads. */
-export const accentWords = (theme: Theme): string => liftUntil(theme.colors.accent, theme.colors.ink, [theme.colors.raised], SCRIM_CONTRAST);
 const parts = (v: string): string[] => v.split(/[;\n]/).map((s) => s.trim()).filter(Boolean);
 
 export const design: ComponentDef = {
@@ -113,8 +95,7 @@ export const design: ComponentDef = {
     box.h = H * scale;
     const title = p.text().trim(), subtitle = p.str("subtitle").trim(), brand = p.str("brand").trim(), details = parts(p.str("details"));
     const runs: Run[] = [];
-    const looks = p.has("mood") ? MOOD_LOOKS[p.oneOf("mood", MOODS, "calm")] : usualLooks(size.art);
-    const look = looks[(Math.max(1, Math.round(p.num("variant", 1)) || 1) - 1) % looks.length]!;
+    const look = lookFor(p.has("mood") ? p.oneOf("mood", MOODS, "calm") : undefined, p.num("variant", 1), size.art);
     const photo = p.str("photo").trim();
     if (photo && layout === "clean") ctx.warn?.(`design "${title}" on line ${box.node.line} has a photo, which layout=clean doesn't show: use cover or split`);
     // The host's logo, once for every design (Theme.deck.logo), goes where the company's name would.
@@ -122,11 +103,7 @@ export const design: ComponentDef = {
     let logo: DesignData["logo"] = null;
     // Letters sit inside their line, so lines at the top and bottom edges move out a little to look level with the margin.
     const first = pad - 8, last = H - pad + 6;
-    const put = (lines: string[], weight: number, s: number, lead: number, top: number, x: number, rest: Partial<Run> = {}): number => {
-      const lh = Math.round(s * lead);
-      if (lines.length) runs.push({ lines, font: `${weight} ${s}px ${family}`, size: s, lh, x, y: top + lh / 2, color: "ink", on: "card", ...rest });
-      return lines.length * lh;
-    };
+    const put = runner(runs, family);
     /** The subtitle's lines, a little smaller when that keeps it to two. */
     const subtitleIn = (width: number): { s: number; lines: string[] } => {
       let s = size.sub;
@@ -197,10 +174,7 @@ export const design: ComponentDef = {
     // Where the words on the color are, for art that keeps clear of them and photos that darken under them.
     const onCover = runs.filter((r) => r.on === "cover" && !(r.brand && logo));
     const margin = size.sub * 0.5;
-    const avoid: Rect[] = onCover.map((r) => ({
-      x: r.x - margin, y: r.y - r.lh / 2 - margin * 0.4,
-      w: Math.max(...r.lines.map((l) => m.width(l, r.font) + (r.tight && r.size >= 60 ? TRACK * r.size * l.length : 0))) + margin * 2, h: r.lines.length * r.lh + margin * 0.8,
-    }));
+    const avoid: Rect[] = onCover.map((r) => roomOf(r, margin, m));
     if (logo?.on === "cover") avoid.push({ x: logo.x - margin, y: (logo.bottom ? logo.y - logo.h : logo.y) - margin, w: logo.maxW + margin * 2, h: logo.h + margin * 2 });
     const wordsTop = Math.min(H, ...onCover.filter((r) => !r.brand || panel?.h === H).map((r) => r.y - r.lh / 2), ...(logo?.on === "cover" && logo.bottom ? [logo.y - logo.h] : []));
     const initial = ([...(title || brand)][0] ?? "").toUpperCase();
@@ -216,9 +190,7 @@ export const design: ComponentDef = {
     if (!d) return;
     const { g, theme } = ctx, c = theme.colors, s = d.scale;
     const photo = d.photo ? ctx.image(d.photo) : null, shot = photo?.status === "ready" ? photo.image : undefined;
-    // Words on a photo are white over a shade of the accent: a light accent (yellow) gives its near-black instead.
-    let over: Theme = coverTheme(theme, shot ? "full" : d.look[1]);
-    if (shot && coverSource(over)?.cover.text !== "#FFFFFF") over = coverTheme(theme, "deep");
+    const over: Theme = shot ? photoTheme(theme) : coverTheme(theme, d.look[1]);
     const full = coverSource(over);
     g.save();
     g.transform(s, 0, 0, s, box.x * (1 - s), box.y * (1 - s));
@@ -265,14 +237,7 @@ export const design: ComponentDef = {
       const behind = d.logo.on === "card" ? c.raised : shot || !full ? null : d.logo.bottom ? full.cover.deep : full.cover.mid;
       paintLogo(ctx, mark!.image!, { ...d.logo, x: d.logo.x + box.x, y: d.logo.y + box.y }, behind);
     }
-    g.textBaseline = "middle";
-    for (const r of d.runs) {
-      if (r.brand && marked) continue;
-      g.font = r.font;
-      g.textAlign = r.right ? "right" : "left";
-      g.fillStyle = r.on === "cover" ? over.colors[r.color] : r.color === "accent" ? accentWords(theme) : c[r.color];
-      tracked(g, r.tight ? r.size * (r.size >= 60 ? TRACK : -0.02) : 0, () => r.lines.forEach((line, i) => g.fillText(line, box.x + r.x, box.y + r.y + r.lh * i)));
-    }
+    paintRuns(g, box.x, box.y, marked ? d.runs.filter((r) => !r.brand) : d.runs, theme, over);
     g.restore();
   },
 };

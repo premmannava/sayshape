@@ -13,7 +13,8 @@ import { toNumber } from "../../data";
 import { drawIcon } from "../../icons";
 import type { Box, SayShapeNode } from "../../types";
 import { fillTint, onProp, partBox, runOn } from "../util";
-import { fadeOf, placeOf } from "./slide";
+import { lookFor, MOODS, type Look } from "../design/looks";
+import { fadeOf, placeOf, TALL_BELOW } from "./slide";
 import { GLASS_BLUR } from "../../glass";
 import { colorAt } from "../../glass-panel";
 import { isForcedColors } from "../../scrim";
@@ -66,6 +67,8 @@ export const deck: ComponentDef = {
     footer: { type: "string", description: "A short line in the bottom left of every slide, e.g. footer=\"Northwind · Confidential\"." },
     progress: { type: "boolean", default: false, description: "true draws a thin bar along the bottom of each slide showing how far through the deck it is." },
     transition: { type: "enum", values: TRANSITIONS, default: "fade", description: "fade (a slide fades in when moved to) or none." },
+    mood: { type: "enum", values: MOODS, description: "How the whole deck should feel: calm, bold, elegant or playful." },
+    variant: { type: "number", default: 1, description: "Another look for the same deck: 1, 2, 3." },
     on: onProp("after the slide changes"),
   },
   children: ["slide"],
@@ -98,12 +101,17 @@ deck bind=page
       const before = backup.slice(0, page + 1).filter((b) => b === backup[page]).length;
       const label = backup[page] ? `Appendix ${before} / ${backupCount}` : `${before} / ${mainCount}`;
       // An agenda lists the slides people are taken through: not the opening slide, itself or the backup ones.
+      // A deck in parts lists its parts.
+      const kinds = slides.map((s) => ctx.props(s).str("layout")), parted = kinds.filter((k) => k === "section").length > 1;
       const agenda = slides
-        .filter((s, i) => !backup[i] && !["title", "agenda"].includes(ctx.props(s).str("layout")) && ctx.props(s).text().trim())
+        .filter((s, i) => !backup[i] && (parted ? kinds[i] === "section" : !["title", "agenda", "quote"].includes(kinds[i]!)) && ctx.props(s).text().trim())
         .map((s) => ctx.props(s).text().trim());
       const footer = p.has("footer") ? p.str("footer").trim() : "";
+      // Section slides share the opening's art in another strength, so parts stand apart but belong together.
+      const look = lookFor(p.has("mood") ? p.oneOf("mood", MOODS, "calm") : undefined, p.num("variant", 1), "flow");
+      const section: Look = [look[0], look[1] === "full" ? "deep" : "full"];
       placeOf.set(shown, {
-        index: page, count, numbers, label, agenda,
+        index: page, count, numbers, label, agenda, look, section, tall: box.w < TALL_BELOW && ctx.theme.deck?.square !== true,
         ...(footer ? { footer } : {}),
         ...(p.bool("progress", false) && mainCount > 1 && !backup[page] ? { progress: before / mainCount } : {}),
       });

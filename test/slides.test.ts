@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coreComponents } from "../src/components";
-import { DESIGN_H, DESIGN_W, MIN_FIT } from "../src/components/slides";
+import { DESIGN_H, DESIGN_W, MIN_FIT, TALL_W } from "../src/components/slides";
 import { render } from "./teal";
 import type { Box, HitRegion } from "../src/types";
 import { walkBoxes } from "../src/layout";
@@ -89,11 +89,11 @@ describe("streaming a deck", () => {
 });
 
 describe("a slide's frame", () => {
-  it.each([360, 600, 960])("is 16:9 at %ipx", (width) => {
+  it.each([[360, 3 / 4], [479, 3 / 4], [481, 16 / 9], [600, 16 / 9], [960, 16 / 9]])("at %ipx is %f wide for its height: tall on a phone, 16:9 elsewhere", (width, shape) => {
     const ui = on(Q3_REVIEW, width);
     const b = slideBox(ui);
     expect(b.w).toBeGreaterThan(0);
-    expect(b.w / b.h).toBeCloseTo(16 / 9, 5);
+    expect(b.w / b.h).toBeCloseTo(shape, 5);
     ui.destroy();
   });
 
@@ -105,7 +105,7 @@ describe("a slide's frame", () => {
       ui.destroy();
       return rel;
     };
-    const small = at(360), large = at(960);
+    const small = at(560), large = at(960);
     small.forEach((v, i) => expect(v).toBeCloseTo(large[i]!, 3));
   });
 });
@@ -232,9 +232,9 @@ describe("controls inside a scaled slide", () => {
   const spec = `state page=0 count=0\ndeck bind=page\n  slide "Counter"\n    button "Add one" on=inc:count`;
 
   it("are pressed where they're drawn", () => {
-    const ui = on(spec, 360);
+    const ui = on(spec, 520);
     const s = slideBox(ui);
-    expect((s.data as { scale: number }).scale).toBeLessThan(0.5);
+    expect((s.data as { scale: number }).scale).toBe(0.5);
     const button = boxesOf(ui.sayshape.boxes!, "button")[0]!;
     // Its region is where it's drawn: inside the slide, scaled with it.
     const hit = ui.hits.find((h) => h.box.node.type === "button")!;
@@ -243,7 +243,7 @@ describe("controls inside a scaled slide", () => {
     ui.press({ type: "button" });
     expect(ui.state.count).toBe(1);
     // Handlers still get the button as it was laid out, at design size.
-    expect(hit.local!.box.w).toBeGreaterThan(hit.box.w * 2);
+    expect(hit.local!.box.w).toBeCloseTo(hit.box.w * 2, 3);
     ui.destroy();
   });
 
@@ -282,7 +282,7 @@ describe("controls inside a scaled slide", () => {
     const ui = on(spec, 360);
     const hit = ui.hits.find((h) => h.box.node.type === "button")!;
     const laidSlide = hit.local!.transform;
-    expect(laidSlide.scale).toBeCloseTo(360 / DESIGN_W, 1);
+    expect(laidSlide.scale).toBeCloseTo(slideBox(ui).w / TALL_W, 5);
     expect(DESIGN_H / DESIGN_W).toBeCloseTo(9 / 16, 5);
     ui.destroy();
   });
@@ -334,7 +334,7 @@ describe("what a slide draws besides its title", () => {
     const ui = on(`state page=1\ndeck bind=page\n  slide "Opening" layout=title\n  slide "Agenda" layout=agenda\n  slide "Where we are"\n    text "a"\n  slide "What's next"\n    text "b"\n  slide "The detail" appendix=true\n    text "c"`);
     expect(errors(ui)).toEqual([]);
     const rows = (slideBox(ui).data as { agenda: { rows: string[] } }).agenda.rows;
-    expect(rows).toEqual(["1   Where we are", "2   What's next"]);
+    expect(rows).toEqual(["Where we are", "What's next"]);
     expect(ui.text()).toEqual(expect.arrayContaining(rows));
     ui.destroy();
   });
@@ -464,5 +464,45 @@ describe("fitting a full slide", () => {
     expect(new Set(stats.map((d) => d.size)).size).toBe(1);
     expect(new Set(stats.map((d) => d.valueTop)).size).toBe(1);
     ui.destroy();
+  });
+});
+
+describe("slides that place their own words", () => {
+  const drawn = (ui: ReturnType<typeof on>) => ui.text().join(" ");
+  const runs = (ui: ReturnType<typeof on>) => (slideBox(ui).data as { runs: Array<{ lines: string[]; y: number; lh: number; on: string }> }).runs;
+
+  it.each([360, 800])("draws every step with its date, and reads them out, at %ipx", (width) => {
+    const ui = on(deckOf(`  slide "Next" layout=steps points="Hire two in support | November; Open the Denver warehouse | December"`), width);
+    expect(errors(ui)).toEqual([]);
+    for (const word of ["Hire two", "Denver", "November", "December"]) expect(drawn(ui)).toContain(word);
+    expect(JSON.stringify(ui.accessibility({ full: true }))).toContain("2. Open the Denver warehouse, December");
+    ui.destroy();
+  });
+
+  it.each([360, 800])("keeps a two-line old value clear of the title in compare, at %ipx", (width) => {
+    const ui = on(deckOf(`  slide "From paper forms to one screen" layout=compare before="Paper forms; How orders came in" after="One shared screen; How they come in now"`), width);
+    const [title, was] = runs(ui).filter((r) => r.on === "card");
+    expect(title!.lines.join(" ")).toBe("From paper forms to one screen");
+    expect(was!.y - was!.lh / 2).toBeGreaterThanOrEqual(title!.y + (title!.lines.length - 0.5) * title!.lh);
+    ui.destroy();
+  });
+
+  it("says what's missing from a compare or steps slide", () => {
+    const ui = on(deckOf(`  slide "Faster" layout=compare before="9 h"`));
+    expect(ui.warnings.join(" ")).toContain("without after=");
+    ui.destroy();
+    const steps = on(deckOf(`  slide "Next" layout=steps`));
+    expect(steps.warnings.join(" ")).toContain("without points=");
+    steps.destroy();
+  });
+
+  it("puts a split slide's chart beside its words, or under them on a phone", () => {
+    const spec = `state r=[{n: "West", v: 3}, {n: "East", v: 1}]\n` + deckOf(`  slide "The West leads" layout=split\n    chart kind=bar items=r x=n y=v`);
+    const wide = on(spec, 900), phone = on(spec, 360);
+    const chart = (ui: typeof wide) => boxesOf(ui.sayshape.boxes!, "chart")[0]!;
+    expect(chart(wide).x).toBeGreaterThan(slideBox(wide).x + slideBox(wide).w * 0.35);
+    expect(chart(phone).x).toBeLessThan(slideBox(phone).x + slideBox(phone).w * 0.2);
+    wide.destroy();
+    phone.destroy();
   });
 });
