@@ -65,6 +65,12 @@ export const slideSamples: Record<string, Sample> = {
     spec: `grid min=220 gap=16
 ${["calm", "bold", "elegant", "playful"].map((mood) => `  design "Winter Night Market" size=poster layout=cover mood=${mood} ${POSTER}`).join("\n")}`,
   },
+  posts: {
+    label: "Social posts in four shapes (design)",
+    prompt: "Make a social post for our Denver opening: square, portrait, story and wide.",
+    spec: `grid min=240 gap=16
+${["square", "portrait", "story", "wide"].map((ratio) => `  design "We just opened in Denver" size=social-post ratio=${ratio} subtitle="Next-day delivery now covers all of Colorado" brand="Northwind" details="northwind.com/denver"`).join("\n")}`,
+  },
   businessCard: {
     label: "Business card (design)",
     prompt: "Make a business card for Maya Chen, front and back.",

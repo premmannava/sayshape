@@ -35,6 +35,12 @@ interface Size {
   threeFrom: { cover: number; split: number; clean: number };
   lines: number;
   sub: number; detail: number; brand: readonly number[]; logo: number;
+  /** The layout it takes when none is given. */
+  usual: "split" | "cover";
+  /** A card's back: its cover holds only a name and a line, and leaves the details to the front. */
+  back?: boolean;
+  /** Room kept clear at the top and bottom, where an app puts its own names and buttons (a story). */
+  safe?: { top: number; bottom: number };
 }
 
 const SIZES: Record<SizeName, Size> = {
@@ -42,19 +48,42 @@ const SIZES: Record<SizeName, Size> = {
   "business-card": {
     name: "business card", w: 840, h: 480, pad: 56, radius: 20, max: 460, art: "flow", panel: 0.36, panelOn: "left",
     cover: [104, 92, 80, 70, 60, 52], split: [58, 52, 46, 40, 35, 30], clean: [84, 74, 64, 56, 48, 40],
-    threeFrom: { cover: 70, split: 35, clean: 48 }, lines: 3, sub: 27, detail: 26, brand: [34, 30, 26, 23, 20], logo: 60,
+    threeFrom: { cover: 70, split: 35, clean: 48 }, lines: 3, sub: 27, detail: 26, brand: [34, 30, 26, 23, 20], logo: 60, usual: "split", back: true,
   },
   // 18 by 24 inches.
   poster: {
     name: "poster", w: 900, h: 1200, pad: 68, radius: 14, max: 460, art: "disc", panel: 0.52, panelOn: "top",
     cover: [184, 164, 146, 130, 114, 100, 86, 74, 64], split: [124, 110, 98, 86, 76, 66, 58], clean: [190, 168, 148, 130, 114, 100, 86, 74],
-    threeFrom: { cover: 164, split: 98, clean: 168 }, lines: 4, sub: 38, detail: 32, brand: [40, 36, 32, 28], logo: 88,
+    threeFrom: { cover: 164, split: 98, clean: 168 }, lines: 4, sub: 38, detail: 32, brand: [40, 36, 32, 28], logo: 88, usual: "cover",
   },
   // A square for a feed: few words, very large.
   "social-post": {
     name: "social post", w: 900, h: 900, pad: 68, radius: 14, max: 460, art: "flow", panel: 0.42, panelOn: "top",
     cover: [156, 140, 124, 110, 96, 84, 72, 62], split: [104, 92, 82, 72, 64, 56], clean: [150, 134, 118, 104, 92, 80, 68],
-    threeFrom: { cover: 140, split: 82, clean: 134 }, lines: 4, sub: 38, detail: 32, brand: [40, 36, 32, 28], logo: 88,
+    threeFrom: { cover: 140, split: 82, clean: 134 }, lines: 4, sub: 38, detail: 32, brand: [40, 36, 32, 28], logo: 88, usual: "cover",
+  },
+};
+const RATIOS = ["square", "portrait", "story", "wide"] as const;
+/** A social post's other shapes. The type sizes differ because the room does: a story has height to fill, a wide one has little. */
+const POSTS: Record<(typeof RATIOS)[number], Size> = {
+  square: SIZES["social-post"],
+  // 4:5, the tallest a feed shows.
+  portrait: {
+    ...SIZES["social-post"], h: 1125, max: 430, panel: 0.48,
+    cover: [172, 154, 138, 122, 108, 94, 82, 70], split: [116, 104, 92, 82, 72, 62], clean: [172, 154, 138, 122, 108, 94, 80, 68],
+    threeFrom: { cover: 154, split: 92, clean: 154 },
+  },
+  // 9:16, full screen on a phone.
+  story: {
+    ...SIZES["social-post"], h: 1600, max: 330, art: "disc", panel: 0.5, safe: { top: 200, bottom: 290 },
+    cover: [188, 168, 150, 134, 118, 104, 90, 78], split: [128, 114, 102, 90, 78, 66], clean: [188, 168, 150, 134, 118, 104, 90, 78],
+    threeFrom: { cover: 168, split: 102, clean: 168 }, sub: 44, detail: 38, brand: [44, 40, 36, 32], logo: 96,
+  },
+  // 1.91:1, a link's picture.
+  wide: {
+    ...SIZES["social-post"], w: 1200, h: 628, pad: 64, max: 600, panel: 0.38, panelOn: "left",
+    cover: [128, 114, 100, 88, 78, 68, 58], split: [78, 70, 62, 55, 48, 42], clean: [120, 106, 94, 84, 74, 64, 56],
+    threeFrom: { cover: 88, split: 62, clean: 84 }, lines: 3, sub: 34, detail: 28, logo: 76,
   },
 };
 const LAYOUTS = ["split", "clean", "cover"] as const;
@@ -75,6 +104,7 @@ export const design: ComponentDef = {
   text: { description: "The main words: the event or offer, the person's name, or the company's on a card's back.", required: true },
   props: {
     size: { type: "enum", values: SIZE_NAMES, default: "business-card", description: "What it is." },
+    ratio: { type: "enum", values: RATIOS, default: "square", description: "size=social-post: square (1:1), portrait (4:5, a tall feed post), story (9:16, for stories and reels, with the words clear of the app's own buttons) or wide (1.91:1, a link's picture)." },
     layout: { type: "enum", values: LAYOUTS, default: "split", description: "split (a color panel with the words beside or below it), clean (words on a plain background) or cover (full color with large words, for posters and a card's back)." },
     subtitle: { type: "string", description: "The line under the main words, e.g. a job title or what the event is." },
     mood: { type: "enum", values: MOODS, description: "How it should feel: calm, bold, elegant or playful." },
@@ -87,8 +117,10 @@ export const design: ComponentDef = {
   minWidth: () => 200,
   layout(box, ctx) {
     const p = ctx.props(box.node), t = ctx.theme, m = ctx.measure, family = t.font.family;
-    const size = SIZES[p.oneOf("size", SIZE_NAMES, "business-card")];
-    const layout = p.oneOf("layout", LAYOUTS, size.panelOn === "top" ? "cover" : "split");
+    const named = p.oneOf("size", SIZE_NAMES, "business-card");
+    const size = named === "social-post" ? POSTS[p.oneOf("ratio", RATIOS, "square")] : SIZES[named];
+    if (p.has("ratio") && named !== "social-post") ctx.warn?.(`design "${p.text()}" on line ${box.node.line} has ratio=, which only size=social-post takes; a ${size.name} has one shape`);
+    const layout = p.oneOf("layout", LAYOUTS, size.usual);
     const { w: W, h: H, pad } = size;
     box.w = Math.min(box.w, size.max);
     const scale = box.w / W;
@@ -102,8 +134,22 @@ export const design: ComponentDef = {
     const hosts = !!t.deck?.logo;
     let logo: DesignData["logo"] = null;
     // Letters sit inside their line, so lines at the top and bottom edges move out a little to look level with the margin.
-    const first = pad - 8, last = H - pad + 6;
+    const top0 = size.safe?.top ?? pad, bottom0 = size.safe?.bottom ?? pad;
+    const first = top0 - 8, last = H - bottom0 + 6;
     const put = runner(runs, family);
+    /**
+     * The title, as large as its width and height allow. Three lines are tried before four: four only
+     * when that keeps the type large, so a small word isn't left on a line of its own.
+     */
+    const titleIn = (width: number, sizes: readonly number[], from: number, room: number, lead: number, most: number) => {
+      const fit = (start: number) => {
+        const three = fitTitle(title, width, sizes.slice(start), from, family, m, Math.min(3, most));
+        return most > 3 && three.size < sizes[Math.floor(sizes.length * 0.6)]! ? fitTitle(title, width, sizes.slice(start), from, family, m, most) : three;
+      };
+      let f = fit(0);
+      for (let i = 1; i < sizes.length && f.lines.length * Math.round(f.size * lead) > room; i++) f = fit(i);
+      return f;
+    };
     /** The subtitle's lines, a little smaller when that keeps it to two. */
     const subtitleIn = (width: number): { s: number; lines: string[] } => {
       let s = size.sub;
@@ -128,23 +174,25 @@ export const design: ComponentDef = {
     if (layout === "cover") {
       const wide = W - pad * 2, width = size.panelOn === "left" ? wide - 80 : wide;
       // From the bottom up: the details, the line under the title, the title. A card's back leaves its details to the front.
-      const d = size.panelOn === "left" ? { s: 0, lines: [], h: 0 } : detailsIn(wide, H * 0.2);
+      const d = size.back ? { s: 0, lines: [], h: 0 } : detailsIn(wide, H * 0.2);
       let y = last - d.h;
       if (d.lines.length) { put(d.lines, 600, d.s, 1.45, y, pad, { on: "cover" }); y -= size.detail * 0.95; }
       const sub = subtitleIn(width);
       if (sub.lines.length) { y -= sub.lines.length * Math.round(sub.s * 1.32); put(sub.lines, 500, sub.s, 1.32, y, pad, { on: "cover", color: "muted" }); y -= size.sub * 0.52; }
-      // Smaller over a photo, so the photo is seen.
-      const f = fitTitle(title, width, photo ? size.split : size.cover, photo ? size.threeFrom.split : size.threeFrom.cover, family, m, size.lines);
+      // Smaller over a photo, so the photo is seen; and small enough to stay under the company's name or logo.
+      const tries = photo ? size.split : size.cover, from = photo ? size.threeFrom.split : size.threeFrom.cover;
+      const roof = hosts ? top0 + size.logo + size.sub * 0.5 : brand ? first + size.brand[0]! * 1.2 + size.sub * 0.4 : first;
+      const f = titleIn(width, tries, from, y - roof, 0.98, size.lines);
       put(f.lines, 700, f.size, 0.98, y - f.lines.length * Math.round(f.size * 0.98), pad, { on: "cover", tight: true });
-      if (hosts) logo = { x: pad, y: pad, h: size.logo, maxW: W * 0.42, on: "cover" };
+      if (hosts) logo = { x: pad, y: top0, h: size.logo, maxW: W * 0.42, on: "cover" };
       if (brand) put([ellipsize(brand, width, `700 ${size.brand[0]!}px ${family}`, m)], 700, size.brand[0]!, 1.2, first, pad, { on: "cover", tight: true, brand: true });
     } else {
       const beside = panel && size.panelOn === "left" ? panel.w : 0, under = panel && size.panelOn === "top" ? panel.h : 0;
       const x = beside ? beside + 52 : pad, right = W - (beside ? 44 : pad), width = right - x;
       if (hosts) {
         logo = beside ? { x: 40, y: H - pad, h: size.logo, maxW: beside - 76, bottom: true, on: "cover" }
-          : panel ? { x: pad, y: pad, h: size.logo, maxW: W * 0.42, on: "cover" }
-          : { x: right, y: H - pad, h: size.logo, maxW: W * 0.28, right: true, bottom: true, on: "card" };
+          : panel ? { x: pad, y: top0, h: size.logo, maxW: W * 0.42, on: "cover" }
+          : { x: right, y: H - bottom0, h: size.logo, maxW: W * 0.28, right: true, bottom: true, on: "card" };
       }
       if (brand && panel) {
         // In the panel: at a side panel's foot, level with the last contact line; at the top of one above the words.
@@ -155,9 +203,7 @@ export const design: ComponentDef = {
       const top = under ? under + 44 : first, sub = subtitleIn(width);
       // The title gives way to the details, never the other way round: a poster can't lose its date or place.
       const below = (sub.lines.length ? size.sub * 0.35 + sub.lines.length * Math.round(sub.s * 1.3) : 0) + 20 + details.length * Math.round(size.detail * 0.8 * 1.45);
-      const titleFrom = (from: number) => fitTitle(title, width, size[which].slice(from), size.threeFrom[which], family, m, under ? 3 : size.lines);
-      let f = titleFrom(0);
-      for (let i = 1; i < size[which].length && top + f.lines.length * Math.round(f.size * 1.06) + below > last; i++) f = titleFrom(i);
+      const f = titleIn(width, size[which], size.threeFrom[which], last - top - below, size[which][0]! > 90 ? 1.02 : 1.06, under ? 3 : size.lines);
       let y = top;
       y += put(f.lines, 700, f.size, f.size > 90 ? 0.98 : 1.06, y, x, { tight: true });
       if (sub.lines.length) y += size.sub * 0.35 + put(sub.lines, 500, sub.s, 1.3, y + size.sub * 0.35, x, { color: "accent" });
