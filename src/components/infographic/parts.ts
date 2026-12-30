@@ -381,7 +381,7 @@ export function layoutPart(s: Page, p: PartWords, last: boolean, warn: (why: str
         const size = s.grown([phone ? 84 : 124])[0]!, vw = m.width(p.value, `${L.weight} ${size}px ${L.family}`), beside = !phone && vw < wide * 0.55, top = s.y;
         s.put([p.value], L.weight, size, 1 + L.lead, s.y, pad, large); s.ink((q) => q.word(q.dark ? 0.36 : 0.62));
         const high = Math.round(size * (1 + L.lead)), x = beside ? pad + vw + 36 : pad, w = W - pad - x;
-        const at = s.runs.length, h = pair(p.heading, p.note, x, 0, w, false, phone ? 30 : 36, 3), y0 = beside ? top + Math.max(0, (high - h) / 2) : top + high + 10;
+        const at = s.runs.length, h = pair(p.heading, p.note, x, 0, w, false, phone ? 30 : 36, 4), y0 = beside ? top + Math.max(0, (high - h) / 2) : top + high + 10;
         for (const r of s.runs.slice(at)) r.y += y0;
         s.y = Math.max(top + high, y0 + h) + 34;
         const arrow = part ? 0 : 1, all = n + arrow, most = phone ? (arrow ? 7 : 6) : 10,
