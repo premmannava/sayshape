@@ -306,7 +306,8 @@ function paintBlocks({ g, x, y, w, h, cover, art, light, around, t }: Scene): vo
     for (let col = 0; col * s < w; col++) {
       if (row + col >= steps || stopped.has(col)) continue;
       const tx = x + w - (col + 1) * s, ty = y + row * s;
-      if (!clear(tx, ty)) { if (stops) stopped.add(col); continue; }
+      // Beside words in a wide panel, the row ends there: no sliver of a tile on their far side.
+      if (!clear(tx, ty)) { if (stops) { stopped.add(col); continue; } break; }
       // A fixed walk through the inks and shapes: neighbours differ, and the same piece always looks the same.
       // They land one after another from the corner.
       const landed = Math.min(1, Math.max(0, t * 1.9 - ((row + col) / (panel ? 6 : steps)) * 0.9));

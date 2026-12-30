@@ -603,7 +603,7 @@ row split=1:2
 
 ## Pieces to look at: color sets, backdrops, shapes and QR codes
 
-For a menu, a poster, an invitation, a business card or a post. All opt-in: nothing changes for a spec that doesn't use them, and models hear about them only with the `design: true` guide option.
+For a piece the [`design`](components.md) element has no size for, or one built by hand. All opt-in: nothing changes for a spec that doesn't use them, and models hear about them only with the `design: true` guide option (on in the MCP server).
 
 ```sayshape
 look palette=gold type=editorial
