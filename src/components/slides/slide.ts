@@ -11,9 +11,10 @@
  * MIN_FIT at the least, and past that clipped, with a warning to split it.
  */
 import type { ChildTransform, ComponentDef, LayoutContext } from "../../component";
-import { ellipsize, fitLines } from "../../text";
+import { ellipsize, fitLines, wrapText } from "../../text";
 import type { Box, SayShapeNode } from "../../types";
 import { statHint } from "../content";
+import { artOf, coverSource, coverTheme, paintCover, paintFlow } from "./art";
 import { slideTheme, slideTokens } from "./theme";
 
 /** The size a slide is laid out at before it's scaled to its space. */
@@ -24,7 +25,31 @@ export const MIN_FIT = 0.6;
 /** The sizes tried, largest first, for content too tall at full size. */
 const FITS = [0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, MIN_FIT];
 
-const LAYOUTS = ["title", "content", "agenda"] as const;
+const LAYOUTS = ["title", "content", "agenda", "number"] as const;
+
+/** The opening title's sizes, largest first: the first that keeps it to two lines (three from COVER_THREE down) wins. */
+const COVER_SIZES = [104, 92, 80, 70, 60, 52], COVER_THREE = 80;
+/** How wide the opening title runs, leaving the art its side of the slide. */
+const COVER_W = 740;
+/** A big number's sizes, largest first: the first that fits across the slide wins. */
+const FIGURE_SIZES = [236, 210, 186, 164, 144, 126, 110, 96, 84, 72];
+/** The largest a big number gets with elements under it. */
+const FIGURE_WITH_CONTENT = 144;
+/** Large type is set tighter, as a share of its size. */
+const TRACK = -0.035;
+
+/** The opening title's size and lines: as large as reads well, whatever its length. */
+function coverTitle(text: string, ctx: LayoutContext, family: string): { size: number; lines: string[] } {
+  const f = (s: number) => `700 ${s}px ${family}`;
+  for (const size of COVER_SIZES) {
+    // A size that would break a word in two is too large.
+    if (text.split(/\s+/).some((w) => ctx.measure.width(w, f(size)) > COVER_W)) continue;
+    const lines = wrapText(text, COVER_W, f(size), ctx.measure);
+    if (lines.length <= (size <= COVER_THREE ? 3 : 2)) return { size, lines };
+  }
+  const size = COVER_SIZES[COVER_SIZES.length - 1]!;
+  return { size, lines: fitLines(text, COVER_W, f(size), ctx.measure, 3) };
+}
 /** The most titles an agenda slide lists; the rest are counted in a last line. */
 export const MAX_AGENDA = 6;
 type SlideLayout = (typeof LAYOUTS)[number];
@@ -55,7 +80,9 @@ export interface SlideData {
   /** How much the children are shrunk to fit (1 when they fit). */
   fit: number;
   /** The title as drawn, in design pixels from the slide's top left. */
-  title: { lines: string[]; font: string; size: number; lineHeight: number; top: number };
+  title: { lines: string[]; font: string; size: number; lineHeight: number; top: number; track: number };
+  /** layout=number: the big number and its change, with their middles from the slide's top. */
+  figure?: { text: string; font: string; size: number; middle: number; change: string; changeFont: string; changeMiddle: number };
   /** Where the eyebrow, title and subtitle start together, and the lines above and below the title. */
   headTop: number;
   eyebrow: { text: string; font: string; height: number };
@@ -140,7 +167,9 @@ export const slide: ComponentDef = {
   description: "One 16:9 slide in a deck, with its title drawn large at the top and the slide's content under it: keep each to one idea, and write the title as the point it makes, not a label. What doesn't fit is shrunk, then cut off, and a table or list shows about five rows, so show the top few with take() and sort(), a total or a chart in place of every row; write money one way through the deck, and a stat's change= as a short signed figure such as change=\"+1.4 h\", with good=down where lower is better (costs, reply time).",
   text: { description: "The slide's title, e.g. Three numbers that sum up the quarter." },
   props: {
-    layout: { type: "enum", values: LAYOUTS, default: "content", description: "title for the opening slide (a large title with its children under it, centred on the slide), content for the rest (title at the top, children below), agenda for a slide that lists the other slides' titles by itself." },
+    layout: { type: "enum", values: LAYOUTS, default: "content", description: "title for the opening slide (a large title with its children under it, centred on the slide), content for the rest (title at the top, children below), agenda for a slide that lists the other slides' titles by itself, number for one big number (value=) that fills the slide, with the title saying what it is." },
+    value: { type: "string", description: "layout=number: the number, as people write it, e.g. value=\"$4.82M\"." },
+    change: { type: "string", description: "layout=number: how much it moved, e.g. change=\"+18%\"." },
     eyebrow: { type: "string", description: "A few words above the title, in the accent color, e.g. eyebrow=\"Q3 2026\" or the section's name." },
     subtitle: { type: "string", description: "A quieter line under the title, e.g. subtitle=\"Prepared for the board\"." },
     appendix: { type: "boolean", default: false, description: "true for a backup slide after the main ones: it's left out of the slide count and the agenda, and numbered as Appendix." },
@@ -151,7 +180,7 @@ export const slide: ComponentDef = {
   list
     list-item "Hire two in support"
     list-item "Open the Denver office"`,
-  theme: slideTheme,
+  theme: (theme, node) => (node.props.layout === "title" ? coverTheme(slideTheme(theme)) : slideTheme(theme)),
   layout(box, ctx) {
     const p = ctx.props(box.node);
     const t = ctx.theme;
@@ -162,21 +191,35 @@ export const slide: ComponentDef = {
     const pad = t.space.xl;
     const width = DESIGN_W - pad * 2;
     const cover = layout === "title";
-    const size = cover ? k.heading.cover : k.heading.slide;
-    const font = `${cover ? 700 : 600} ${size}px ${t.font.family}`;
-    const lineHeight = Math.round(size * 1.15);
     const text = p.text().trim();
-    const lines = text ? fitLines(text, width, font, ctx.measure, cover ? 3 : 2) : [];
+    const value = layout === "number" && p.has("value") ? p.str("value").trim() : "";
+    const opening = cover && text ? coverTitle(text, ctx, t.font.family) : null;
+    const size = opening?.size ?? (value ? t.text.title : k.heading.slide);
+    const font = `${cover ? 700 : 600} ${size}px ${t.font.family}`;
+    const lineHeight = Math.round(size * (cover ? 1.02 : 1.15));
+    const lines = opening?.lines ?? (text ? fitLines(text, width, font, ctx.measure, 2) : []);
     const titleOnlyH = lines.length * lineHeight;
     const gap = t.space.lg;
     const eyebrowText = p.has("eyebrow") ? ellipsize(p.str("eyebrow").trim(), width, `600 ${t.text.caption}px ${t.font.family}`, ctx.measure) : "";
+    // The big number under the title, with its change below it; the subtitle comes after them.
+    const hasKids = ctx.visibleChildren(box.node).length > 0;
+    const figureSizes = hasKids ? FIGURE_SIZES.filter((s) => s <= FIGURE_WITH_CONTENT) : FIGURE_SIZES;
+    const figureSize = figureSizes.find((s) => ctx.measure.width(value, `700 ${s}px ${t.font.family}`) <= width) ?? figureSizes[figureSizes.length - 1]!;
+    const figureFont = `700 ${figureSize}px ${t.font.family}`;
+    const figureH = value ? Math.round(figureSize * 1.12) : 0;
+    const changeFont = `700 ${k.heading.slide}px ${t.font.family}`;
+    const changeText = value && p.has("change") ? ellipsize(p.str("change").trim(), width, changeFont, ctx.measure) : "";
+    const changeH = changeText ? Math.round(k.heading.slide * 1.25) : 0;
     const eyebrow = { text: eyebrowText, font: `600 ${t.text.caption}px ${t.font.family}`, height: eyebrowText ? Math.round(t.text.caption * 1.4) + t.space.xs : 0 };
     const subFont = `400 ${t.text.lead}px ${t.font.family}`;
     const subLines = p.has("subtitle") && p.str("subtitle").trim() ? fitLines(p.str("subtitle").trim(), width, subFont, ctx.measure, 2) : [];
     const subLH = Math.round(t.text.lead * 1.35);
     const subH = subLines.length ? t.space.sm + subLines.length * subLH : 0;
     // The eyebrow, title and subtitle together: everything below treats them as the title.
-    const titleH = eyebrow.height + titleOnlyH + subH;
+    const headH = eyebrow.height + titleOnlyH + subH;
+    // Alone on its slide, the number sits in the middle of the room under the title.
+    const figureGap = !value ? 0 : hasKids ? t.space.sm : Math.max(0, (DESIGN_H - pad * 2 - headH - figureH - changeH) / 2 - t.space.sm);
+    const titleH = headH + figureGap + figureH + changeH;
     const afterTitle = titleH ? (cover ? t.space.md : gap) : 0;
     // An agenda's rows are drawn by the slide under its title, and anything written under it comes after them.
     const place = placeOf.get(box.node);
@@ -224,8 +267,9 @@ export const slide: ComponentDef = {
       if (!found) content = lay(MIN_FIT);
     }
     if (cover && titleH + afterTitle + content <= usable) {
-      // The opening slide: title and what's under it together, in the middle.
-      titleTop = pad + (usable - titleH - afterTitle - content) / 2;
+      // The opening slide: title and what's under it together.
+      // They sit at the bottom left, clear of the art, just above the bottom line.
+      titleTop = pad + usable - titleH - (content ? afterTitle + content : 0) - t.space.sm;
       shiftY = titleTop - pad;
     } else if (content <= room) shiftY = cover || agendaH ? 0 : (room - content) / 2;
     const clipped = content * fit > room + 0.5;
@@ -243,14 +287,21 @@ export const slide: ComponentDef = {
     };
     const data: SlideData = {
       layout, scale, fit, transform, content, room, clipped, place,
-      title: { lines, font, size, lineHeight, top: titleTop + eyebrow.height },
+      title: { lines, font, size, lineHeight, top: titleTop + eyebrow.height, track: size >= 40 ? size * (cover ? TRACK : -0.02) : 0 },
       headTop: titleTop,
       eyebrow,
-      subtitle: { lines: subLines, font: subFont, lineHeight: subLH, top: titleTop + eyebrow.height + titleOnlyH + t.space.sm },
+      subtitle: { lines: subLines, font: subFont, lineHeight: subLH, top: titleTop + eyebrow.height + titleOnlyH + figureGap + figureH + changeH + t.space.sm },
       agenda: { rows, font: agendaFont, rowHeight, top: agendaTop },
       foot,
       clipBottom: (DESIGN_H - pad) * scale,
     };
+    if (value) {
+      const at = titleTop + eyebrow.height + titleOnlyH + figureGap;
+      data.figure = {
+        text: ellipsize(value, width, figureFont, ctx.measure), font: figureFont, size: figureSize, middle: at + figureH / 2,
+        change: changeText, changeFont, changeMiddle: at + figureH + changeH / 2,
+      };
+    }
     box.data = data;
   },
   childTransform: (box) => dataOf(box)?.transform ?? null,
@@ -263,6 +314,7 @@ export const slide: ComponentDef = {
     const said = [
       d?.place ? `Slide ${d.place.label ? d.place.label.replace(" / ", " of ") : `${d.place.index + 1} of ${d.place.count}`}` : "",
       p.has("eyebrow") ? p.str("eyebrow").trim() : "",
+      d?.figure ? [d.figure.text, d.figure.change].filter(Boolean).join(", ") : "",
       p.has("subtitle") ? p.str("subtitle").trim() : "",
       ...(d?.agenda.rows ?? []),
     ].filter(Boolean).join(". ");
@@ -284,7 +336,22 @@ export const slide: ComponentDef = {
     else ctx.roundRect(box.x, box.y, DESIGN_W, DESIGN_H, theme.radius.lg);
     g.fillStyle = c.raised;
     g.fill();
-    if (!square) {
+    const opening = coverSource(theme);
+    // Plain behind a number with elements under it: lines running through them would be noise.
+    const lines = !!d.figure && !box.children.length;
+    if (opening || lines) {
+      g.save();
+      g.clip();
+      if (opening) paintCover(g, box.x, box.y, DESIGN_W, DESIGN_H, opening.cover, opening.art);
+      else {
+        const art = artOf(theme);
+        paintFlow(g, box.x, box.y, { lines: 30, y: DESIGN_H * 0.9, height: DESIGN_H * 0.36, swing: 26, rise: 44, alpha: 0.42, width: DESIGN_W }, [art.main, art.near, art.far]);
+      }
+      g.restore();
+      if (square) { g.beginPath(); g.rect(box.x, box.y, DESIGN_W, DESIGN_H); }
+      else ctx.roundRect(box.x, box.y, DESIGN_W, DESIGN_H, theme.radius.lg);
+    }
+    if (!square && !opening) {
       g.lineWidth = 1 / s;
       g.strokeStyle = c.line;
       g.stroke();
@@ -301,12 +368,6 @@ export const slide: ComponentDef = {
       g.fillRect(box.x, box.y + DESIGN_H - theme.space.xs, DESIGN_W * Math.min(1, Math.max(0, place.progress)), theme.space.xs);
       g.restore();
     }
-    if (d.layout === "title" && t.lines.length) {
-      // The opening slide's accent rule, above its title.
-      ctx.roundRect(box.x + pad, box.y + d.headTop - theme.space.lg, theme.space.xl * 1.5, theme.space.xs, theme.space.xs / 2);
-      g.fillStyle = c.accent;
-      g.fill();
-    }
     g.textAlign = "left";
     g.textBaseline = "middle";
     if (d.eyebrow.text) {
@@ -316,7 +377,25 @@ export const slide: ComponentDef = {
     }
     g.fillStyle = c.ink;
     g.font = t.font;
-    t.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + t.top + t.lineHeight * (i + 0.5)));
+    // Large type is drawn a little tighter than it's measured, so it always fits. A browser without letterSpacing draws it as is.
+    const tracked = (px: number, draw: () => void) => {
+      const spaced = g as CanvasRenderingContext2D & { letterSpacing?: string };
+      if (px) spaced.letterSpacing = `${px}px`;
+      draw();
+      if (px) spaced.letterSpacing = "0px";
+    };
+    tracked(t.track, () => t.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + t.top + t.lineHeight * (i + 0.5))));
+    const n = d.figure;
+    if (n) {
+      g.font = n.font;
+      // Set a hair left, so the figure's own side space doesn't make it look indented under the title.
+      tracked(n.size * TRACK, () => g.fillText(n.text, box.x + pad - n.size * 0.03, box.y + n.middle + n.size * 0.04));
+      if (n.change) {
+        g.font = n.changeFont;
+        g.fillStyle = c.accent;
+        g.fillText(n.change, box.x + pad, box.y + n.changeMiddle);
+      }
+    }
     g.fillStyle = c.muted;
     g.font = d.subtitle.font;
     d.subtitle.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + d.subtitle.top + d.subtitle.lineHeight * (i + 0.5)));

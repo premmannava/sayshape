@@ -34,7 +34,7 @@ export interface ResolvedFill { from: string; to: string; text: string }
  * tokens are soft pastels, and mixed toward a dark page they go muddy (amber turns brown); this
  * gives the color back without changing how light it is, so the text that reads on it still does.
  */
-function richer(color: string | null, k: number): string | null {
+export function richer(color: string | null, k: number): string | null {
   const p = color ? parseColor(color) : null;
   if (!p) return color;
   const [r, g, b] = [p[0] / 255, p[1] / 255, p[2] / 255];
