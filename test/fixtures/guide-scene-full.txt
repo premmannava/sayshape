@@ -735,10 +735,10 @@ ELEMENTS
     example:
       empty "No results" detail="Try a wider price range." action="Clear filters" on=emit:clear_filters
 
-  schedule "<text>"  — Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), or a project plan across dates (view=timeline, dates as YYYY-MM-DD). Overlapping blocks sit side by side; it scrolls sideways when wide.
+  schedule "<text>"  — Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), a month calendar (view=month), or a project plan across dates (view=timeline, dates as YYYY-MM-DD). Overlapping blocks sit side by side; it scrolls sideways when wide.
     "<text>"  The title above it, e.g. Support rota.
     items=<expression, required>  The list of records, e.g. items=shifts. At most 200.
-    view=<day|week|timeline>  day: one day down a time axis, a column per rows= value. week: a column per day, at most 7. timeline: dates across, a bar per item, with a Today line.
+    view=<day|week|month|timeline>  day: one day down a time axis, a column per rows= value. week: a column per day, at most 7. timeline: dates across, a bar per item, with a Today line. month: a calendar, multi-day items as bars (date to end, dates).
     date=<name>  Field with each item's day as YYYY-MM-DD. In a timeline, used for an item with no start date (a one-day bar).
     start=<name>  Field with the start: a time as HH:MM (09:30) in day and week, a date as YYYY-MM-DD in a timeline.
     end=<name>  Field with the end, written the same way. Missing: an hour after the start, or the same day in a timeline.
@@ -1224,7 +1224,7 @@ PICK BY WHAT YOU'RE SHOWING (use these instead of rebuilding them from stats, pr
 - many rows with several columns: table items=rows holding table-column field=name
 - 2 to 4 options side by side, such as plans or products: compare holding compare-row best=low
 - one record's fields, such as an order, a customer or a flight: details holding detail
-- shifts, bookings or a project plan (Gantt) on a calendar: schedule view=week|day|timeline
+- shifts, bookings or a project plan (Gantt) on a calendar: schedule view=week|day|month|timeline
 - a pipeline or task board by stage: board stage=status move=true
 - a nested breakdown, or an org chart (kind=org): tree items=rows parent=parent
 - a process, journey or decision tree: flow items=steps next=next kind=kind
