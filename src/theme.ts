@@ -126,9 +126,10 @@ export interface Theme {
    * For slides: what a host sets for every deck. logo is
    * an image address (from the page's own origin or imageHosts) drawn small in
    * each slide's bottom left corner; square draws slides without their rounded
-   * frame, for pictures that fill a page.
+   * frame, for pictures that fill a page. still is set by a deck with
+   * motion=none, never by a host.
    */
-  deck?: { logo?: string; square?: boolean };
+  deck?: { logo?: string; square?: boolean; still?: boolean };
   /**
    * For slides: set on the theme inside a slide, never by
    * a host: how much larger than the screen's its type is. Elements with sizes

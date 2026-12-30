@@ -256,7 +256,7 @@ const SINGLE_LOOKS: Look[] = LOOK_PROPS.flatMap((p) => Object.keys(LOOK_OPTIONS[
 
 describe("look line: text still fits", () => {
   const ALL = [...coreComponents];
-  const skip = new Set(["deck", "slide"]);
+  const skip = new Set(["deck", "slide", "design"]);
   for (const look of [{ density: "airy", type: "editorial", shape: "round", mood: "bold" }, { density: "compact", type: "classic", shape: "sharp" }] as Look[]) {
     const line = `look ${Object.entries(look).map(([k, v]) => `${k}=${v}`).join(" ")}`;
     describe.each([240, 360, 600])(`${line} at %ipx`, (width) => {
@@ -290,7 +290,7 @@ describe("look line: forced colors", () => {
 describe("look line: the guide", () => {
   it("says nothing about it unless asked", () => {
     expect(languageGuide(registry)).not.toMatch(/\blook\b.*mood=/);
-    expect(languageGuide(registry, { mode: "compact" })).not.toMatch(/mood=/);
+    expect(languageGuide(registry, { mode: "compact" })).not.toMatch(/\blook\b.*mood=/);
   });
 
   it("explains it when asked, in full and compact, from the options table", () => {

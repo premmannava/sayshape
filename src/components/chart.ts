@@ -917,6 +917,16 @@ function paintHbarLoading(ctx: PaintCtx, d: ChartGeometry, box: Box, bounds: Rec
 }
 
 /** Draw horizontal bars: labels on the left, bars growing from the zero line, values at their ends. */
+/** How long a chart takes to draw itself in on a slide. */
+const SLIDE_REVEAL_MS = 850;
+
+/** A bar's turn as they grow: in order, but one the chart points out (highlight=) comes last, where the eye ends up. */
+function turnOf(d: ChartGeometry, i: number, n: number): number {
+  if (d.highlight?.length !== 1) return i;
+  const key = d.highlight[0]!;
+  return i === key ? n - 1 : i > key ? i - 1 : i;
+}
+
 function paintHbar(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: number, colorOf: (k: number) => string, reveal: number): void {
   const { g, theme } = ctx;
   const c = theme.colors;
@@ -946,7 +956,7 @@ function paintHbar(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: nu
     : null;
   d.slots.forEach((s, i) => {
     // A wave from top to bottom: each bar grows out of the zero line.
-    const grow = reveal < 1 ? staggered(reveal, i, n) : 1;
+    const grow = reveal < 1 ? staggered(reveal, turnOf(d, i, n), n) : 1;
     (s.bars ?? []).forEach((full, k) => {
       if (!full || full.w <= 0) return;
       const w = ctx.tween(box.node, `hbar:${i}:${k}`, full.w, 440) * grow;
@@ -967,7 +977,7 @@ function paintHbar(box: Box, ctx: PaintCtx, d: ChartGeometry, ox: number, oy: nu
   g.globalAlpha = base * fade;
   g.fillStyle = c.muted;
   d.slots.forEach((s, i) => {
-    const grow = reveal < 1 ? staggered(reveal, i, n) : 1;
+    const grow = reveal < 1 ? staggered(reveal, turnOf(d, i, n), n) : 1;
     s.valueLabels?.forEach((v, k) => {
       if (!v) return;
       const bar = s.bars?.[k];
@@ -1379,7 +1389,9 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
 
     // Just after its data arrived, or a person chose another shape: marks grow into place while the rest fades in.
     const turn = d.shapes ? ctx.view(box.node).shapeTurn : undefined;
-    const reveal = turn ? Math.min(ctx.reveal(box.node), ctx.progress(box, `shape:${turn}`, REVEAL_MS, "linear")) : ctx.reveal(box.node);
+    const arrived = turn ? Math.min(ctx.reveal(box.node), ctx.progress(box, `shape:${turn}`, REVEAL_MS, "linear")) : ctx.reveal(box.node);
+    // On a slide it draws itself in the first time it's seen, whether or not its data had to load.
+    const reveal = theme.zoom && !theme.deck?.still ? Math.min(arrived, ctx.progress(box, "slide", SLIDE_REVEAL_MS, "linear")) : arrived;
     paintShapeButton(box, ctx, d);
     paintChosen(box, ctx, d);
     if (d.marks) paintMarks(box, ctx, d.marks);
@@ -1452,7 +1464,7 @@ chart "Revenue vs last year" kind=line items=sales x=month y=revenue,last_year l
       g.restore();
       d.slots.forEach((s, i) => {
         // A wave from left to right: each bar grows out of the zero line.
-        const grow = reveal < 1 ? staggered(reveal, i, d.slots.length) : 1;
+        const grow = reveal < 1 ? staggered(reveal, turnOf(d, i, d.slots.length), d.slots.length) : 1;
         (s.bars ?? []).forEach((full, k) => {
           if (!full || full.h <= 0) return;
           const up = full.y + full.h / 2 < zero;

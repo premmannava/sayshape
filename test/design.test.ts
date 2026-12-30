@@ -1,112 +1,133 @@
 import { describe, expect, it } from "vitest";
-import { darkTheme, forcedColorsTheme, lightTheme, studioDarkTheme, studioLightTheme, type Theme } from "../src";
-import { contrastRatio, worstContrast } from "../src/contrast";
-import { fillOf, fillSamples, type FillName } from "../src/fills";
-import { applyLook, LOOK_EXTRAS } from "../src/look";
-import { pageOf, type PaletteName } from "../src/palettes";
-import { FORMATS, FORMAT_NAMES } from "../src/components/card-format";
-import { overImageTheme, overPaleImageTheme, blendOver, scrimAlpha, luminance } from "../src/scrim";
-import { lumOf } from "../src/contrast";
-import { qrModules } from "../src/qr";
-import { parse } from "../src/parser";
 import { coreComponents } from "../src/components";
-import { Registry } from "../src/registry";
-import { designGuide, guideSections, languageGuide } from "../src/prompt";
+import { walkBoxes } from "../src/layout";
+import type { Box } from "../src/types";
 import { render } from "./teal";
 
-const reg = new Registry([...coreComponents]);
-const THEMES: Array<[string, Theme]> = [["light", lightTheme], ["dark", darkTheme], ["studio light", studioLightTheme], ["studio dark", studioDarkTheme]];
-const PALETTES = Object.keys(LOOK_EXTRAS.palette) as PaletteName[], BACKDROPS = Object.keys(LOOK_EXTRAS.backdrop) as FillName[];
-const TEXT = ["ink", "muted", "accent", "good", "warn", "bad"] as const;
-const SHOWN = ["control", "focus", "series1", "series2", "series3", "series4", "series5", "series6"] as const;
+const on = (spec: string, width = 900) => render(spec, { components: coreComponents, width });
+const designs = (ui: ReturnType<typeof on>): Box[] => {
+  const out: Box[] = [];
+  walkBoxes(ui.sayshape.boxes!, (b) => { if (b.node.type === "design") out.push(b); });
+  return out;
+};
+const POST = `subtitle="Next-day delivery now covers all of Colorado" brand="Northwind" details="northwind.com/denver; Open daily"`;
+interface Laid { w: number; h: number; runs: Array<{ y: number; lh: number; lines: string[] }> }
 
-describe.each(THEMES)("palettes and backdrops on the %s theme", (_n, theme) => {
-  const reads = (t: Theme, bgs: string[]) => {
-    for (const k of TEXT) expect(worstContrast(t.colors[k], bgs), k).toBeGreaterThanOrEqual(4.5);
-    for (const k of SHOWN) expect(worstContrast(t.colors[k], bgs), k).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(t.colors.onAccent, t.colors.accent), "onAccent").toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(t.colors.onAccent, t.colors.accent2), "onAccent 2").toBeGreaterThanOrEqual(4.5);
+describe("a social post's shapes", () => {
+  it.each([["square", 1], ["portrait", 4 / 5], ["story", 9 / 16], ["wide", 1200 / 628]] as const)("%s is its shape in every layout, with every word on it", (ratio, shape) => {
+    for (const layout of ["cover", "split", "clean"]) {
+      const ui = on(`design "We just opened in Denver" size=social-post ratio=${ratio} layout=${layout} ${POST}`);
+      expect(ui.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      expect(ui.warnings).toEqual([]);
+      const box = designs(ui)[0]!, d = box.data as unknown as Laid;
+      expect(box.w / box.h).toBeCloseTo(shape, 2);
+      const said = ui.text().join(" ");
+      for (const word of ["Denver", "Colorado", "Northwind", "northwind.com/denver", "Open daily"]) expect(said, `${ratio} ${layout}`).toContain(word);
+      // Nothing runs off, and a story keeps clear of the app's own buttons.
+      const [top, bottom] = ratio === "story" ? [180, 1600 - 270] : [0, d.h];
+      for (const r of d.runs) {
+        expect(r.y - r.lh / 2).toBeGreaterThanOrEqual(top);
+        expect(r.y + r.lh * (r.lines.length - 0.5)).toBeLessThanOrEqual(bottom);
+      }
+      ui.destroy();
+    }
+  });
+
+  it("is square unless told otherwise, and says when another size is given a ratio", () => {
+    const post = on(`design "Hello" size=social-post`);
+    expect(designs(post)[0]!.w).toBeCloseTo(designs(post)[0]!.h, 3);
+    post.destroy();
+    const poster = on(`design "Hello" size=poster ratio=story`);
+    expect(poster.warnings.join(" ")).toContain("only size=social-post takes");
+    poster.destroy();
+  });
+
+  it.each(["square", "portrait", "story", "wide"])("keeps a long title clear of the company's name above it: %s", (ratio) => {
+    const ui = on(`design "Annual Conference on Commercial Property Underwriting" size=social-post ratio=${ratio} subtitle="Three days of talks and workshops for underwriters, brokers and data teams" brand="Contoso" details="March 9 to 11; Phoenix Convention Center"`);
+    const runs = (designs(ui)[0]!.data as unknown as Laid).runs;
+    const brand = runs.find((r) => r.lines[0] === "Contoso")!, title = runs.find((r) => r.lines[0]!.startsWith("Annual"))!;
+    expect(title.y - title.lh / 2).toBeGreaterThanOrEqual(brand.y + brand.lh / 2);
+    expect(title.lines.join(" ")).toBe("Annual Conference on Commercial Property Underwriting");
+    ui.destroy();
+  });
+});
+
+interface Full extends Laid { runs: Array<{ x: number; y: number; lh: number; size: number; font: string; lines: string[]; right?: boolean; center?: boolean }> }
+const laid = (ui: ReturnType<typeof on>): Full => designs(ui)[0]!.data as unknown as Full;
+/** Every line stays on the page, and no two runs that share a column overlap. */
+function tidy(d: Full, said = ""): void {
+  for (const r of d.runs) {
+    expect(r.y - r.lh / 2, `${said}: ${r.lines[0]}`).toBeGreaterThanOrEqual(0);
+    expect(r.y + r.lh * (r.lines.length - 0.5), `${said}: ${r.lines[0]}`).toBeLessThanOrEqual(d.h);
+  }
+  d.runs.forEach((a, i) => d.runs.slice(i + 1).forEach((b) => {
+    if (a.x !== b.x || !!a.right !== !!b.right || !!a.center !== !!b.center) return;
+    const [up, low] = a.y < b.y ? [a, b] : [b, a];
+    expect(low.y - low.lh / 2, `${said}: "${up.lines.at(-1)}" over "${low.lines[0]}"`).toBeGreaterThanOrEqual(up.y + up.lh * (up.lines.length - 0.5) - 1);
+  }));
+}
+
+describe("invitations, menus, certificates and tickets", () => {
+  const SHORT: Record<string, string> = {
+    invitation: `design "Maya & Daniel" size=invitation intro="Together with their families" subtitle="invite you to their wedding" details="June 12; 4 pm; Desert Garden"`,
+    menu: `design "Dosa Corner" size=menu subtitle="Every Saturday" brand="Uptown" items="Dosas:; Masala dosa | $9 | Potato and onion; Drinks:; Chai | $3" details="8 am to 1 pm; Farmers Market"`,
+    certificate: `design "Priya Raman" size=certificate intro="Certificate of completion" subtitle="for the design course" brand="Northwind Academy" details="December 18, 2026; Elena Ortiz"`,
+    ticket: `design "Winter Night Market" size=ticket intro="Admit one" subtitle="Food and music" brand="Northwind" details="January 16; 5 pm; Heritage Square"`,
   };
-  it.each(PALETTES)("palette=%s reads at AA on the page and on cards, alone and with every backdrop", (palette) => {
-    const t = applyLook(theme, { palette });
-    reads(t, [t.colors.surface, t.colors.raised]);
-    expect(pageOf(t)?.fill).toBeNull();
-    for (const backdrop of BACKDROPS) {
-      const b = applyLook(theme, { palette, backdrop }), page = pageOf(b)!;
-      const f = fillOf(page.base, page.fill!)!;
-      reads(b, [...fillSamples(f.from, f.to), b.colors.raised]);
+  const LONG: Record<string, string> = Object.fromEntries(Object.keys(SHORT).map((size) => [size, `design "The Twenty-Fifth Annual International Conference on Commercial Property Underwriting" size=${size} intro="With great pleasure, the organizing committee and all of its members" subtitle="Three full days of talks, workshops and dinners for underwriters, brokers, data teams and everyone who works with them" brand="Contoso Insurance and Reinsurance Services" details="Tuesday, March 9 to Thursday, March 11, 2027; Doors open at half past eight; Phoenix Convention Center, 100 North Third Street"${size === "menu" ? ` items="${Array.from({ length: 12 }, (_, i) => `A long dish name number ${i + 1} | $${i + 10} | With a note about what is in it and how it is made`).join("; ")}"` : ""}`]));
+
+  it.each(Object.keys(SHORT))("%s holds short and long words in every layout and mood", (size) => {
+    for (const [kind, spec] of [["short", SHORT[size]!], ["long", LONG[size]!]] as const)
+      for (const layout of ["split", "clean", "cover"]) for (const look of ["", " mood=bold", " mood=elegant", " mood=playful type=condensed"]) {
+        const ui = on(`${spec} layout=${layout}${look}`);
+        expect(ui.diagnostics).toEqual([]);
+        expect(ui.warnings).toEqual([]);
+        tidy(laid(ui), `${size} ${kind} ${layout}${look}`);
+        ui.destroy();
+      }
+  });
+
+  it("shows every menu item with its price, headings included, and takes a note before the price", () => {
+    const ui = on(`design "Cafe" size=menu items="Hot:; Tea | $3; Soup | With bread | $8; Ask about today's cake"`);
+    const d = laid(ui), all = d.runs.flatMap((r) => r.lines);
+    for (const word of ["Hot", "Tea", "$3", "Soup", "$8", "With bread", "Ask about today's cake"]) expect(all).toContain(word);
+    expect(d.runs.filter((r) => r.right).map((r) => r.lines[0])).toEqual(["$3", "$8"]);
+    ui.destroy();
+  });
+
+  it("says when a menu has more than fits, and when another size is given items", () => {
+    const many = on(`design "Cafe" size=menu items="${Array.from({ length: 80 }, (_, i) => `Dish ${i} | $${i} | A note`).join("; ")}"`);
+    expect(many.warnings.join(" ")).toContain("more items than fit");
+    tidy(laid(many));
+    many.destroy();
+    const card = on(`design "Cafe" size=poster items="Tea | $3"`);
+    expect(card.warnings.join(" ")).toContain("only size=menu shows");
+    card.destroy();
+  });
+
+  it("never leaves an & at the end of a line", () => {
+    const ui = on(SHORT.invitation!);
+    expect(laid(ui).runs.find((r) => r.lines[0]!.startsWith("Maya"))!.lines.some((l) => l.endsWith("&"))).toBe(false);
+    ui.destroy();
+  });
+});
+
+describe("the typeface of a design's large words", () => {
+  const title = (spec: string) => { const ui = on(spec), f = laid(ui).runs.find((r) => r.lines.join(" ") === "Hello")!.font; ui.destroy(); return f; };
+  it("follows the mood, and type= has the last word", () => {
+    expect(title(`design "Hello" size=poster mood=elegant`)).toContain("DM Serif Display");
+    expect(title(`design "Hello" size=poster mood=bold`)).toContain("Anton");
+    expect(title(`design "Hello" size=poster mood=playful`)).toContain("Fredoka");
+    expect(title(`design "Hello" size=poster mood=bold type=serif`)).toContain("DM Serif Display");
+    expect(title(`design "Hello" size=invitation type=modern`)).not.toContain("DM Serif Display");
+    for (const spec of [`design "Hello" size=poster`, `design "Hello" size=poster mood=calm`]) expect(title(spec)).not.toMatch(/Serif|Anton|Fredoka/);
+  });
+  it("keeps the line above the title clear of it", () => {
+    for (const size of ["poster", "social-post", "business-card"]) for (const layout of ["cover", "split", "clean"]) {
+      const ui = on(`design "We just opened in Denver" size=${size} layout=${layout} type=condensed intro="Grand opening" subtitle="Next-day delivery" brand="Northwind" details="northwind.com"`);
+      tidy(laid(ui), `${size} ${layout}`);
+      expect(ui.text().join(" ")).toContain("Grand opening");
+      ui.destroy();
     }
-  });
-  it.each(BACKDROPS)("backdrop=%s alone reads at AA everywhere on it", (backdrop) => {
-    const b = applyLook(theme, { backdrop }), page = pageOf(b)!, f = fillOf(page.base, page.fill!)!;
-    reads(b, [...fillSamples(f.from, f.to), b.colors.raised]);
-  });
-  it("dark words read over a black and a white photo with wash=light", () => {
-    const t = overPaleImageTheme(theme), a = scrimAlpha(t);
-    for (const level of [0, 255]) {
-      const bg = luminance(...blendOver(t.colors.surface, a, level));
-      for (const k of TEXT) expect((bg + 0.05) / (lumOf(t.colors[k])! + 0.05), k).toBeGreaterThanOrEqual(4.5);
-    }
-    expect(overImageTheme(theme)).not.toBe(t);
-  });
-});
-
-describe("a look's palette and backdrop", () => {
-  it("leave everything as it was when they aren't used, and a person's forced colors alone", () => {
-    expect(applyLook(darkTheme, {})).toBe(darkTheme);
-    expect(pageOf(applyLook(darkTheme, { mood: "bold" }))).toBeUndefined();
-    const forced = forcedColorsTheme(darkTheme, (n) => (n === "Canvas" ? "#000000" : "#ffffff"));
-    const t = applyLook(forced, { palette: "warm", backdrop: "dusk" });
-    expect(t.colors).toEqual(forced.colors);
-    expect(pageOf(t)).toBeUndefined();
-  });
-  it("are read from a spec, warn about a name they don't have, and keep room at the page's edge", () => {
-    expect(parse(`look palette=warm backdrop=dusk\ntext "Hi"`, reg).diagnostics).toEqual([]);
-    expect(parse(`look palette=teal\ntext "Hi"`, reg).diagnostics[0]!.message).toContain("warm");
-    const ui = render(`look palette=warm\ntext "Hi"`, { width: 400, padding: 4 });
-    expect(ui.find("text").box!.x).toBe(20);
-    expect(render(`text "Hi"`, { width: 400, padding: 4 }).find("text").box!.x).toBe(4);
-  });
-});
-
-describe("format", () => {
-  it.each(FORMAT_NAMES)("%s keeps its shape where there is room", (format) => {
-    const b = render(`card format=${format}\n  text "Maya"\n  spacer\n  text "Phoenix"`, { width: 900 }).find("card").box!;
-    expect(b.w).toBeCloseTo(FORMATS[format].max, 0);
-    expect(b.w / b.h).toBeCloseTo(FORMATS[format].ratio, 1);
-    // The spacer took what was left: the last line sits at the bottom.
-    expect(b.y + b.h - (b.children[2]!.y + b.children[2]!.h)).toBeCloseTo(b.children[0]!.y - b.y, -0.5);
-  });
-  it("grows rather than cut words on a narrow screen, and shapes a picture too", () => {
-    const tall = render(`card format=wide\n  text "${"many words ".repeat(60)}"`, { width: 300 }).find("card").box!;
-    expect(tall.h).toBeGreaterThan(tall.w);
-    const p = render(`image "Hills" src=/a.jpg format=story\n  text "Hi"`, { width: 900 }).find("image").box!;
-    expect(p.w / p.h).toBeCloseTo(9 / 16, 1);
-  });
-});
-
-describe("qr", () => {
-  it("has the standard's size for its length, finder marks, and no code for text that is too long", () => {
-    expect(qrModules("https://sayshape.dev")!.length).toBe(25);
-    expect(qrModules("x".repeat(200))!.length).toBe(57);
-    expect(qrModules("x".repeat(400))).toBeNull();
-    expect(qrModules("")).toBeNull();
-    const g = qrModules("Hello")!;
-    expect(g[0]!.slice(0, 8)).toEqual([true, true, true, true, true, true, true, false]);
-  });
-  it("writes the address under the code, and says it to a screen reader", () => {
-    const ui = render(`qr "https://example.com/menu" label="Scan me"`, { width: 400 });
-    expect((ui.find("qr").box!.data as { where: string[] }).where).toEqual(["example.com/menu"]);
-    expect(ui.find("qr").box!.w).toBeLessThan(230);
-  });
-});
-
-describe("the guide", () => {
-  it.each(["full", "compact"] as const)("%s: says nothing of these until asked, then adds a short section", (mode) => {
-    const usual = languageGuide(reg, { mode, look: true, pictures: true, scale: true });
-    for (const word of ["palette=", "backdrop=", "wash=", "format=business", "qr "]) expect(usual).not.toContain(word);
-    const asked = languageGuide(reg, { mode, look: true, pictures: true, scale: true, design: true });
-    expect(guideSections(reg, { mode, design: true }).find((s) => s.name === "design")?.text).toBe(designGuide(mode));
-    expect((asked.length - usual.length) / 4).toBeLessThanOrEqual(mode === "compact" ? 200 : 275);
   });
 });

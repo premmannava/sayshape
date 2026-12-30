@@ -15,16 +15,17 @@ import { App, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } f
 import { SayShape } from "../../../src/engine";
 import { coreComponents } from "../../../src/components";
 import { sceneComponents } from "../../../src/components/scene";
+import { LETTER_FACES } from "../../../src/components/design/letters";
 import type { Theme } from "../../../src/theme";
 import type { Box, Value } from "../../../src/types";
 import { tidySpec } from "../../../src/model/clean";
 import { eventDelivery, imageName, nextChunk, outcomeOf } from "./messages";
 import { firstFamily, type ReadVar } from "./host-theme";
 import { needsToolbarRow } from "./toolbar-room";
-import { COPY_ACTION, DECK_ACTION, DEFAULT_PRESET, PRESENT_ACTION, interfaceTheme, isPresetId, MOTION_ACTION, SAVE_ACTION, TOOLBAR_PADDING, toolbarSpec, toolbarTheme, toolbarWidth, themeForPreset, type Tools } from "./theme-selection";
+import { COPY_ACTION, DEFAULT_PRESET, PRESENT_ACTION, interfaceTheme, isPresetId, MOTION_ACTION, SAVE_ACTION, TOOLBAR_PADDING, toolbarSpec, toolbarTheme, toolbarWidth, themeForPreset, type Tools } from "./theme-selection";
 import { browserClipboard, writeClipboard } from "./clipboard";
 import { toolButton } from "./tool-button";
-import { deflated, fromDataUrl, pdfOf, pptxOf, rgbOf, toBase64, type SlidePicture } from "./deck-file";
+import { deflated, fromDataUrl, pdfOf, rgbOf, toBase64, type SlidePicture } from "./deck-file";
 import { readViewOptions } from "./view-options";
 import { viewBackground } from "./chat-look";
 import { announce, brandColorFor, chosenColors, colorsArrival, sameColors, toolColors } from "./host-brand";
@@ -165,7 +166,7 @@ async function loadFaces(theme: Theme): Promise<void> {
     ? [400, 600, 700].map((w) => `${w} 15px "${family}"`)
     : FACES;
   await Promise.race([
-    Promise.all(faces.map((f) => document.fonts.load(f))).catch(() => undefined),
+    Promise.all([...faces, ...LETTER_FACES].map((f) => document.fonts.load(f))).catch(() => undefined),
     new Promise((done) => setTimeout(done, 1500)),
   ]);
 }
@@ -263,7 +264,7 @@ function show(spec: string, final: boolean): void {
     // The streamed text can differ from the final arguments (healed JSON); the final spec wins.
     if (sayshape.spec !== spec) { sayshape.setSpec(spec, { resetState: true }); applyHostData(); }
   }
-  // The toolbar offers PDF and PowerPoint while a deck is showing.
+  // The toolbar offers PDF while a deck is showing.
   const deck = showsDeck();
   // The toolbar starts without the deck tools, so a view that never shows a deck looks as it always did.
   if (deck && !toolbarHasDeck) buildToolbar(true);
@@ -520,7 +521,7 @@ async function deliver(name: string, value: Value | undefined, state: Record<str
 async function saveImage(): Promise<void> {
   if (!sayshape) return;
   if (introShowing || folded) { sayshape.notify("There's no interface to save yet"); return; }
-  if (showsDeck()) { await saveDeck("pdf"); return; }
+  if (showsDeck()) { await saveDeck(); return; }
   let blob = "";
   try {
     const picture = await sayshape.picture({ pixelRatio: 2 });
@@ -550,30 +551,24 @@ const DECK_FILE_WIDTH = 1000;
 const DECK_FILE_SHARPNESS = 3;
 /** The most slides a file holds; a longer deck is saved up to here. */
 const MAX_FILE_SLIDES = 60;
-const DECK_FILES = {
-  pdf: { ext: "pdf", mime: "application/pdf", name: "PDF" },
-  pptx: { ext: "pptx", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", name: "PowerPoint file" },
-} as const;
 
 /**
- * Save the deck as a PDF or a PowerPoint file with a page per slide
+ * Save the deck as a PDF with a page per slide.
  * Each slide is drawn by the engine on a copy, as
  * it is now, after anything the person changed, and goes in as a picture: the
  * file looks exactly like the chat, and nothing in it can be edited. Nothing
  * goes to the model.
  */
-async function saveDeck(kind: keyof typeof DECK_FILES): Promise<void> {
+async function saveDeck(): Promise<void> {
   if (!sayshape) return;
-  const file = DECK_FILES[kind];
   const engine = sayshape;
-  let key = "", count = 0, titles: string[] = [];
+  let key = "", count = 0;
   // The first deck's slide; the deck's box is met first and says where its page lives and how many slides it has.
   const frame = (b: Box): boolean => {
     if (b.node.type === "deck" && !count) {
       key = b.node.props.bind ?? "";
-      const d = b.data as { count?: number; titles?: string[] } | undefined;
+      const d = b.data as { count?: number } | undefined;
       count = d?.count ?? 0;
-      titles = d?.titles ?? [];
     }
     return b.node.type === "slide";
   };
@@ -582,8 +577,7 @@ async function saveDeck(kind: keyof typeof DECK_FILES): Promise<void> {
     const square = face ? { theme: { ...face, deck: { ...face.deck, square: true } } } : {};
     const c = await engine.picture({ pixelRatio: DECK_FILE_SHARPNESS, width: DECK_FILE_WIDTH, widen: false, frame, ...square, ...(state ? { state } : {}) });
     const size = { width: c.width, height: c.height };
-    // Without loss, so text keeps its edges: a PNG for PowerPoint, the pixels themselves for a PDF.
-    if (kind === "pptx") return { data: fromDataUrl(c.toDataURL("image/png")), format: "png", ...size };
+    // Without loss, so text keeps its edges: the pixels themselves.
     const pixels = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data;
     const packed = pixels ? await deflated(rgbOf(pixels)) : null;
     if (packed) return { data: packed, format: "rgb", ...size };
@@ -591,7 +585,7 @@ async function saveDeck(kind: keyof typeof DECK_FILES): Promise<void> {
   };
   let blob = "";
   try {
-    engine.notify(`Making the ${file.name}…`);
+    engine.notify("Making the PDF…");
     const first = await draw();
     const slides: SlidePicture[] = [];
     // A page kept somewhere a plain name can't reach (t.page) can't be set on the copy: the slide showing is saved.
@@ -600,17 +594,17 @@ async function saveDeck(kind: keyof typeof DECK_FILES): Promise<void> {
     } else {
       slides.push(first);
     }
-    if (slides.every((s) => s.data.length > 0)) blob = toBase64(kind === "pdf" ? pdfOf(slides) : pptxOf(slides, titles));
+    if (slides.every((s) => s.data.length > 0)) blob = toBase64(pdfOf(slides));
   } catch {
     blob = "";
   }
-  if (!blob) { engine.notify(`Couldn't make the ${file.name}`); return; }
+  if (!blob) { engine.notify("Couldn't make the PDF"); return; }
   try {
-    const name = imageName(engine.spec).replace(/\.png$/, `.${file.ext}`);
-    const r = await app.downloadFile({ contents: [{ type: "resource", resource: { uri: `file:///${name}`, mimeType: file.mime, blob } }] });
-    engine.notify(r.isError ? `The ${file.name} wasn't saved` : `${kind === "pdf" ? "PDF" : "PowerPoint file"} saved`);
+    const name = imageName(engine.spec).replace(/\.png$/, ".pdf");
+    const r = await app.downloadFile({ contents: [{ type: "resource", resource: { uri: `file:///${name}`, mimeType: "application/pdf", blob } }] });
+    engine.notify(r.isError ? "The PDF wasn't saved" : "PDF saved");
   } catch {
-    engine.notify(`Couldn't save the ${file.name}`);
+    engine.notify("Couldn't save the PDF");
   }
 }
 
@@ -669,7 +663,7 @@ let tools: Tools = { picker: false, copy: false, save: false, theme: DEFAULT_PRE
 let toolbarHasDeck = false;
 
 /**
- * Draw the toolbar. With deck tools (PowerPoint, Present, a PDF in place of the image) it is wider, so it is
+ * Draw the toolbar. With deck tools (Present, a PDF in place of the image) it is wider, so it is
  * built that way only once a deck shows, and then again from scratch with them; state the person changed in it
  * (the theme picked, motion paused) carries over.
  */
@@ -695,7 +689,6 @@ function buildToolbar(deck: boolean): void {
   });
   themePicker.on("action", ({ name, value }: { name: string; value: Value | undefined }) => {
     if (name === SAVE_ACTION) { void saveImage(); return; }
-    if (name === DECK_ACTION) { void saveDeck("pptx"); return; }
     if (name === PRESENT_ACTION) { void togglePresent(); return; }
     if (name === COPY_ACTION) { void copyText(); return; }
     if (name === MOTION_ACTION) { toggleMotion(); return; }

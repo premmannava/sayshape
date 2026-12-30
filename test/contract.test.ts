@@ -33,7 +33,7 @@ const ALL: ComponentDef[] = [...coreComponents, ...sceneComponents, ...deviceCom
  */
 const SCENE_TYPES = new Set(sceneComponents.map((c) => c.type));
 /** Slides draw a slide, and everything on it, scaled to fit (childTransform), which the text check can't follow either. */
-const SLIDE_TYPES = new Set(["deck", "slide"]);
+const SLIDE_TYPES = new Set(["deck", "slide", "design"]);
 /** A device draws its screen, and everything on it, scaled to fit (childTransform) too. */
 const DEVICE_TYPES = new Set(deviceComponents.map((c) => c.type));
 const registry = new Registry(ALL);
@@ -179,7 +179,7 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
     });
   });
 
-  // Scenes, slides and devices draw through a transform (they scale to fit), which the check can't follow.
+  // Scenes, slides, designs and devices draw through a transform (they scale to fit), which the check can't follow.
   if (!SCENE_TYPES.has(def.type) && !SLIDE_TYPES.has(def.type) && !DEVICE_TYPES.has(def.type)) {
     describe.each(FIT_WIDTHS)("drawn at %ipx", (width) => {
       it("keeps its text inside itself, without squeezing it", () => {
@@ -215,7 +215,8 @@ describe.each(ALL.map((d) => [d.type, d] as const))("%s", (_type, def) => {
         // A gradient's stop may be a theme color at an opacity.
         const [r, g, b] = /^rgba\((\d+), (\d+), (\d+), /.exec(color)?.slice(1).map(Number) ?? [];
         const faded = r !== undefined && [...palette].some((p) => { const c = parseColor(p); return c && c[0] === r && c[1] === g && c[2] === b; });
-        if (!SCENE_TYPES.has(def.type)) expect(faded || palette.has(color), `${op.op} used "${color}", which isn't a theme color`).toBe(true);
+        // Slides and designs mix their art from the accent (src/components/design/art.ts).
+        if (!SCENE_TYPES.has(def.type) && !SLIDE_TYPES.has(def.type)) expect(faded || palette.has(color), `${op.op} used "${color}", which isn't a theme color`).toBe(true);
         if (op.font) {
           const themed = op.font.includes(theme.font.family) || op.font.includes(theme.font.mono);
           expect(themed, `${op.op} used the font "${op.font}", which isn't a theme font`).toBe(true);

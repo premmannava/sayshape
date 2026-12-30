@@ -19,5 +19,5 @@ import { deck } from "./deck";
 import { slide } from "./slide";
 
 export { deck, slide };
-export { DESIGN_W, DESIGN_H, MIN_FIT } from "./slide";
+export { DESIGN_W, DESIGN_H, MIN_FIT, TALL_W, TALL_H } from "./slide";
 export { slideTheme, slideTokens } from "./theme";
