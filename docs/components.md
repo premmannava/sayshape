@@ -1051,13 +1051,13 @@ empty "No results" detail="Try a wider price range." action="Clear filters" on=e
 
 ### `schedule`
 
-Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), or a project plan across dates (view=timeline, dates as YYYY-MM-DD). Overlapping blocks sit side by side; it scrolls sideways when wide.
+Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), a month calendar (view=month), or a project plan across dates (view=timeline, dates as YYYY-MM-DD). Overlapping blocks sit side by side; it scrolls sideways when wide.
 
 | Prop | Type | Description |
 |---|---|---|
 | `"text"` | text | The title above it, e.g. Support rota. |
 | `items` | expression, required | The list of records, e.g. items=shifts. At most 200. |
-| `view` | `day` / `week` / `timeline` | day: one day down a time axis, a column per rows= value. week: a column per day, at most 7. timeline: dates across, a bar per item, with a Today line. |
+| `view` | `day` / `week` / `month` / `timeline` | day: one day down a time axis, a column per rows= value. week: a column per day, at most 7. timeline: dates across, a bar per item, with a Today line. month: a calendar, multi-day items as bars (date to end, dates). |
 | `date` | name | Field with each item's day as YYYY-MM-DD. In a timeline, used for an item with no start date (a one-day bar). |
 | `start` | name | Field with the start: a time as HH:MM (09:30) in day and week, a date as YYYY-MM-DD in a timeline. |
 | `end` | name | Field with the end, written the same way. Missing: an hour after the start, or the same day in a timeline. |
@@ -1333,8 +1333,11 @@ One part of an infographic: its kind says how its items are drawn.
 | Prop | Type | Description |
 |---|---|---|
 | `"text"` | text, required | Its heading. For kind=number, what the number counts. |
-| `kind` | `steps` / `list` / `timeline` / `fill` / `split` / `count` / `bars` / `levels` / `compare` / `cycle` / `figures` / `map` / `number` | steps, list (no order), timeline, fill (a picture cut into shares), split (a bar cut into shares), count (3 of 10, or 5 to 1), bars, levels, compare, cycle, figures, map (countries) or number. |
+| `kind` | `steps` / `list` / `timeline` / `fill` / `split` / `count` / `bars` / `levels` / `compare` / `cycle` / `figures` / `map` / `terms` / `quiz` / `number` | steps, list (no order), timeline, fill (a picture cut into shares), split (a bar cut into shares), count (3 of 10, or 5 to 1), bars, levels, compare, cycle, figures, map (countries), terms (words and meanings), quiz (questions and answers) or number. |
 | `items` | string | The part's items, separated by semicolons, each one's fields by \|. |
+| `rows` | expression | In place of items=: a list of records, so figures come from the data, e.g. rows=byMonth. |
+| `fields` | string | With rows=: its fields in the order the kind takes them, separated by \|, e.g. month \| amount. |
+| `format` | `text` / `number` / `money` / `percent` / `date` / `compact` | With rows=: how its numbers read, e.g. money ($1,200) or a currency's code (EUR: €1,200). |
 | `value` | string | kind=number: the figure, e.g. 7–9. kind=count: 3 of 10, or 5 to 1. |
 | `picture` | string | kind=fill, count and cycle: the picture's name; for a count like 5 to 1, two names separated by a semicolon. |
 | `levels` | string | kind=levels: the levels, top first, separated by semicolons. |

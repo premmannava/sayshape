@@ -11,6 +11,8 @@ import { fitTitle } from "../design/fit";
 import { MOODS } from "../design/looks";
 import { lettersFor } from "../design/letters";
 import { paintRuns, type Run } from "../design/runs";
+import { FORMAT_NAMES } from "../formats";
+import { rowsFrom } from "./data";
 import { blockTone, KINDS, layoutPart, listOf, pageOf, popOf, shade, startPage, tintOf, type Paint, type PartWords, wordTone } from "./parts";
 import { drawPicture, PICTURE_NAMES, pictureFor } from "./pictures";
 
@@ -18,13 +20,19 @@ import { drawPicture, PICTURE_NAMES, pictureFor } from "./pictures";
 const PHONE = 440;
 interface Data { [key: string]: unknown; scale: number; w: number; h: number; marks: ((p: Paint) => void)[]; runs: Run[]; inks: Map<Run, (p: Paint) => string>; said: string }
 
+/** Whole money without its cents, as posters write it: money() gives $3,675.00. */
+const whole = (text: string): string => text.replace(/(\d)\.00(?![\d%])/g, "$1");
+
 export const part: ComponentDef = {
   type: "part", category: "layout", optIn: true,
   description: "One part of an infographic: its kind says how its items are drawn.",
   text: { description: "Its heading. For kind=number, what the number counts.", required: true },
   props: {
-    kind: { type: "enum", values: KINDS, default: "steps", description: "steps, list (no order), timeline, fill (a picture cut into shares), split (a bar cut into shares), count (3 of 10, or 5 to 1), bars, levels, compare, cycle, figures, map (countries) or number." },
+    kind: { type: "enum", values: KINDS, default: "steps", description: "steps, list (no order), timeline, fill (a picture cut into shares), split (a bar cut into shares), count (3 of 10, or 5 to 1), bars, levels, compare, cycle, figures, map (countries), terms (words and meanings), quiz (questions and answers) or number." },
     items: { type: "string", description: "The part's items, separated by semicolons, each one's fields by |." },
+    rows: { type: "expression", description: "In place of items=: a list of records, so figures come from the data, e.g. rows=byMonth." },
+    fields: { type: "string", description: "With rows=: its fields in the order the kind takes them, separated by |, e.g. month | amount." },
+    format: { type: "enum", values: FORMAT_NAMES, currency: true, default: "text", description: "With rows=: how its numbers read, e.g. money ($1,200) or a currency's code (EUR: €1,200)." },
     value: { type: "string", description: "kind=number: the figure, e.g. 7–9. kind=count: 3 of 10, or 5 to 1." },
     picture: { type: "string", description: "kind=fill, count and cycle: the picture's name; for a count like 5 to 1, two names separated by a semicolon." },
     levels: { type: "string", description: "kind=levels: the levels, top first, separated by semicolons." },
@@ -57,7 +65,7 @@ export const infographic: ComponentDef = {
     const phone = box.w < PHONE, W = phone ? 540 : 900, pad = phone ? 36 : 64;
     const letters = lettersFor(undefined, p.has("mood") ? p.oneOf("mood", MOODS, "calm") : undefined, "modern", family);
     const s = startPage(W, pad, phone, family, letters, ctx.measure);
-    const title = p.text().trim(), subtitle = p.str("subtitle").trim(), asked = p.str("picture").trim(), named = pictureFor(asked);
+    const title = whole(p.text().trim()), subtitle = whole(p.str("subtitle").trim()), asked = p.str("picture").trim(), named = pictureFor(asked);
     // A picture the first part fills with shares isn't drawn twice in a row.
     const next = box.node.children[0] && ctx.props(box.node.children[0]), hero = next && typeof named === "string" && next.oneOf("kind", KINDS, "steps") === "fill" && pictureFor(next.str("picture")) === named ? null : named;
     if (asked && !named) ctx.warn?.(`infographic "${title}" on line ${box.node.line} has picture=${asked}, which isn't a picture or an icon, so none is drawn`);
@@ -84,11 +92,12 @@ export const infographic: ComponentDef = {
     const said = [subtitle];
     box.node.children.forEach((child, index) => {
       const q = ctx.props(child);
+      const kind = q.oneOf("kind", KINDS, "steps"), warn = (why: string) => ctx.warn?.(`part "${q.text().trim()}" on line ${child.line} ${why}`);
       const words: PartWords = {
-        kind: q.oneOf("kind", KINDS, "steps"), heading: q.text().trim(), note: q.str("note").trim(), value: q.str("value").trim(), picture: q.str("picture").trim(),
-        levels: listOf(q.str("levels")), axis: listOf(q.str("axis")), rows: listOf(q.str("items")).map((v) => v.split("|").map((c) => c.trim())),
+        kind, heading: whole(q.text().trim()), note: whole(q.str("note").trim()), value: whole(q.str("value").trim()), picture: q.str("picture").trim(),
+        levels: listOf(q.str("levels")), axis: listOf(q.str("axis")), rows: rowsFrom(q, kind, warn) ?? listOf(q.str("items")).map((v) => v.split("|").map((c) => c.trim())),
       };
-      said.push(...layoutPart(s, words, index === box.node.children.length - 1, (why) => ctx.warn?.(`part "${words.heading}" on line ${child.line} ${why}`)));
+      said.push(...layoutPart(s, words, index === box.node.children.length - 1, warn));
     });
     const H = s.y + (s.open ? pad * 0.35 : 0);
     box.h = H * (box.w / W);

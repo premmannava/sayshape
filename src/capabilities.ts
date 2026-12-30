@@ -60,7 +60,7 @@ export interface CapabilityDef {
 export const CAPABILITIES: readonly CapabilityDef[] = [
   { name: "report", requires: "presets", instead: ["data", "lists"], when: "figures, charts and a table over one list, with filters, and nothing else on screen reads those filters" },
   { name: "design", requires: "design", elements: ["design", "qr"], instead: ["layout", "content"], when: "one finished piece to look at, print or share: a business card, poster, social post, invitation, menu with prices, certificate or event ticket" },
-  { name: "infographic", requires: "design", elements: ["infographic", "part"], instead: ["layout", "content"], when: "a tall picture explaining a topic" },
+  { name: "infographic", requires: "design", elements: ["infographic", "part"], instead: ["layout", "content"], when: "a tall picture explaining a topic or data, or a study sheet" },
   { name: "lists", elements: ["each"], fullSections: ["data"], examples: ["orders", "todo", "shopping"], when: "lists and records in state: repeat with each; filter, sort, group and total them" },
   { name: "calculations", elements: ["stat", "stepper", "slider"], examples: ["calculator"], when: "values worked out from other values with derive, updating as people change inputs" },
   { name: "forms", categories: ["input"], except: ["link", "menu", "menu-item"], examples: ["signup", "form"], when: "fields, choices and buttons people fill in: required=, error= and disabled= checks, and emit: to send it" },

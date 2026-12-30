@@ -29,6 +29,7 @@
  * annotations gained its title, in both tools files. And another: drawn results gained
  * _meta.ui.resourceUri, which Slack reads from the result, in both results files and both tools files.
  * And another: charts took bind=, which adds its line to the quick start's picks in main/ui-tools.json.
+ * And the month calendar: schedule view= in the same picks.
  * And another: finished designs joined show_interface's description and the topics, in both tools files.
  * And another: infographics joined show_interface's description and the topics, in both tools files.
  * And another: a secondary button is described as quiet, since it lost its outline, in main/ui-results.json.)

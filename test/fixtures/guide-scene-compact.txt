@@ -89,7 +89,7 @@ ELEMENTS (prop=type: ! required, a|b one of these, cond/expr an expression, path
 - progress value=number! max=number label=text tone=default|muted|accent|good|warn|bad show=percent|value — A horizontal bar showing how far a value is toward a maximum.
 - skeleton shape=text|block|circle lines=number height=number — A grey placeholder shown while content loads: lines of text, a block or a circle.
 - empty "text" detail=text action=text on=action icon=text — A friendly message for when there is nothing to show, with an optional button to move on.
-- schedule ["text"] items=expr! view=day|week|timeline date=name start=name end=name label=name rows=name tone=name key=name bind=path on=action — Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), or a project plan across dates (view=timeline, dates as YYYY-MM-DD).
+- schedule ["text"] items=expr! view=day|week|month|timeline date=name start=name end=name label=name rows=name tone=name key=name bind=path on=action — Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), a month calendar (view=month), or a project plan across dates (view=timeline, dates as YYYY-MM-DD).
 - board ["text"] items=expr! stage=name! stages=text title=name detail=name value=name format=text|number|money sum=name tone=name key=name bind=path move=true|false on=action — Columns of cards by stage, from a list: a sales pipeline, a task board, hiring stages, support tickets.
 - tree ["text"] items=expr! id=name parent=name label=name detail=name value=name format=text|number|money kind=list|org open=number bind=path on=action — A hierarchy from a flat list where each record names its parent: an org chart, folders, a budget by department.
 - flow ["text"] items=expr! id=name label=name next=name kind=name edges=expr direction=down|right bind=path on=action — Boxes joined by arrows, laid out automatically from a list of steps and where each leads: an approval process, a customer journey, a decision tree.
@@ -136,7 +136,7 @@ PICK BY WHAT YOU'RE SHOWING (use these instead of rebuilding them from stats, pr
 - many rows with several columns: table items=rows holding table-column field=name
 - 2 to 4 options side by side, such as plans or products: compare holding compare-row best=low
 - one record's fields, such as an order, a customer or a flight: details holding detail
-- shifts, bookings or a project plan (Gantt) on a calendar: schedule view=week|day|timeline
+- shifts, bookings or a project plan (Gantt) on a calendar: schedule view=week|day|month|timeline
 - a pipeline or task board by stage: board stage=status move=true
 - a nested breakdown, or an org chart (kind=org): tree items=rows parent=parent
 - a process, journey or decision tree: flow items=steps next=next kind=kind

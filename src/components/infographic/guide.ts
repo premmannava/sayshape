@@ -12,6 +12,12 @@ export const INFOGRAPHIC_EXAMPLES = [
   `infographic "From cherry to cup" picture=cup mood=playful subtitle="Four steps behind your coffee"
   part "How it's made" kind=steps items="Pick | Cherries turn red | basket; Dry | Beans lose most of their water | sun; Roast | Heat brings out flavor | flame; Brew | Hot water, just off the boil | coffee"
   part "pounds of cherries make one pound of beans" kind=count value="5 to 1" picture="cherry; bean"`,
+  `state sales=[{month: "Jan", item: "Tents", amount: 4200}, {month: "Feb", item: "Boots", amount: 6100}, {month: "Feb", item: "Tents", amount: 2500}]
+derive byItem={sort(group(sales, 'item', 'amount'), 'amount', 'desc')}
+infographic "{byItem[0].item} led sales" picture=growth subtitle="{count(sales)} orders, {money(sum(sales, 'amount'))} in all"
+  part "Sales by month" kind=bars rows={group(sales, 'month', 'amount')} fields="month | amount" format=money
+  part "What sold" kind=split rows=byItem fields="item | amount" format=money
+  part "average order" kind=number value="{money(round(avg(sales, 'amount')))}"`,
 ] as const;
 
 export function infographicSyntax(): string {
@@ -32,7 +38,16 @@ KINDS: choose the ones that let people SEE the answer, and mix them: at most one
 - figures: 3 to 6 results to report together. items="Revenue | $4.2M | Up 12% on last year; ..." (what | figure | note)
 - map: countries on a world map. items="Brazil | 38% | note; ..." (country | amount | note; up to 100; amount and note optional). Countries only, by their usual English names, never cities or states.
 - levels: moving between named levels over time. levels="Top; Middle; Low" axis="start; end" items="Low | 2; Top | 1; ..." (level | how long)
+- terms: words and their meanings. items="Osmosis | Water moving through a membrane; ..." (3 to 10)
+- quiz: questions to practice, answers listed under them. items="What gas do plants take in? | Carbon dioxide; ..." (3 to 8)
 - number: one key figure, always last. value="7–9" (very short); the heading says what it counts, e.g. "hours a night".
+
+A STUDY SHEET (to revise a topic): up to 5 parts: the idea as steps, list or another kind, then terms, then quiz last.
+
+FROM DATA: when figures come from rows (a file, state or the app's data), never type them or add them up yourself.
+- rows=<list> fields="name | amount" format=money in place of items=. fields= names the list's fields in the kind's order. Total rows with group(list, 'field', 'number field'), order with sort(list, 'amount', 'desc'), keep a few with take(list, 8).
+- One figure goes in braces in any text: {money(sum(sales, 'amount'))}, {count(sales)}, {avg(sales, 'amount')}, {byItem[0].item}. Name a list you use twice with a derive line.
+- A headline that names a winner reads it from the data too.
 
 PICTURES: ${PICTURE_NAMES.join(", ")}. An icon's name works too.
 ICONS: check x warning info clock arrow-up arrow-down refresh sun moon cloud droplet globe home building map dollar card cart package bar-chart percent tag briefcase file target bolt idea lock shield key user users calendar mail phone chat star trophy flag heart search settings edit eye database server code image music video mic laptop camera compass route send note activity gauge flame plant leaf bowl coffee bed car plane bus train

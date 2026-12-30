@@ -6,6 +6,7 @@
  *   schedule "Rooms, Tue" items=bookings start=from end=to label=title rows=room view=day
  *   schedule "Launch plan" items=tasks start=from end=to label=task rows=team view=timeline
  *
+ * month: a month calendar (src/components/schedule-month.ts).
  * day and week: times (HH:MM) down a time axis; a column per lane (day) or
  * per day (week); blocks that overlap in a column sit side by side.
  * timeline: dates (YYYY-MM-DD) across; a row per item or per lane, a bar per
@@ -24,10 +25,11 @@ import { ellipsize, wrapText } from "../text";
 import type { Theme } from "../theme";
 import type { Box, Value } from "../types";
 import { flowLegend, type LegendItem } from "./chart-kit";
+import { blockColor, monthLayout, paintMonth, stepMonth, type MonthGeometry, type MonthItem } from "./schedule-month";
 import { fillSoftly, isSoft, noticeColors, outlineFree } from "./soft";
-import { fillTint, onProp, partBox, runOn, themeFont, toneColor, TONES, type Tone } from "./util";
+import { fillTint, onProp, partBox, runOn, themeFont, TONES, type Tone } from "./util";
 
-export const VIEWS = ["day", "week", "timeline"] as const;
+export const VIEWS = ["day", "week", "month", "timeline"] as const;
 export type ScheduleView = (typeof VIEWS)[number];
 
 /** The most items one schedule draws. More shows a message: filter the list or take() a part of it. */
@@ -51,7 +53,7 @@ const DRAG_SLOP = 4;
 /** How far an arrow key scrolls. */
 const ARROW_STEP = 48;
 
-interface Block {
+export interface Block {
   /** Index into items. */
   index: number;
   /** The hit region's detail and the a11y part's: "item:<index>". */
@@ -136,6 +138,8 @@ export interface ScheduleGeometry {
   /** Header names for the a11y table: Date, Time, What and the lane field. */
   heads: string[];
   laneHead: string | null;
+  /** view=month only. */
+  month?: MonthGeometry;
   legend: LegendItem[];
   legendFont: string;
   fonts: { label: string; small: string; head: string };
@@ -181,18 +185,11 @@ const keyOfItem = (item: Value, field: string): string | number | null => {
   return typeof k === "string" || (typeof k === "number" && isFinite(k)) ? k : null;
 };
 
-/** The color a series index or tone stands for. */
-function blockColor(theme: Theme, b: { color: number; tone: Tone | null }): string {
-  if (b.tone) return toneColor(theme, b.tone === "default" ? "accent" : b.tone);
-  const c = theme.colors;
-  return [c.series1, c.series2, c.series3, c.series4, c.series5, c.series6][((b.color % 6) + 6) % 6]!;
-}
-
 // ---------------------------------------------------------------- layout
 
 const loadingOf = (box: Box, ctx: LayoutCtx) => !!ctx.isLoading?.(box.node);
 
-type LayoutCtx = Pick<LayoutContext, "theme" | "measure" | "warn" | "props" | "today" | "isLoading">;
+type LayoutCtx = Pick<LayoutContext, "theme" | "measure" | "warn" | "props" | "today" | "isLoading" | "view">;
 
 export function scheduleLayout(box: Box, ctx: LayoutCtx): ScheduleGeometry {
   const p = ctx.props(box.node);
@@ -253,8 +250,7 @@ export function scheduleLayout(box: Box, ctx: LayoutCtx): ScheduleGeometry {
   };
 
   // Read every item; count the ones that can't be placed.
-  type Raw = { index: number; key: string | number | null; label: string; lane: string; date: number | null; from: number; to: number; color: number; tone: Tone | null };
-  const rows: Raw[] = [];
+  const rows: RawItem[] = [];
   let skipped = 0;
   items.forEach((item, index) => {
     if (!isRecord(item)) { skipped++; return; }
@@ -263,6 +259,15 @@ export function scheduleLayout(box: Box, ctx: LayoutCtx): ScheduleGeometry {
     const label = textOf(get(labelF)) || "Untitled";
     const key = keyOfItem(item, keyF);
     const dateV = parseDate(get(dateF));
+    if (view === "month") {
+      const s = dateV ?? parseDate(get(startF));
+      if (!s) { skipped++; return; }
+      const e = parseDate(get(endF));
+      const from = toDays(s);
+      const at = parseTime(get(startF));
+      rows.push({ index, key, label, lane, date: from, from, to: e ? Math.max(from, toDays(e)) : from, time: at === null ? "" : formatTime(at), ...colorOf(item, lane) });
+      return;
+    }
     if (view === "timeline") {
       const s = parseDate(get(startF)) ?? dateV;
       if (!s) { skipped++; return; }
@@ -287,14 +292,16 @@ export function scheduleLayout(box: Box, ctx: LayoutCtx): ScheduleGeometry {
     warn(`bind= needs each item's key, from the ${keyF} field, and no item has one. Add ${keyF} to each item, or set key= to the field that identifies it`);
   }
   if (skipped && !loading) {
-    const how = view === "timeline"
+    const how = view === "month"
+      ? `date as YYYY-MM-DD in ${dateF} (or ${startF})`
+      : view === "timeline"
       ? `a start date as YYYY-MM-DD in ${startF} (or ${dateF})`
       : `a start time as HH:MM in ${startF}, like 09:30 (for dates like 2026-11-09, use view=timeline)`;
     warn(`${skipped} of ${items.length} ${skipped === 1 ? "item has" : "items have"} no ${how}, so ${skipped === 1 ? "it isn't" : "they aren't"} shown`);
   }
 
   const legendBelow = (frameBottom: number): { legend: LegendItem[]; bottom: number } => {
-    if (categories.length < 2 || !(toneF || laneF) || (laneF && !toneF && view !== "week")) return { legend: [], bottom: frameBottom };
+    if (categories.length < 2 || !(toneF || laneF) || (laneF && !toneF && view !== "week" && view !== "month")) return { legend: [], bottom: frameBottom };
     const keyed = categories.length > 6 ? [...categories.slice(0, 5), "Other"] : categories;
     const r = flowLegend(keyed.map((label, i) => ({ label, color: i })), box.w, frameBottom + t.space.sm, ctx);
     return { legend: r.items, bottom: r.bottom };
@@ -302,17 +309,23 @@ export function scheduleLayout(box: Box, ctx: LayoutCtx): ScheduleGeometry {
 
   if (!rows.length) {
     if (loading) return { ...base, frame: { y: top, h: headH + t.control.height * 4 } };
-    return say(items.length ? "Nothing here has a time to show" : "Nothing scheduled");
+    return say(items.length ? `Nothing here has a ${view === "month" ? "date" : "time"} to show` : "Nothing scheduled");
   }
 
-  const g = view === "timeline" ? timelineLayout(box, ctx, base, rows) : timeLayout(box, ctx, base, rows, warn);
+  const g = view === "month" ? monthGeometry(box, ctx, base, rows) : view === "timeline" ? timelineLayout(box, ctx, base, rows) : timeLayout(box, ctx, base, rows, warn);
   if (g.message) return g;
   const frameBottom = g.frame.y + g.frame.h;
   const lg = legendBelow(frameBottom);
   return { ...g, legend: lg.legend };
 }
 
-type RawItem = { index: number; key: string | number | null; label: string; lane: string; date: number | null; from: number; to: number; color: number; tone: Tone | null };
+type RawItem = { index: number; key: string | number | null; label: string; lane: string; date: number | null; from: number; to: number; time?: string; color: number; tone: Tone | null };
+
+function monthGeometry(box: Box, ctx: LayoutCtx, base: ScheduleGeometry, rows: RawItem[]): ScheduleGeometry {
+  const items: MonthItem[] = rows.map((r) => ({ ...r, time: r.time ?? "" }));
+  const g = monthLayout(items, { width: box.w, top: base.frame.y, theme: ctx.theme, measure: ctx.measure, today: parseDate(ctx.today()), view: ctx.view?.(box.node) });
+  return { ...base, headH: g.month.headH, contentW: box.w, blocks: g.blocks, month: g.month, frame: { y: base.frame.y, h: g.h } };
+}
 
 /** Day and week: a time axis down the left, a column per lane or per day, blocks side by side where they overlap. */
 function timeLayout(box: Box, ctx: LayoutCtx, base: ScheduleGeometry, all: RawItem[], warn: (m: string) => void): ScheduleGeometry {
@@ -573,6 +586,13 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
     return;
   }
 
+  if (d.month) {
+    const addHit = (r: { x: number; y: number; w: number; h: number }, detail: string, focusable: boolean) => ctx.addHit(part(box, r.x, r.y, r.w, r.h), { detail, focusable });
+    paintMonth(box, ctx, d, d.month, addHit);
+    paintLegend(box, ctx, d);
+    return;
+  }
+
   const v = ctx.view(box.node);
   // A timeline too wide for its space opens with today in the middle of the view.
   if (v.x === undefined && d.todayX !== null) v.x = d.todayX - d.viewW / 2;
@@ -821,11 +841,18 @@ function paintSchedule(box: Box, ctx: PaintContext): void {
     g.fill();
   }
 
-  // The legend: what each color stands for.
+  paintLegend(box, ctx, d);
+}
+
+/** The legend: what each color stands for. */
+function paintLegend(box: Box, ctx: PaintContext, d: ScheduleGeometry): void {
+  const { g, theme } = ctx;
+  const c = theme.colors, ox = box.x, oy = box.y;
+  g.textBaseline = "middle";
   g.font = d.legendFont;
   g.textAlign = "left";
   for (const it of d.legend) {
-    ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, soft ? it.swatch.w / 2 : theme.radius.sm / 2);
+    ctx.roundRect(ox + it.swatch.x, oy + it.swatch.y, it.swatch.w, it.swatch.h, isSoft(theme) ? it.swatch.w / 2 : theme.radius.sm / 2);
     g.fillStyle = blockColor(theme, { color: it.color, tone: null });
     g.fill();
     g.fillStyle = c.muted;
@@ -915,8 +942,16 @@ function paintBlockText(g: CanvasRenderingContext2D, d: ScheduleGeometry, b: Blo
 
 function pressSchedule(ctx: PressContext): void {
   const detail = ctx.target.detail;
-  if (typeof detail !== "string" || !detail.startsWith("item:")) return;
+  if (typeof detail !== "string") return;
   const geo = geoOf(ctx.target.box)?.geo;
+  if (geo?.month && detail.startsWith("month:")) {
+    const to = stepMonth(geo.month, detail === "month:prev" ? -1 : 1);
+    if (to === null) return;
+    ctx.view(ctx.target.node).month = to;
+    ctx.relayout?.();
+    return;
+  }
+  if (!detail.startsWith("item:")) return;
   const b = geo?.blocks.find((x) => x.detail === detail);
   if (!b) return;
   const p = ctx.props(ctx.target.node);
@@ -930,11 +965,11 @@ function pressSchedule(ctx: PressContext): void {
 export const schedule: ComponentDef = {
   type: "schedule",
   category: "data",
-  description: "Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), or a project plan across dates (view=timeline, dates as YYYY-MM-DD). Overlapping blocks sit side by side; it scrolls sideways when wide.",
+  description: "Blocks laid out on time from a list: a week of shifts, the day's room bookings, an itinerary by hour (times as HH:MM), a month calendar (view=month), or a project plan across dates (view=timeline, dates as YYYY-MM-DD). Overlapping blocks sit side by side; it scrolls sideways when wide.",
   text: { description: "The title above it, e.g. Support rota." },
   props: {
     items: { type: "expression", required: true, description: `The list of records, e.g. items=shifts. At most ${MAX_SCHEDULE_ITEMS}.` },
-    view: { type: "enum", values: VIEWS, default: "week", description: `day: one day down a time axis, a column per rows= value. week: a column per day, at most ${MAX_WEEK_DAYS}. timeline: dates across, a bar per item, with a Today line.` },
+    view: { type: "enum", values: VIEWS, default: "week", description: `day: one day down a time axis, a column per rows= value. week: a column per day, at most ${MAX_WEEK_DAYS}. timeline: dates across, a bar per item, with a Today line. month: a calendar, multi-day items as bars (date to end, dates).` },
     date: { type: "name", default: "date", description: "Field with each item's day as YYYY-MM-DD. In a timeline, used for an item with no start date (a one-day bar)." },
     start: { type: "name", default: "start", description: "Field with the start: a time as HH:MM (09:30) in day and week, a date as YYYY-MM-DD in a timeline." },
     end: { type: "name", default: "end", description: "Field with the end, written the same way. Missing: an hour after the start, or the same day in a timeline." },
@@ -946,7 +981,7 @@ export const schedule: ComponentDef = {
     on: onProp("after a block is pressed, with bind= already set"),
   },
   picks: [
-    { for: "shifts, bookings or a project plan (Gantt) on a calendar", write: "schedule view=week|day|timeline" },
+    { for: "shifts, bookings or a project plan (Gantt) on a calendar", write: "schedule view=week|day|month|timeline" },
   ],
   example: `state picked=0 shifts=[{id: 1, day: "2026-11-09", from: "08:00", to: "16:00", name: "Ana Ruiz", tier: "Tier 1"}, {id: 2, day: "2026-11-09", from: "12:00", to: "20:00", name: "Ben Okafor", tier: "Tier 2"}, {id: 3, day: "2026-11-10", from: "08:00", to: "16:00", name: "Chloe Park", tier: "Tier 1"}]
 schedule "Support rota" items=shifts date=day start=from end=to label=name tone=tier view=week bind=picked`,
@@ -959,7 +994,7 @@ schedule "Support rota" items=shifts date=day start=from end=to label=name tone=
   },
   fullWidth(box) {
     const d = box.data as unknown as ScheduleGeometry | undefined;
-    return d && !d.message ? d.axisW + d.contentW + 1 : box.w;
+    return d && !d.message && !d.month ? d.axisW + d.contentW + 1 : box.w;
   },
   paint: paintSchedule,
   hitTest(box, x, _y, detail) {
@@ -1040,6 +1075,20 @@ schedule "Support rota" items=shifts date=day start=from end=to label=name tone=
       cells.forEach((cell, ci) => parts.push({ detail: `cell:${b.index}:${ci}`, within: rowDetail, role: ci === what ? "rowheader" : "cell", name: cell }));
     }
     const focusable = maxScroll(d) > 0 && !d.pressable;
-    return { role: "table", name, detail: focusable ? SCROLL_AREA : "table", parts };
+    const m = d.month;
+    if (!m) return { role: "table", name, detail: focusable ? SCROLL_AREA : "table", parts };
+    const month = name ? `${name}: ${m.name}` : m.name;
+    if (!m.prev || !m.next) return { role: "table", name: month, detail: "table", parts };
+    const arrow = (detail: string, label: string, r: { x: number; y: number; w: number; h: number }, by: number): PartSemantics =>
+      ({ detail, role: "button", name: label, disabled: stepMonth(m, by) === null, rect: { x: box.x + r.x, y: box.y + r.y, w: r.w, h: r.h } });
+    return {
+      role: "group", name: month, detail: "schedule",
+      parts: [
+        arrow("month:prev", "Previous month", m.prev, -1),
+        arrow("month:next", "Next month", m.next, 1),
+        { detail: "table", role: "table", name: month },
+        ...parts.map((x) => (x.within === undefined ? { ...x, within: "table" } : x)),
+      ],
+    };
   },
 };
