@@ -48,14 +48,14 @@ describe("schedule", () => {
   it("is taught in the model guide, with its picks", () => {
     const guide = languageGuide(registry);
     expect(guide).toContain('schedule "<text>"');
-    expect(guide).toContain("schedule view=week|day|timeline");
+    expect(guide).toContain("schedule view=week|day|month|timeline");
   });
 
   it("warns about bad prop values but keeps the element", () => {
-    const m = msgs(`state s=[]\nschedule items=s view=month colour=red`);
+    const m = msgs(`state s=[]\nschedule items=s view=year colour=red`);
     expect(m.some((x) => x.includes("view") && x.includes("timeline"))).toBe(true);
     expect(m.some((x) => x.includes("colour"))).toBe(true);
-    expect(render(`state s=[]\nschedule items=s view=month`).isShown("schedule")).toBe(true);
+    expect(render(`state s=[]\nschedule items=s view=year`).isShown("schedule")).toBe(true);
   });
 
   it("week view: a column per day from the first to the last, blocks on the time axis", () => {
@@ -331,5 +331,70 @@ card
       expect(textOverflows(ui.sayshape.boxes!, ui.drawOps), `at ${width}px`).toEqual([]);
       ui.destroy();
     }
+  });
+});
+
+describe("schedule month view", () => {
+  const MONTH = `state picked="" events=[{id: "a", date: "2026-11-09", start: "09:00", title: "Standup"}, {id: "b", start: "2026-11-12", end: "2026-11-18", title: "Offsite"}, {id: "c", date: "2026-11-20", title: "One"}, {id: "d", date: "2026-11-20", title: "Two"}, {id: "e", date: "2026-11-20", title: "Three"}, {id: "f", date: "2026-11-20", title: "Four"}, {id: "g", date: "2026-11-20", title: "Five"}, {id: "h", date: "2026-12-03", title: "Review"}]
+schedule "Team" items=events view=month bind=picked
+`;
+  const month = (ui: Rendered) => geo(ui).month!;
+
+  it("wide: a week row per week of the month, pills, and +n more", () => {
+    const ui = render(MONTH, { width: 800, today: "2026-10-01" });
+    expect(ui.warnings).toEqual([]);
+    const m = month(ui);
+    expect([m.name, m.narrow, m.days.length, m.lines.length - 1]).toEqual(["November 2026", false, 30, 5]);
+    expect(m.days[19]!.more).toBe(2);
+    expect(m.bars.filter((b) => b.detail !== "item:1")).toHaveLength(4);
+    expect(textOverflows(ui.sayshape.boxes!, ui.drawOps)).toEqual([]);
+  });
+
+  it("breaks a spanning bar at the week end", () => {
+    const bars = month(render(MONTH, { width: 800, today: "2026-10-01" })).bars.filter((b) => b.detail === "item:1");
+    expect(bars.map((b) => [b.left, b.right])).toEqual([[false, true], [true, false]]);
+    expect(bars[1]!.y).toBeGreaterThan(bars[0]!.y);
+  });
+
+  it("narrow: dots in the cells and every item listed below", () => {
+    const ui = render(MONTH, { width: 360, today: "2026-10-01" });
+    const m = month(ui);
+    expect(m.narrow).toBe(true);
+    expect(m.days[19]!.dots).toHaveLength(5);
+    expect(m.bars).toHaveLength(7);
+    expect(m.headings.map((h) => h.text)).toEqual(["Monday, Nov 9", "Thursday, Nov 12", "Friday, Nov 20"]);
+    expect(textOverflows(ui.sayshape.boxes!, ui.drawOps)).toEqual([]);
+  });
+
+  it("opens on today's month when an item is in it", () => {
+    expect(month(render(MONTH, { today: "2026-12-25" })).name).toBe("December 2026");
+  });
+
+  it("arrows move between the items' months, by keyboard too, and stop at the ends", () => {
+    const ui = render(MONTH, { width: 800, today: "2026-10-01" });
+    ui.tab();
+    ui.key("Enter");
+    expect(month(ui).name).toBe("November 2026");
+    ui.tab();
+    ui.key("Enter");
+    expect(month(ui).name).toBe("December 2026");
+    ui.key("Enter");
+    expect(month(ui).name).toBe("December 2026");
+    expect(JSON.stringify(ui.sayshape.accessibilityTree())).toContain("Previous month");
+  });
+
+  it("has no arrows for one month, and a press writes bind=", () => {
+    const ui = render(`state picked="" e=[{id: "x", date: "2026-11-09", title: "Standup"}]\nschedule items=e view=month bind=picked\n`, { width: 800 });
+    expect(month(ui).prev).toBeNull();
+    ui.tab();
+    ui.key("Enter");
+    expect(ui.state.picked).toBe("x");
+    expect(JSON.stringify(ui.sayshape.accessibilityTree())).toContain("Mon, Nov 9, 2026");
+  });
+
+  it("warns about bad dates without throwing", () => {
+    const ui = render(`state e=[{date: "2026-02-30", title: "No"}, {date: "soon", title: "Nor"}]\nschedule items=e view=month`);
+    expect(ui.warnings.join(" ")).toContain("YYYY-MM-DD");
+    expect(geo(ui).message).toBeDefined();
   });
 });
