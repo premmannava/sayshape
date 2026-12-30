@@ -14,7 +14,7 @@ import { drawIcon } from "../../icons";
 import type { Box, SayShapeNode } from "../../types";
 import { fillTint, onProp, partBox, runOn } from "../util";
 import { lookFor, MOODS, type Look } from "../design/looks";
-import { fadeOf, placeOf, TALL_BELOW } from "./slide";
+import { backOf, fadeOf, placeOf, pushOf, TALL_BELOW } from "./slide";
 import { GLASS_BLUR } from "../../glass";
 import { colorAt } from "../../glass-panel";
 import { isForcedColors } from "../../scrim";
@@ -29,11 +29,14 @@ interface DeckData {
 
 /** Slides per deck, from its last layout, for the keys. */
 const countOf = new WeakMap<SayShapeNode, number>();
+/** The slide a deck last showed at rest, for its color. */
+const lastOf = new WeakMap<SayShapeNode, { page: number; node: SayShapeNode }>();
 /** Where a sideways swipe over a deck's slide started, while the finger or pointer is down. */
 const swipeFrom = new WeakMap<SayShapeNode, number>();
 /** How far sideways counts as a swipe to the next or previous slide, in pixels. */
 export const SWIPE_DISTANCE = 48;
-const TRANSITIONS = ["fade", "none"] as const;
+const TRANSITIONS = ["push", "fade", "none"] as const;
+const MOTIONS = ["auto", "none"] as const;
 /** How long a slide takes to fade in, in milliseconds. */
 const FADE_MS = 260;
 /** The control on the slide: its height, its dots, and how long it takes to come and go. */
@@ -66,7 +69,8 @@ export const deck: ComponentDef = {
     numbers: { type: "boolean", default: true, description: "Show the slide's number, like 2 / 4, in its corner." },
     footer: { type: "string", description: "A short line in the bottom left of every slide, e.g. footer=\"Northwind · Confidential\"." },
     progress: { type: "boolean", default: false, description: "true draws a thin bar along the bottom of each slide showing how far through the deck it is." },
-    transition: { type: "enum", values: TRANSITIONS, default: "fade", description: "fade (a slide fades in when moved to) or none." },
+    transition: { type: "enum", values: TRANSITIONS, default: "push", description: "push (the next slide comes in from the side people are going to), fade or none." },
+    motion: { type: "enum", values: MOTIONS, default: "auto", description: "auto (a slide's parts come in once, the first time it's seen: numbers count up, bars grow, points take turns) or none." },
     mood: { type: "enum", values: MOODS, description: "How the whole deck should feel: calm, bold, elegant or playful." },
     variant: { type: "number", default: 1, description: "Another look for the same deck: 1, 2, 3." },
     on: onProp("after the slide changes"),
@@ -108,10 +112,13 @@ deck bind=page
         .map((s) => ctx.props(s).text().trim());
       const footer = p.has("footer") ? p.str("footer").trim() : "";
       // Section slides share the opening's art in another strength, so parts stand apart but belong together.
-      const look = lookFor(p.has("mood") ? p.oneOf("mood", MOODS, "calm") : undefined, p.num("variant", 1), "flow");
-      const section: Look = [look[0], look[1] === "full" ? "deep" : "full"];
+      const mood = p.has("mood") ? p.oneOf("mood", MOODS, "calm") : undefined;
+      const [art, tone] = lookFor(mood, p.num("variant", 1), "flow");
+      // In a dark app a pale opening would glare: it takes the accent at full strength.
+      const look: Look = [art, tone === "pale" && isDarkTheme(ctx.theme) ? "full" : tone];
+      const section: Look = [art, look[1] === "full" ? "deep" : "full"];
       placeOf.set(shown, {
-        index: page, count, numbers, label, agenda, look, section, tall: box.w < TALL_BELOW && ctx.theme.deck?.square !== true,
+        index: page, count, numbers, label, agenda, look, section, ...(mood ? { mood } : {}), still: p.oneOf("motion", MOTIONS, "auto") === "none", tall: box.w < TALL_BELOW && ctx.theme.deck?.square !== true,
         ...(footer ? { footer } : {}),
         ...(p.bool("progress", false) && mainCount > 1 && !backup[page] ? { progress: before / mainCount } : {}),
       });
@@ -146,9 +153,18 @@ deck bind=page
     const shown = box.children[0];
     if (shown) {
       // The page as a number that takes a moment to arrive: while it's on its way, the new slide is still covered.
-      const fade = ctx.props(box.node).oneOf("transition", TRANSITIONS, "fade") === "fade";
-      const at = fade ? ctx.tween(box.node, "page", d.page, FADE_MS) : d.page;
-      fadeOf.set(shown.node, Math.min(1, Math.abs(at - d.page)));
+      const p = ctx.props(box.node), how = placeOf.get(shown.node)?.still ? "none" : p.oneOf("transition", TRANSITIONS, "push");
+      const at = how === "none" ? d.page : ctx.tween(box.node, "page", d.page, FADE_MS);
+      const far = Math.min(1, Math.abs(at - d.page));
+      fadeOf.set(shown.node, how === "fade" ? far : 0);
+      pushOf.set(shown.node, how === "push" ? far * Math.sign(d.page - at) : 0);
+      // Under a slide still clearing: the last one's color, so moving on never flashes the page behind the deck.
+      const was = lastOf.get(box.node), under = was && was.page !== d.page ? backOf.get(was.node) : undefined;
+      if (far > 0 && under) {
+        ctx.roundRect(shown.x, shown.y, shown.w, shown.h, ctx.theme.radius.lg);
+        ctx.g.fillStyle = under;
+        ctx.g.fill();
+      } else lastOf.set(box.node, { page: d.page, node: shown.node });
       // Under everything on the slide: a sideways swipe or drag over it moves between slides.
       if (d.count > 1) ctx.addHit(partBox(box, shown.x, shown.y, shown.w, shown.h), { detail: "swipe", focusable: false });
     }

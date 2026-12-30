@@ -34,6 +34,14 @@ const CHARTS: Record<SlideFit, NonNullable<NonNullable<Theme["sizes"]>["chart"]>
   tall: { plotMax: 380, plotShare: 0.82, roundMax: 320, roundShare: 0.7, barMax: 80, barShare: 0.7, barAcross: 2.2 },
 };
 
+const stilled = new WeakMap<Theme, Theme>();
+/** The same theme with a slide's motion off (deck motion=none): its charts read it too. */
+export function stillTheme(t: Theme): Theme {
+  let s = stilled.get(t);
+  if (!s) stilled.set(t, (s = { ...t, deck: { ...t.deck, still: true } }));
+  return s;
+}
+
 const made = new WeakMap<Theme, Map<SlideFit, Theme>>();
 /** Themes made here: a slide inside a slide keeps the same sizes. */
 const own = new WeakSet<Theme>();

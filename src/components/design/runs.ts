@@ -12,6 +12,8 @@ export interface Run {
   color: "ink" | "muted" | "accent"; on: "card" | "cover"; right?: boolean; tight?: boolean;
   /** The company's name, which a host's logo takes the place of. */
   brand?: boolean;
+  /** On a slide: its turn as the slide comes in (0 first). With `each`, every line takes the next turn. */
+  turn?: number; each?: boolean;
 }
 
 /** The accent for words on a plain card: a pale brand color (yellow) is deepened until it reads. */
@@ -32,14 +34,24 @@ export function roomOf(r: Run, margin: number, m: TextMeasurer): Rect {
   return { x: (r.right ? r.x - w : r.x) - margin, y: r.y - r.lh / 2 - margin * 0.4, w: w + margin * 2, h: r.lines.length * r.lh + margin * 0.8 };
 }
 
+/** How far a line is from its place, and how clear, while a slide comes in. */
+export interface Arriving { alpha: number; dx: number; dy: number }
+
 /** Draws runs from (ox, oy): those on the card in `card`'s colors, those on color or a photo in `cover`'s. */
-export function paintRuns(g: CanvasRenderingContext2D, ox: number, oy: number, runs: readonly Run[], card: Theme, cover: Theme): void {
+export function paintRuns(g: CanvasRenderingContext2D, ox: number, oy: number, runs: readonly Run[], card: Theme, cover: Theme, arriving?: (turn: number) => Arriving): void {
   g.textBaseline = "middle";
   for (const r of runs) {
     g.font = r.font;
     g.textAlign = r.right ? "right" : "left";
     g.fillStyle = r.on === "cover" ? cover.colors[r.color] : r.color === "accent" ? accentWords(card) : card.colors[r.color];
-    tracked(g, r.tight ? r.size * (r.size >= 60 ? TRACK : -0.02) : 0, () => r.lines.forEach((line, i) => g.fillText(line, ox + r.x, oy + r.y + r.lh * i)));
+    tracked(g, r.tight ? r.size * (r.size >= 60 ? TRACK : -0.02) : 0, () => r.lines.forEach((line, i) => {
+      const a = arriving?.((r.turn ?? 0) + (r.each ? i : 0));
+      if (a && a.alpha <= 0) return;
+      const alpha = g.globalAlpha;
+      if (a) g.globalAlpha = alpha * a.alpha;
+      g.fillText(line, ox + r.x + (a?.dx ?? 0), oy + r.y + r.lh * i + (a?.dy ?? 0));
+      g.globalAlpha = alpha;
+    }));
   }
   g.textAlign = "left";
 }

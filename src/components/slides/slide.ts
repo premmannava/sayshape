@@ -16,13 +16,14 @@ import { ellipsize, fitLines } from "../../text";
 import { isDarkTheme, type Theme } from "../../theme";
 import type { Box, Rect, SayShapeNode } from "../../types";
 import { statHint } from "../content";
-import { coverSource, coverTheme, paintCover } from "../design/art";
+import { coverSource, coverTheme, pageSource, paintArt, paintCover } from "../design/art";
 import { closeUnits, fitTitle, tracked, TRACK } from "../design/fit";
-import { photoTheme, type Look } from "../design/looks";
+import { HEAVY, insideTheme, photoTheme, type Look, type Mood } from "../design/looks";
 import { paintLogo, paintPhoto } from "../design/picture";
 import { accentWords, paintRuns, roomOf, runner, type Run } from "../design/runs";
 import { composed, COMPOSED, type ComposedLayout } from "./layouts";
-import { slideTheme, slideTokens } from "./theme";
+import { countTo, entranceOf } from "./motion";
+import { slideTheme, slideTokens, stillTheme } from "./theme";
 
 /** The size a slide is laid out at before it's scaled to its space. */
 export const DESIGN_W = 960;
@@ -81,10 +82,19 @@ export interface SlidePlace {
   /** The deck's look (mood= and variant=), for its opening slides and its section slides. */
   look?: Look;
   section?: Look;
+  mood?: Mood;
+  /** motion=none on the deck: nothing on its slides moves. */
+  still?: boolean;
 }
 export const placeOf = new WeakMap<SayShapeNode, SlidePlace>();
 /** How much of a slide is still covered while it fades in (0..1), set by its deck each frame. */
 export const fadeOf = new WeakMap<SayShapeNode, number>();
+/** How far a slide still has to come as it's pushed in (0..1, negative from the left), set by its deck each frame. */
+export const pushOf = new WeakMap<SayShapeNode, number>();
+/** How far it comes, in design pixels: a nudge in the direction people are going, not a trip across the screen. */
+const PUSH = 56;
+/** The color a slide's background mostly is, for its deck to put under the next one as it comes in. */
+export const backOf = new WeakMap<SayShapeNode, string>();
 
 export interface SlideData {
   [key: string]: unknown;
@@ -98,6 +108,10 @@ export interface SlideData {
   /** Where the bottom line's right end is, and whether that line is on color. */
   footRight: number; footOn: "card" | "cover" | "split";
   avoid: Rect[]; initial: string; said: string[];
+  /** Its parts' turns as it comes in: each hairline's, the panel's, and how many there are. */
+  ruleTurns: number[]; panelTurn: number; turns: number;
+  /** Whether a mood's art sits quietly in its corner. */
+  corner: boolean;
   /** Screen pixels per design pixel. */
   scale: number;
   /** How much the children are shrunk to fit (1 when they fit). */
@@ -185,10 +199,11 @@ function unbox(b: Box): void {
 function themeOf(theme: Theme, node: SayShapeNode): Theme {
   const place = placeOf.get(node), layout = node.props.layout;
   const t = slideTheme(theme, place?.tall ? "tall" : layout === "split" ? "side" : "wide");
-  if (layout !== "title" && layout !== "section" && layout !== "quote") return t;
-  if (node.props.photo) return photoTheme(t);
-  if (layout === "quote") return coverTheme(t, isDarkTheme(theme) ? "deep" : "pale");
-  return coverTheme(t, (layout === "title" ? place?.look : place?.section)?.[1] ?? (layout === "title" ? "full" : "deep"));
+  const opens = layout === "title" || layout === "section";
+  const out = node.props.photo && (opens || layout === "quote") ? photoTheme(t)
+    : opens ? coverTheme(t, (layout === "title" ? place?.look : place?.section)?.[1] ?? (layout === "title" ? "full" : "deep"))
+    : insideTheme(t, place?.mood, layout, place?.index ?? 0);
+  return place?.still ? stillTheme(out) : out;
 }
 
 function layoutChildren(box: Box, ctx: LayoutContext, x: number, y: number, w: number, gap: number): number {
@@ -202,6 +217,14 @@ function layoutChildren(box: Box, ctx: LayoutContext, x: number, y: number, w: n
   return kids.length ? at - y : 0;
 }
 
+/** A slide's plain background: two shades of its color, corner to corner. */
+function washOf(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, from: string, to: string): void {
+  const wash = g.createLinearGradient(x, y + h, x + w, y);
+  wash.addColorStop(0, from);
+  wash.addColorStop(1, to);
+  g.fillStyle = wash;
+  g.fillRect(x, y, w, h);
+}
 export const slide: ComponentDef = {
   type: "slide",
   category: "layout",
@@ -242,13 +265,14 @@ export const slide: ComponentDef = {
     const photo = p.str("photo").trim();
     if (photo && !cover && layout !== "quote" && layout !== "split") ctx.warn?.(`slide "${text}" on line ${box.node.line} has a photo, which layout=${layout} doesn't show: use title, section, quote or split`);
     const kids = ctx.visibleChildren(box.node).length > 0;
+    const heavy = place?.mood ? HEAVY[place.mood] : 700;
     // Split, compare, steps and quote place their own words; the rest share the title at the top.
     const made = (COMPOSED as readonly string[]).includes(layout) && layout !== "section"
-      ? composed(layout as ComposedLayout, { p, ctx, W, H, pad, tall, title: text, photo, kids, line: box.node.line }) : null;
+      ? composed(layout as ComposedLayout, { p, ctx, W, H, pad, tall, title: text, photo, kids, line: box.node.line, heavy }) : null;
     const value = layout === "number" && p.has("value") ? closeUnits(p.str("value").trim()) : "";
-    const opening = cover && text ? fitTitle(text, S.coverW, photo ? S.coverPhoto : S.cover, photo ? S.coverPhoto[0]! : S.more, t.font.family, ctx.measure, S.lines) : null;
+    const opening = cover && text ? fitTitle(text, S.coverW, photo ? S.coverPhoto : S.cover, photo ? S.coverPhoto[0]! : S.more, t.font.family, ctx.measure, S.lines, heavy) : null;
     const size = opening?.size ?? (value ? t.text.title : k.heading.slide);
-    const font = `700 ${size}px ${t.font.family}`;
+    const font = `${heavy} ${size}px ${t.font.family}`;
     const lineHeight = Math.round(size * (cover ? 1.02 : 1.15));
     const lines = made ? [] : opening?.lines ?? (text ? fitLines(text, width, font, ctx.measure, S.heading) : []);
     const titleOnlyH = lines.length * lineHeight;
@@ -257,8 +281,8 @@ export const slide: ComponentDef = {
     // The big number under the title, with its change below it; the subtitle comes after them.
     const hasKids = kids;
     const figureSizes = hasKids ? FIGURE_SIZES.filter((s) => s <= FIGURE_WITH_CONTENT) : FIGURE_SIZES;
-    const figureSize = figureSizes.find((s) => ctx.measure.width(value, `700 ${s}px ${t.font.family}`) <= width) ?? figureSizes[figureSizes.length - 1]!;
-    const figureFont = `700 ${figureSize}px ${t.font.family}`;
+    const figureSize = figureSizes.find((s) => ctx.measure.width(value, `${heavy} ${s}px ${t.font.family}`) <= width) ?? figureSizes[figureSizes.length - 1]!;
+    const figureFont = `${heavy} ${figureSize}px ${t.font.family}`;
     const figureH = value ? Math.round(figureSize * 1.12) : 0;
     const changeFont = `700 ${k.heading.slide}px ${t.font.family}`;
     const changeText = value && p.has("change") ? ellipsize(p.str("change").trim(), width, changeFont, ctx.measure) : "";
@@ -344,7 +368,7 @@ export const slide: ComponentDef = {
       runs: made?.runs ?? [], rules: made?.rules ?? [], panel: made?.panel ?? null,
       photo: !photo ? null : cover || layout === "quote" ? { src: photo, at: { x: 0, y: 0, w: W, h: H } } : made?.photo ? { src: photo, at: made.photo } : null,
       footRight: made?.footRight ?? W - pad, footOn: made?.footOn ?? "card", said: made?.said ?? [],
-      avoid: [], initial: ([...text][0] ?? "").toUpperCase(),
+      ruleTurns: made?.ruleTurns ?? [], panelTurn: made?.panelTurn ?? 0, turns: 1, corner: false, avoid: [], initial: ([...text][0] ?? "").toUpperCase(),
       title: { lines, font, size, lineHeight, top: titleTop + eyebrow.height, track: size >= 40 ? size * (cover ? TRACK : -0.02) : 0 },
       headTop: titleTop,
       eyebrow,
@@ -363,16 +387,32 @@ export const slide: ComponentDef = {
     if (cover) {
       // Where the words are, for art that keeps clear of them.
       const said: Run[] = [];
-      runner(said, t.font.family)(lines, 700, size, lineHeight / size, data.title.top, pad, { tight: true });
+      runner(said, t.font.family)(lines, heavy, size, lineHeight / size, data.title.top, pad, { tight: true });
       data.avoid = said.map((run) => roomOf(run, t.space.md, ctx.measure));
       const under = titleTop + eyebrow.height + titleOnlyH;
       data.avoid.push({ x: 0, y: under, w: W * 0.6, h: H - under });
       if (eyebrow.height) data.avoid.push({ x: 0, y: titleTop - t.space.sm, w: W * 0.5, h: eyebrow.height + t.space.sm });
       if (t.deck?.logo && layout === "title") data.avoid.push({ x: 0, y: 0, w: W * 0.4, h: pad + LOGO_H + t.space.sm });
     }
+    const agendaTurns = data.agenda.rows.length;
+    data.turns = 1 + Math.max(lines.length + 1, value ? 4 : 0, agendaTurns, data.panelTurn + 1, ...data.runs.map((run) => (run.turn ?? 0) + (run.each ? run.lines.length - 1 : 0)));
+    // A mood's art goes only where the slide's own words are all there is: never behind a chart, a table or a list.
+    data.corner = !!place?.mood && !kids && !photo && (layout === "number" || layout === "quote" || layout === "steps" || layout === "agenda");
+    if (data.corner) {
+      const m = ctx.measure, edge = t.space.md;
+      const own: Run[] = [], put = runner(own, t.font.family);
+      put(lines, heavy, size, lineHeight / size, data.title.top, pad);
+      if (data.figure) put([data.figure.text], heavy, figureSize, 1, data.figure.middle - figureSize / 2, pad, { tight: true });
+      data.avoid = [...own, ...data.runs].map((run) => roomOf(run, edge, m));
+      const first = data.rules[0]?.y ?? (agendaTurns ? agendaTop : null);
+      if (first !== null) data.avoid.push({ x: 0, y: first - edge / 2, w: W, h: H - first });
+    }
     box.data = data;
   },
-  childTransform: (box) => dataOf(box)?.transform ?? null,
+  childTransform: (box) => {
+    const d = dataOf(box), push = pushOf.get(box.node) ?? 0;
+    return d ? (push ? { ...d.transform, dx: d.transform.dx + push * PUSH * d.scale } : d.transform) : null;
+  },
   clipChildren: (box) => ({ x: box.x, y: box.y, w: box.w, h: dataOf(box)?.clipBottom ?? box.h }),
   semantics(box, ctx) {
     const d = dataOf(box);
@@ -396,6 +436,19 @@ export const slide: ComponentDef = {
     const c = theme.colors;
     const { w: W, h: H, pad } = d;
     const s = d.scale;
+    const push = pushOf.get(box.node) ?? 0;
+    const into = entranceOf(box, ctx, d.place?.mood, d.turns, !!d.place?.still);
+    /** Draw something whose turn this is, on its way to its place. */
+    const come = (turn: number, draw: () => void) => {
+      if (into.done) { draw(); return; }
+      const a = into.words(turn);
+      if (a.alpha <= 0) return;
+      g.save();
+      g.globalAlpha *= a.alpha;
+      g.translate(a.dx, a.dy);
+      draw();
+      g.restore();
+    };
     g.save();
     // Drawn at design size, scaled about the slide's top left like its children.
     g.transform(s, 0, 0, s, box.x * (1 - s), box.y * (1 - s));
@@ -405,9 +458,10 @@ export const slide: ComponentDef = {
     else ctx.roundRect(box.x, box.y, d.w, d.h, theme.radius.lg);
     g.fillStyle = c.raised;
     g.fill();
-    const opening = coverSource(theme);
+    const opening = coverSource(theme), page = pageSource(theme);
+    backOf.set(box.node, opening?.cover.mid ?? c.raised);
     // Under any panel or photo, which run to the slide's edge.
-    if (!square && !opening) {
+    if (!square && !opening && !page) {
       g.lineWidth = 1 / s;
       g.strokeStyle = c.line;
       g.stroke();
@@ -422,11 +476,19 @@ export const slide: ComponentDef = {
     if (opening && !(picture && at)) {
       // A quote has plain color behind it: its words are the picture.
       const look = d.layout === "title" ? place?.look : place?.section;
-      if (d.layout === "quote") { g.fillStyle = opening.cover.mid; g.fillRect(box.x, box.y, W, H); }
-      else paintCover(g, box.x, box.y, W, H, opening.cover, opening.art, look?.[0] ?? "flow", { avoid: d.avoid.map((a) => ({ ...a, x: a.x + box.x, y: a.y + box.y })), initial: d.initial, family: theme.font.family });
+      if (d.layout === "quote" && !place?.mood) { g.fillStyle = opening.cover.mid; g.fillRect(box.x, box.y, W, H); }
+      else if (d.layout !== "title" && d.layout !== "section") washOf(g, box.x, box.y, W, H, opening.cover.mid, opening.cover.bright);
+      else paintCover(g, box.x, box.y, W, H, opening.cover, opening.art, look?.[0] ?? "flow", { avoid: d.avoid.map((a) => ({ ...a, x: a.x + box.x, y: a.y + box.y })), initial: d.initial, family: theme.font.family, t: into.at(0) });
+    } else if (page) washOf(g, box.x, box.y, W, H, page.cover.deep, page.to);
+    // Bold's plain slides get theirs in the colors a pale or deep cover would.
+    const quiet = opening ?? page ?? (d.corner ? coverSource(coverTheme(theme, isDarkTheme(theme) ? "deep" : "pale")) : undefined);
+    if (d.corner && quiet) {
+      paintArt(g, box.x, box.y, W, H, quiet.cover, quiet.art, place?.look?.[0] ?? "flow", { corner: true, avoid: d.avoid.map((a) => ({ ...a, x: a.x + box.x, y: a.y + box.y })), t: into.at(1) });
     }
     if (d.panel && full) {
-      const r = { ...d.panel, x: d.panel.x + box.x, y: d.panel.y + box.y };
+      // It slides in from the edge it sits against.
+      const wait = 1 - into.at(d.panelTurn), tall = d.panel.w === W;
+      const r = { ...d.panel, x: d.panel.x + box.x + (tall ? 0 : wait * d.panel.w), y: d.panel.y + box.y + (tall ? wait * d.panel.h : 0) };
       const shade = g.createLinearGradient(r.x, r.y + r.h, r.x + r.w, r.y);
       shade.addColorStop(0, full.cover.mid);
       shade.addColorStop(1, full.cover.bright);
@@ -456,47 +518,57 @@ export const slide: ComponentDef = {
       g.fillRect(box.x, box.y + H - theme.space.xs, W * Math.min(1, Math.max(0, place.progress)), theme.space.xs);
       g.restore();
     }
+    // Everything but the background comes in with the push.
+    g.save();
+    g.translate(push * PUSH, 0);
     g.textAlign = "left";
     g.textBaseline = "middle";
-    if (d.eyebrow.text) {
+    if (d.eyebrow.text) come(0, () => {
       g.fillStyle = c.accent;
       g.font = d.eyebrow.font;
       g.fillText(d.eyebrow.text, box.x + pad, box.y + d.headTop + (d.eyebrow.height - theme.space.xs) / 2);
-    }
-    g.fillStyle = c.ink;
-    g.font = t.font;
-    tracked(g, t.track, () => t.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + t.top + t.lineHeight * (i + 0.5))));
+    });
+    t.lines.forEach((line, i) => come(i, () => {
+      g.fillStyle = c.ink;
+      g.font = t.font;
+      tracked(g, t.track, () => g.fillText(line, box.x + pad, box.y + t.top + t.lineHeight * (i + 0.5)));
+    }));
     const n = d.figure;
     if (n) {
-      g.font = n.font;
-      // Set a hair left, so the figure's own side space doesn't make it look indented under the title.
-      tracked(g, n.size * TRACK, () => g.fillText(n.text, box.x + pad - n.size * 0.03, box.y + n.middle + n.size * 0.04));
-      if (n.change) {
+      // Counts up in place, already at its finished size.
+      come(1, () => {
+        g.fillStyle = c.ink;
+        g.font = n.font;
+        // Set a hair left, so the figure's own side space doesn't make it look indented under the title.
+        tracked(g, n.size * TRACK, () => g.fillText(countTo(n.text, into.long(1)), box.x + pad - n.size * 0.03, box.y + n.middle + n.size * 0.04));
+      });
+      if (n.change) come(3, () => {
         g.font = n.changeFont;
         g.fillStyle = accentWords(theme);
         g.fillText(n.change, box.x + pad, box.y + n.changeMiddle);
-      }
-    }
-    g.fillStyle = c.muted;
-    g.font = d.subtitle.font;
-    d.subtitle.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + d.subtitle.top + d.subtitle.lineHeight * (i + 0.5)));
-    if (d.agenda.rows.length) {
-      d.agenda.rows.forEach((row, i) => {
-        const y = box.y + d.agenda.top + d.agenda.rowHeight * (i + 0.5), more = d.place?.agenda && d.place.agenda.length > d.agenda.rows.length && i === d.agenda.rows.length - 1;
-        g.font = d.agenda.font;
-        if (!more) {
-          g.fillStyle = accentWords(theme);
-          g.fillText(String(i + 1), box.x + pad, y);
-        }
-        g.fillStyle = more ? c.muted : c.ink;
-        const parts = row.split("\n"), lh = theme.text.body * 1.2;
-        parts.forEach((part, n) => g.fillText(part, box.x + pad + AGENDA_INDENT, y + (n - (parts.length - 1) / 2) * lh));
-        g.fillStyle = c.line;
-        g.fillRect(box.x + pad, box.y + d.agenda.top + d.agenda.rowHeight * i - 0.5, W - pad * 2, 1);
       });
     }
-    for (const r of d.rules) { g.fillStyle = opening ? theme.colors.line : c.line; g.fillRect(box.x + r.x, box.y + r.y, r.w, r.h); }
-    paintRuns(g, box.x, box.y, d.runs, theme, over);
+    if (d.subtitle.lines.length) come(n ? 4 : t.lines.length, () => {
+      g.fillStyle = c.muted;
+      g.font = d.subtitle.font;
+      d.subtitle.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + d.subtitle.top + d.subtitle.lineHeight * (i + 0.5)));
+    });
+    d.agenda.rows.forEach((row, i) => come(i + 1, () => {
+      const y = box.y + d.agenda.top + d.agenda.rowHeight * (i + 0.5), more = d.place?.agenda && d.place.agenda.length > d.agenda.rows.length && i === d.agenda.rows.length - 1;
+      g.font = d.agenda.font;
+      if (!more) {
+        g.fillStyle = accentWords(theme);
+        g.fillText(String(i + 1), box.x + pad, y);
+      }
+      g.fillStyle = more ? c.muted : c.ink;
+      const parts = row.split("\n"), lh = theme.text.body * 1.2;
+      parts.forEach((part, k) => g.fillText(part, box.x + pad + AGENDA_INDENT, y + (k - (parts.length - 1) / 2) * lh));
+      g.fillStyle = c.line;
+      g.fillRect(box.x + pad, box.y + d.agenda.top + d.agenda.rowHeight * i - 0.5, W - pad * 2, 1);
+    }));
+    d.rules.forEach((r, i) => come(d.ruleTurns[i] ?? 0, () => { g.fillStyle = c.line; g.fillRect(box.x + r.x, box.y + r.y, r.w, r.h); }));
+    paintRuns(g, box.x, box.y, d.runs, theme, over, into.done ? undefined : into.words);
+    g.restore();
     // The bottom line: the host's logo and the deck's footer on the left, the slide's number on the right.
     const baseY = box.y + H - pad / 2;
     let leftX = box.x + pad;
@@ -513,6 +585,8 @@ export const slide: ComponentDef = {
     g.fillStyle = d.footOn === "cover" ? over.colors.muted : c.muted;
     if (d.foot.footer) g.fillText(d.foot.footer, leftX, baseY);
     if (d.foot.label) {
+      // On a panel, it comes with the panel.
+      if (d.footOn !== "card") g.globalAlpha *= into.at(d.panelTurn);
       g.textAlign = "right";
       g.fillStyle = d.footOn === "card" ? c.muted : over.colors.muted;
       g.fillText(d.foot.label, box.x + d.footRight, baseY);

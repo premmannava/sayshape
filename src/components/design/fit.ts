@@ -8,8 +8,8 @@ export const TRACK = -0.035;
  * The largest size that keeps a title to two lines (`most`, three unless
  * given, from `three` down) without breaking a word; at the smallest, it's cut there.
  */
-export function fitTitle(text: string, width: number, sizes: readonly number[], three: number, family: string, m: TextMeasurer, most = 3): { size: number; lines: string[] } {
-  const font = (s: number) => `700 ${s}px ${family}`;
+export function fitTitle(text: string, width: number, sizes: readonly number[], three: number, family: string, m: TextMeasurer, most = 3, weight = 700): { size: number; lines: string[] } {
+  const font = (s: number) => `${weight} ${s}px ${family}`;
   for (const size of sizes) {
     if (text.split(/\s+/).some((w) => m.width(w, font(size)) > width)) continue;
     const lines = wrapText(text, width, font(size), m);

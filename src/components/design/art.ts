@@ -27,7 +27,8 @@ const LIGHT_ACCENT = 0.42;
 
 function coverOf(theme: Theme, tone: Tone): Cover | null {
   if (isForcedColors(theme)) return null;
-  const own = accentFillOf(theme);
+  // On a mood's page the accent was moved to read there; a panel takes the color it came from.
+  const own = pageFrom.get(theme)?.art.main ?? accentFillOf(theme);
   const lum = lumOf(own);
   if (lum === null || mixColors(own, BLACK, 0.5) === null) return null;
   if (tone === "pale") {
@@ -86,6 +87,53 @@ export function coverTheme(theme: Theme, tone: Tone = "full"): Theme {
   return out;
 }
 
+const pages = new WeakMap<Theme, Map<string, Theme>>();
+/** For a theme made by pageTheme: the colors its page and any art on it are painted in. */
+const pageFrom = new WeakMap<Theme, { cover: Cover; art: Art; to: string }>();
+
+/** The page a pageTheme theme is for, or undefined for any other theme. */
+export const pageSource = (theme: Theme): { cover: Cover; art: Art; to: string } | undefined => pageFrom.get(theme);
+
+/**
+ * The theme for a slide inside a deck with a mood: a deep page or a soft one,
+ * tinted with `color` (the accent unless given). Unlike a cover's, the accent
+ * and the chart colors stay colors, moved just far enough to read on the page.
+ */
+export function pageTheme(theme: Theme, kind: "deep" | "soft", color?: string): Theme {
+  if (isForcedColors(theme) || pageFrom.has(theme)) return theme;
+  const own = color ?? accentFillOf(theme), key = `${kind}:${own}`;
+  let per = pages.get(theme);
+  if (!per) pages.set(theme, (per = new Map()));
+  const known = per.get(key);
+  if (known) return known;
+  const c = theme.colors, dark = kind === "deep" || isDarkTheme(theme);
+  let from: string, to: string;
+  if (kind === "deep") { from = mix(own, BLACK, 0.88); to = mix(own, BLACK, 0.8); }
+  else if (dark) { from = mix(c.raised, own, 0.1); to = mix(c.raised, own, 0.2); }
+  else { from = mix(own, WHITE, 0.93); to = mix(own, WHITE, 0.86); }
+  if (mixColors(from, to, 0.5) === null) return theme;
+  const mid = mix(from, to, 0.5), bgs = [from, mid, to], ink = dark ? WHITE : liftUntil(mix(own, BLACK, 0.78), BLACK, bgs, 9);
+  const lift = (v: string, min: number) => liftUntil(v, dark ? WHITE : BLACK, bgs, min);
+  const accent = lift(own, SCRIM_CONTRAST), fill = lift(own, 3);
+  const colors: Theme["colors"] = {
+    ...c, surface: mid, raised: mid, ink, muted: lift(mix(mid, ink, 0.62), SCRIM_CONTRAST), line: mix(mid, ink, 0.18), control: lift(mix(mid, ink, 0.45), 3),
+    accent, accent2: accent, accentFill: fill, onAccent: worstContrast(WHITE, [accent]) >= SCRIM_CONTRAST ? WHITE : mix(own, BLACK, 0.85), focus: accent,
+    good: lift(c.good, SCRIM_CONTRAST), warn: lift(c.warn, SCRIM_CONTRAST), bad: lift(c.bad, SCRIM_CONTRAST),
+    series1: fill, series2: lift(c.series2, 3), series3: lift(c.series3, 3), series4: lift(c.series4, 3), series5: lift(c.series5, 3), series6: lift(c.series6, 3),
+  };
+  const out: Theme = { ...theme, colors };
+  // White text marks the cover as dark, which is how the art tells the two apart.
+  pageFrom.set(out, { cover: { deep: from, mid, bright: dark ? mix(own, BLACK, 0.5) : mix(own, WHITE, 0.75), text: dark ? WHITE : ink }, art: { ...artOf(theme), main: own }, to });
+  per.set(key, out);
+  return out;
+}
+
+/** The accent and the chart colors that go with it (never green or teal, nor the golds that turn olive on a dark page), for a deck whose slides take turns with them. */
+export function pageColors(theme: Theme): string[] {
+  const main = accentFillOf(theme);
+  return [main, ...seriesColors(theme).slice(1).filter((s) => { const h = hueOf(s); return h !== null && (h < 40 || h > 210); })];
+}
+
 /** The colors the art is drawn in: the accent, and the chart colors nearest to and furthest from it. */
 export interface Art { main: string; near: string; far: string }
 
@@ -112,8 +160,10 @@ export function artOf(theme: Theme): Art {
 export interface Flow { lines: number; y: number; height: number; swing: number; rise: number; alpha: number; width: number }
 
 /** Fine lines flowing left to right, spreading and drawing together; clear on the left, where the words are. */
-export function paintFlow(g: CanvasRenderingContext2D, x0: number, y0: number, f: Flow, stops: readonly [string, string, string]): void {
-  const w = f.width;
+export function paintFlow(g: CanvasRenderingContext2D, x0: number, y0: number, f: Flow, stops: readonly [string, string, string], t = 1): void {
+  if (t <= 0) return;
+  // The lines draw themselves from the left.
+  const w = f.width, end = (w + 12) * (0.12 + 0.88 * t);
   const fade = g.createLinearGradient(x0, 0, x0 + w, 0);
   const p = parseColor(stops[0]) ?? [0, 0, 0, 1];
   fade.addColorStop(0, `rgba(${Math.round(p[0])}, ${Math.round(p[1])}, ${Math.round(p[2])}, 0)`);
@@ -129,7 +179,7 @@ export function paintFlow(g: CanvasRenderingContext2D, x0: number, y0: number, f
     g.globalAlpha = alpha * f.alpha * (0.25 + 0.75 * Math.pow(Math.max(0, Math.cos(u * Math.PI)), 0.8));
     g.lineWidth = i % 9 === 0 ? 1.8 : 0.85;
     g.beginPath();
-    for (let x = -8; x <= w + 12; x += 12) {
+    for (let x = -8; x <= end; x += 12) {
       const k = x / w;
       const spread = f.height * (0.18 + 0.82 * Math.pow(Math.sin(k * 2.5 + 0.35), 2));
       const y = f.y + Math.sin(k * 4.1 + 0.6) * f.swing - k * f.rise + u * spread + Math.sin(k * 7 + u * 5) * 12;
@@ -153,9 +203,13 @@ export interface Around {
   family?: string;
   /** Only a panel beside or above the words, so the art may fill it. */
   panel?: boolean;
+  /** Small and quiet in the top right corner, on a slide whose words are the point. */
+  corner?: boolean;
+  /** How far the art has come in, 0 to 1 (1 unless given). */
+  t?: number;
 }
 
-interface Scene { g: CanvasRenderingContext2D; x: number; y: number; w: number; h: number; cover: Cover; art: Art; light: boolean; around: Around }
+interface Scene { g: CanvasRenderingContext2D; x: number; y: number; w: number; h: number; cover: Cover; art: Art; light: boolean; around: Around; t: number }
 
 /** A cover's background, inside the clip of the piece it's on. */
 export function paintCover(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cover: Cover, art: Art, kind: ArtKind = "flow", around: Around = {}): void {
@@ -165,12 +219,24 @@ export function paintCover(g: CanvasRenderingContext2D, x: number, y: number, w:
   bg.addColorStop(1, cover.bright);
   g.fillStyle = bg;
   g.fillRect(x, y, w, h);
-  const light = cover.text !== WHITE;
-  if (kind !== "flow") {
-    const scene: Scene = { g, x, y, w, h, cover, art, light, around };
+  paintArt(g, x, y, w, h, cover, art, kind, around);
+}
+
+/** The art alone, over a background already painted. */
+export function paintArt(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cover: Cover, art: Art, kind: ArtKind, around: Around = {}): void {
+  const light = cover.text !== WHITE, t = around.t ?? 1;
+  // In a corner a giant letter or a whole disc is too much.
+  const drawn = !around.corner ? kind : kind === "letter" ? "flow" : kind === "disc" ? "blobs" : kind;
+  if (drawn !== "flow") {
+    const scene: Scene = { g, x, y, w, h, cover, art, light, around, t };
     g.save();
-    ({ disc: paintDisc, blocks: paintBlocks, blobs: paintBlobs, dots: paintDots, letter: paintLetter })[kind](scene);
+    ({ disc: paintDisc, blocks: paintBlocks, blobs: paintBlobs, dots: paintDots, letter: paintLetter })[drawn](scene);
     g.restore();
+    return;
+  }
+  if (around.corner) {
+    const line = light ? mix(cover.mid, cover.text, 0.5) : mix(art.main, WHITE, 0.35);
+    paintFlow(g, x, y, { lines: 26, y: h * 0.12, height: h * 0.3, swing: h * 0.05, rise: h * 0.05, alpha: 0.5, width: w }, [line, art.near, light ? art.far : mix(art.far, WHITE, 0.3)], t);
     return;
   }
   // A soft glow in the chart color nearest the accent, in the corner away from the words.
@@ -184,7 +250,7 @@ export function paintCover(g: CanvasRenderingContext2D, x: number, y: number, w:
   g.fillRect(x, y, w, h);
   const line = light ? mix(cover.deep, cover.text, 0.55) : mix(cover.bright, WHITE, 0.45);
   const end = light ? mix(art.far, cover.text, 0.2) : mix(art.far, WHITE, 0.35);
-  paintFlow(g, x, y, { lines: 54, y: h * 0.36, height: h * 0.6, swing: h * 0.089, rise: h * 0.104, alpha: light ? 0.6 : 0.85, width: w }, [line, light ? cover.text : mix(line, WHITE, 0.6), end]);
+  paintFlow(g, x, y, { lines: 54, y: h * 0.36, height: h * 0.6, swing: h * 0.089, rise: h * 0.104, alpha: light ? 0.6 : 0.85, width: w }, [line, light ? cover.text : mix(line, WHITE, 0.6), end], t);
 }
 
 const rgba = (color: string, a: number): string => {
@@ -201,7 +267,10 @@ function under(color: string, light: boolean): string {
 }
 
 /** A large disc lit from its top, sinking into the background, with fine rings spreading from it. */
-function paintDisc({ g, x, y, w, h, cover, art, light }: Scene): void {
+function paintDisc({ g, x, y, w, h, cover, art, light, t }: Scene): void {
+  // Rises into place.
+  g.globalAlpha *= Math.min(1, t * 1.6);
+  g.translate(0, h * 0.14 * (1 - t));
   const tall = h > w * 1.1, r = tall ? Math.min(w * 0.4, h * 0.34) : h * 0.37;
   const cx = x + w * (tall ? 0.62 : 0.72), cy = y + h * (tall ? 0.33 : 0.46);
   const glow = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 2.1);
@@ -227,8 +296,8 @@ function paintDisc({ g, x, y, w, h, cover, art, light }: Scene): void {
 }
 
 /** Square tiles of simple shapes stepping down from the top right corner, clear of the words. */
-function paintBlocks({ g, x, y, w, h, cover, art, light, around }: Scene): void {
-  const panel = !!around.panel, s = panel ? Math.min(w / 2, h / (h > w ? 3 : 2)) : Math.min(w, h) / 5.6, steps = panel ? 99 : 5;
+function paintBlocks({ g, x, y, w, h, cover, art, light, around, t }: Scene): void {
+  const panel = !!around.panel, s = panel ? Math.min(w / 2, h / (h > w ? 3 : 2)) : Math.min(w, h) / (around.corner ? 6.4 : 5.6), steps = panel ? 99 : around.corner ? 3 : 5;
   const inks = [art.far, art.near, light ? cover.text : mix(cover.bright, WHITE, 0.82), art.main, light ? mix(art.main, WHITE, 0.55) : cover.deep];
   const clear = (tx: number, ty: number) => !(around.avoid ?? []).some((a) => tx < a.x + a.w && tx + s > a.x && ty < a.y + a.h && ty + s > a.y);
   // A column stops at the first words it meets, so no tile is left on its own below them.
@@ -239,10 +308,13 @@ function paintBlocks({ g, x, y, w, h, cover, art, light, around }: Scene): void 
       const tx = x + w - (col + 1) * s, ty = y + row * s;
       if (!clear(tx, ty)) { if (stops) stopped.add(col); continue; }
       // A fixed walk through the inks and shapes: neighbours differ, and the same piece always looks the same.
+      // They land one after another from the corner.
+      const landed = Math.min(1, Math.max(0, t * 1.9 - ((row + col) / (panel ? 6 : steps)) * 0.9));
+      if (landed <= 0) continue;
       const back = inks[(row * 2 + col * 3) % inks.length]!, front = inks[(row * 2 + col * 3 + 1 + (row + col) % 3) % inks.length]!;
       g.save();
       g.beginPath();
-      g.rect(tx, ty, s + 0.5, s + 0.5);
+      g.rect(tx + (s / 2) * (1 - landed), ty + (s / 2) * (1 - landed), (s + 0.5) * landed, (s + 0.5) * landed);
       g.clip();
       g.fillStyle = back;
       g.fillRect(tx, ty, s + 0.5, s + 0.5);
@@ -264,8 +336,9 @@ function paintBlocks({ g, x, y, w, h, cover, art, light, around }: Scene): void 
 }
 
 /** Large soft shapes drifting in from the right, each lit from above. */
-function paintBlobs({ g, x, y, w, h, cover, art, light }: Scene): void {
-  const m = Math.min(w, h);
+function paintBlobs({ g, x, y, w, h, cover, art, light, around, t }: Scene): void {
+  const corner = !!around.corner, m = Math.min(w, h) * (corner ? 0.62 : 1) * (0.8 + 0.2 * t);
+  g.globalAlpha *= Math.min(1, t * 1.4) * (corner ? 0.6 : 1);
   const blob = (cx: number, cy: number, r: number, turn: number, from: string, to: string) => {
     g.beginPath();
     for (let i = 0; i <= 96; i++) {
@@ -280,14 +353,15 @@ function paintBlobs({ g, x, y, w, h, cover, art, light }: Scene): void {
     g.fill();
   };
   const near = under(art.near, light), far = under(art.far, light), base = light ? cover.bright : cover.mid;
-  blob(x + w * 0.72, y + h * 0.16, m * 0.62, 0.6, light ? mix(art.main, WHITE, 0.62) : cover.bright, base);
+  if (corner) y -= h * 0.1;
+  blob(x + w * (corner ? 0.9 : 0.72), y + h * (corner ? 0.1 : 0.16), m * 0.62, 0.6, light ? mix(art.main, WHITE, 0.62) : cover.bright, base);
   blob(x + w * 0.98, y + h * 0.3, m * 0.44, 2.2, near, mix(near, base, 0.7));
   blob(x + w * 0.86, y + h * 0.02, m * 0.27, 4.1, far, mix(far, near, 0.6));
 }
 
 /** Dots that swell toward the top right corner, like a printed halftone. */
-function paintDots({ g, x, y, w, h, cover, art, light, around }: Scene): void {
-  const step = Math.min(w, h) / 22, reach = Math.hypot(w, h) * (around.panel ? 0.95 : 0.72);
+function paintDots({ g, x, y, w, h, cover, art, light, around, t }: Scene): void {
+  const step = Math.min(w, h) / 22, reach = Math.hypot(w, h) * (around.panel ? 0.95 : around.corner ? 0.42 : 0.72);
   const ink = g.createLinearGradient(x + w, y, x + w * 0.2, y + h * 0.6);
   ink.addColorStop(0, light ? art.far : mix(art.far, WHITE, 0.12));
   ink.addColorStop(0.55, light ? art.near : mix(art.near, WHITE, 0.12));
@@ -297,7 +371,7 @@ function paintDots({ g, x, y, w, h, cover, art, light, around }: Scene): void {
   for (let row = 0; row * step < h + step; row++) {
     for (let col = 0; col * step < w + step; col++) {
       const px = x + w - (col + (row % 2) / 2) * step, py = y + row * step;
-      const r = step * 0.52 * Math.pow(Math.max(0, 1 - Math.hypot(x + w - px, py - y) / reach), 1.15);
+      const r = step * 0.52 * Math.pow(Math.max(0, 1 - Math.hypot(x + w - px, py - y) / reach), 1.15) * Math.min(1, Math.max(0, t * 2 - Math.hypot(x + w - px, py - y) / reach));
       if (r < 0.7 || (around.avoid ?? []).some((a) => px > a.x - step && px < a.x + a.w + step * 0.6 && py > a.y - step * 0.6 && py < a.y + a.h + step * 0.6)) continue;
       g.moveTo(px + r, py);
       g.arc(px, py, r, 0, Math.PI * 2);
@@ -307,7 +381,9 @@ function paintDots({ g, x, y, w, h, cover, art, light, around }: Scene): void {
 }
 
 /** One giant letter running off the top right, fading toward the words. */
-function paintLetter({ g, x, y, w, h, cover, art, light, around }: Scene): void {
+function paintLetter({ g, x, y, w, h, cover, art, light, around, t }: Scene): void {
+  g.globalAlpha *= Math.min(1, t * 1.4);
+  g.translate(w * 0.06 * (1 - t), 0);
   // Behind words it's held back toward the background, so it never competes with them.
   const back = around.panel ? 0.15 : 0.5, near = mix(under(art.near, light), cover.mid, back), far = mix(under(art.far, light), cover.mid, back * 0.6);
   const face = (px: number) => `700 ${Math.round(px)}px ${around.family ?? "sans-serif"}`;

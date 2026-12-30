@@ -5,6 +5,9 @@ import { render } from "./teal";
 import type { Box, HitRegion } from "../src/types";
 import { walkBoxes } from "../src/layout";
 import { darkTheme, lightTheme } from "../src/theme";
+import { countTo } from "../src/components/slides/motion";
+import { contrastRatio } from "../src/contrast";
+import { backOf } from "../src/components/slides/slide";
 import { Q3_REVIEW } from "../playground/slides-samples";
 
 // Slides are in coreComponents: nothing else is registered.
@@ -504,5 +507,66 @@ describe("slides that place their own words", () => {
     expect(chart(phone).x).toBeLessThan(slideBox(phone).x + slideBox(phone).w * 0.2);
     wide.destroy();
     phone.destroy();
+  });
+});
+
+describe("a deck's mood", () => {
+  const spec = (mood: string) => deckOf(`  slide "Open" layout=title\n  slide "Up" layout=number value="$4.82M" change="+18%"\n  slide "Next" layout=steps points="One | May; Two"\n  slide "List"\n    list\n      list-item "First"`).replace("deck bind=page", `deck bind=page${mood}`);
+  const backs = (mood: string) => {
+    const ui = on(spec(mood), 700);
+    expect(errors(ui)).toEqual([]);
+    const out = [0, 1, 2, 3].map((page) => { ui.set("page", page); return backOf.get(slideBox(ui).node)!; });
+    ui.destroy();
+    return out;
+  };
+
+  it("reaches the slides inside, and leaves them plain without one", () => {
+    const plain = backs("");
+    expect(plain.slice(1)).toEqual([lightTheme.colors.raised, lightTheme.colors.raised, lightTheme.colors.raised]);
+    for (const mood of ["elegant", "calm", "playful"]) backs(` mood=${mood}`).slice(1).forEach((back) => expect(back).not.toBe(lightTheme.colors.raised));
+    // Bold keeps lists and points plain, and puts the number on color.
+    expect(backs(" mood=bold")[1]).not.toBe(lightTheme.colors.raised);
+    expect(backs(" mood=bold")[3]).toBe(lightTheme.colors.raised);
+    // Dark throughout: white reads on every slide.
+    backs(" mood=elegant").forEach((back) => expect(contrastRatio("#FFFFFF", back)).toBeGreaterThan(7));
+  });
+});
+
+describe("a slide coming in", () => {
+  const spec = deckOf(`  slide "One"\n  slide "Next" layout=steps points="First thing; Second thing; Third thing"`);
+  const moving = (extra = "", reduced = false) => render(spec.replace("deck bind=page", `deck bind=page${extra}`), { components: coreComponents, width: 700, animate: true, clock: true, reducedMotion: reduced });
+  const says = (ui: ReturnType<typeof on>) => ui.text().join(" ");
+
+  it("brings points in by turns, is at rest within a second, and doesn't play twice", () => {
+    const ui = moving();
+    ui.clock.advance(1500);
+    ui.set("page", 1);
+    ui.clock.advance(150);
+    expect(says(ui)).toContain("Next");
+    expect(says(ui)).not.toContain("Third thing");
+    ui.clock.advance(1000);
+    expect(says(ui)).toContain("Third thing");
+    ui.set("page", 0);
+    ui.clock.advance(1000);
+    ui.set("page", 1);
+    expect(says(ui)).toContain("Third thing");
+    ui.destroy();
+  });
+
+  it("shows everything at once with motion=none or reduced motion", () => {
+    for (const ui of [moving(" motion=none"), moving("", true)]) {
+      ui.clock.advance(1500);
+      ui.set("page", 1);
+      expect(says(ui)).toContain("Third thing");
+      ui.destroy();
+    }
+  });
+
+  it("counts a figure up as it's written, and leaves years and mixed figures alone", () => {
+    expect(countTo("$4.82M", 0.5)).toBe("$2.41M");
+    expect(countTo("1,248,300", 0.5)).toBe("624,150");
+    expect(countTo("+18%", 0)).toBe("+0%");
+    expect(countTo("$4.82M", 1)).toBe("$4.82M");
+    for (const same of ["2026", "3 h 12 min", "24/7", "Done"]) expect(countTo(same, 0.3)).toBe(same);
   });
 });
