@@ -26,6 +26,7 @@ import { tile } from "./tile";
 import { scroll } from "./scroll";
 import { dialog } from "./dialog";
 import { menu, menuItem } from "./menu";
+import { design } from "./design/design";
 import { deck } from "./slides/deck";
 import { slide } from "./slides/slide";
 
@@ -46,6 +47,7 @@ export {
   menu,
   menuItem,
   deck,
+  design,
   slide,
   qr,
 };
@@ -68,6 +70,7 @@ export const coreComponents: ComponentDef[] = [
   menu,
   menuItem,
   deck,
+  design,
   slide,
   qr,
 ];

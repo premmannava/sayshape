@@ -1,6 +1,7 @@
 /**
- * deck: slides shown one at a time, with previous and next arrows and a dot
- * per slide in a bar under it. Which slide shows lives in state (bind=), the
+ * deck: slides shown one at a time. Nothing sits under the slide: a small
+ * glass control with arrows and a dot per slide shows on it while a mouse is
+ * over the deck, after a tap, or while the keyboard is on it. Which slide shows lives in state (bind=), the
  * way a carousel keeps its page; Left, Right, Home and End move between
  * slides while one of its controls has focus.
  *
@@ -13,16 +14,16 @@ import { drawIcon } from "../../icons";
 import type { Box, SayShapeNode } from "../../types";
 import { fillTint, onProp, partBox, runOn } from "../util";
 import { fadeOf, placeOf } from "./slide";
-import { accentFillOf } from "../../theme";
+import { GLASS_BLUR } from "../../glass";
+import { colorAt } from "../../glass-panel";
+import { isForcedColors } from "../../scrim";
+import { isDarkTheme } from "../../theme";
 
 interface DeckData {
   [key: string]: unknown;
   page: number;
   count: number;
   titles: string[];
-  /** Where the bar under the slide starts, and how tall it is. */
-  barY: number;
-  barH: number;
 }
 
 /** Slides per deck, from its last layout, for the keys. */
@@ -34,6 +35,8 @@ export const SWIPE_DISTANCE = 48;
 const TRANSITIONS = ["fade", "none"] as const;
 /** How long a slide takes to fade in, in milliseconds. */
 const FADE_MS = 260;
+/** The control on the slide: its height, its dots, and how long it takes to come and go. */
+const CONTROL_SIZE = 34, DOT = 6, CONTROLS_MS = 160;
 
 const dataOf = (b: Box): DeckData | undefined => b.data as DeckData | undefined;
 
@@ -80,7 +83,6 @@ deck bind=page
   minWidth: () => 240,
   layout(box, ctx) {
     const p = ctx.props(box.node);
-    const t = ctx.theme;
     const slides = ctx.visibleChildren(box.node);
     const count = slides.length;
     const page = pageOf(p.bound(), count);
@@ -109,11 +111,9 @@ deck bind=page
       box.children.push(sb);
       h = sb.h;
     }
-    const barH = count > 1 ? t.control.height : 0;
-    const barY = box.y + h + (barH ? t.space.sm : 0);
-    const data: DeckData = { page, count, titles, barY, barH };
+    const data: DeckData = { page, count, titles };
     box.data = data;
-    box.h = barY - box.y + barH;
+    box.h = h;
   },
   semantics(box) {
     const d = dataOf(box);
@@ -144,43 +144,67 @@ deck bind=page
       // Under everything on the slide: a sideways swipe or drag over it moves between slides.
       if (d.count > 1) ctx.addHit(partBox(box, shown.x, shown.y, shown.w, shown.h), { detail: "swipe", focusable: false });
     }
-    if (!d.barH) return;
+  },
+  // Over the slide: the control for moving between slides, seen only while someone is at the deck.
+  paintOver(box, ctx) {
+    const d = dataOf(box), shown = box.children[0];
+    if (!d || !shown || d.count <= 1) return;
     const { g, theme } = ctx;
     const c = theme.colors;
-    const size = d.barH, y = d.barY;
+    const at = ctx.pointer;
+    const over = !!at && at.x >= shown.x && at.x <= shown.x + shown.w && at.y >= shown.y && at.y <= shown.y + shown.h;
+    const keyed = ["prev", "next", ...d.titles.map((_, i) => `slide:${i}`)].some((part) => ctx.isFocused(box.node, part));
+    const seen = ctx.tween(box.node, "controls", over || keyed ? 1 : 0, CONTROLS_MS);
+    const size = Math.min(CONTROL_SIZE, shown.h / 6), y = shown.y + shown.h - size - Math.max(4, shown.h * 0.018);
+    // Dark glass on a light slide and on a cover alike, so it reads on whatever it's over.
+    const dark = isDarkTheme(theme), forced = isForcedColors(theme), solid = forced || !!ctx.reducedTransparency;
+    const glass = dark ? c.surface : c.ink, mark = dark ? c.ink : c.raised;
+    const dot = DOT, gap = DOT;
+    const dots = (d.count - 1) * (dot + gap) + dot * 2.5;
+    const withDots = dots + size * 2 <= shown.w * 0.6;
+    const w = size * 2 + (withDots ? dots + gap : 0), left = shown.x + (shown.w - w) / 2;
+    g.save();
+    g.globalAlpha *= seen;
+    if (seen > 0.01) {
+      const path = () => ctx.roundRect(left, y, w, size, size / 2);
+      if (!solid && seen > 0.99) ctx.backdrop?.({ ...box, x: left, y, w, h: size }, path, GLASS_BLUR);
+      path();
+      fillTint(g, glass, solid ? 1 : 0.68);
+      ctx.roundRect(left + 0.5, y + 0.5, w - 1, size - 1, size / 2);
+      g.lineWidth = 1;
+      g.strokeStyle = forced ? c.line : colorAt(mark, 0.2);
+      g.stroke();
+    }
     const arrow = (x: number, dir: "left" | "right", enabled: boolean) => {
       const detail = dir === "left" ? "prev" : "next";
-      g.beginPath();
-      g.arc(x + size / 2, y + size / 2, size / 2 - 1, 0, Math.PI * 2);
-      if (enabled && ctx.isHovered(box.node, detail)) fillTint(g, c.accent, 0.08);
-      g.lineWidth = 1;
-      // control, not line: the bar sits on the page, where line is too faint to see in light themes.
-      g.strokeStyle = enabled ? c.control : c.line;
-      g.stroke();
-      const icon = size * 0.45;
-      drawIcon(g, dir === "left" ? "arrow-left" : "arrow-right", x + (size - icon) / 2, y + (size - icon) / 2, icon, enabled ? c.ink : c.control);
+      if (seen > 0.01) {
+        if (enabled && ctx.isHovered(box.node, detail)) {
+          g.beginPath();
+          g.arc(x + size / 2, y + size / 2, size / 2 - 3, 0, Math.PI * 2);
+          fillTint(g, mark, 0.18);
+        }
+        const icon = size * 0.46;
+        drawIcon(g, dir === "left" ? "chevron-left" : "chevron-right", x + (size - icon) / 2, y + (size - icon) / 2, icon, colorAt(mark, enabled ? 1 : 0.35));
+      }
       // Kept as a Tab stop at the ends too, so focus stays put; pressing it there does nothing.
       ctx.addHit(partBox(box, x, y, size, size), { detail, drags: false });
     };
-    arrow(box.x, "left", d.page > 0);
-    arrow(box.x + box.w - size, "right", d.page < d.count - 1);
-    // A dot per slide in the middle, the current one longer and in the accent.
-    const dot = theme.space.sm, gap = theme.space.sm;
-    const wide = dot * 2;
-    const total = (d.count - 1) * (dot + gap) + wide;
-    const room = box.w - size * 2 - gap * 2;
-    // Too many to fit between the arrows: the dots aren't drawn, the arrows and keys still work.
-    if (total > room) return;
-    let x = box.x + box.w / 2 - total / 2;
-    for (let i = 0; i < d.count; i++) {
-      const w = i === d.page ? wide : dot;
-      const hovered = ctx.isHovered(box.node, `slide:${i}`);
-      ctx.roundRect(x, y + size / 2 - dot / 2, w, dot, dot / 2);
-      g.fillStyle = i === d.page ? accentFillOf(ctx.theme) : hovered ? c.muted : c.control;
-      g.fill();
-      ctx.addHit(partBox(box, x - gap / 2, y, w + gap, size), { detail: `slide:${i}`, drags: false });
-      x += w + gap;
+    arrow(left, "left", d.page > 0);
+    arrow(left + w - size, "right", d.page < d.count - 1);
+    // Too many slides to fit: the dots aren't drawn, the arrows and keys still work.
+    if (withDots) {
+      let x = left + size + gap / 2;
+      for (let i = 0; i < d.count; i++) {
+        const dw = i === d.page ? dot * 2.5 : dot;
+        if (seen > 0.01) {
+          ctx.roundRect(x, y + (size - dot) / 2, dw, dot, dot / 2);
+          fillTint(g, mark, i === d.page ? 1 : ctx.isHovered(box.node, `slide:${i}`) ? 0.8 : 0.45);
+        }
+        ctx.addHit(partBox(box, x - gap / 2, y, dw + gap, size), { detail: `slide:${i}`, drags: false });
+        x += dw + gap;
+      }
     }
+    g.restore();
   },
   press(ctx) {
     const d = ctx.target.detail;

@@ -1,6 +1,6 @@
 /**
- * What a slide paints behind its words: the opening slide's full-color
- * background, and the fine flowing lines on it and on a big-number slide.
+ * What a slide or a design (a business card) paints behind its words: a
+ * full-color background with fine flowing lines on it.
  *
  * Every color comes from the theme: its accent makes the background, and its
  * chart colors tint the lines, so a deck follows the host's theme or brand

@@ -11,10 +11,12 @@
  * MIN_FIT at the least, and past that clipped, with a warning to split it.
  */
 import type { ChildTransform, ComponentDef, LayoutContext } from "../../component";
-import { ellipsize, fitLines, wrapText } from "../../text";
+import { ellipsize, fitLines } from "../../text";
 import type { Box, SayShapeNode } from "../../types";
 import { statHint } from "../content";
-import { artOf, coverSource, coverTheme, paintCover, paintFlow } from "./art";
+import { coverSource, coverTheme, paintCover } from "../design/art";
+import { accentWords } from "../design/design";
+import { fitTitle, tracked, TRACK } from "../design/fit";
 import { slideTheme, slideTokens } from "./theme";
 
 /** The size a slide is laid out at before it's scaled to its space. */
@@ -35,21 +37,6 @@ const COVER_W = 740;
 const FIGURE_SIZES = [236, 210, 186, 164, 144, 126, 110, 96, 84, 72];
 /** The largest a big number gets with elements under it. */
 const FIGURE_WITH_CONTENT = 144;
-/** Large type is set tighter, as a share of its size. */
-const TRACK = -0.035;
-
-/** The opening title's size and lines: as large as reads well, whatever its length. */
-function coverTitle(text: string, ctx: LayoutContext, family: string): { size: number; lines: string[] } {
-  const f = (s: number) => `700 ${s}px ${family}`;
-  for (const size of COVER_SIZES) {
-    // A size that would break a word in two is too large.
-    if (text.split(/\s+/).some((w) => ctx.measure.width(w, f(size)) > COVER_W)) continue;
-    const lines = wrapText(text, COVER_W, f(size), ctx.measure);
-    if (lines.length <= (size <= COVER_THREE ? 3 : 2)) return { size, lines };
-  }
-  const size = COVER_SIZES[COVER_SIZES.length - 1]!;
-  return { size, lines: fitLines(text, COVER_W, f(size), ctx.measure, 3) };
-}
 /** The most titles an agenda slide lists; the rest are counted in a last line. */
 export const MAX_AGENDA = 6;
 type SlideLayout = (typeof LAYOUTS)[number];
@@ -193,7 +180,7 @@ export const slide: ComponentDef = {
     const cover = layout === "title";
     const text = p.text().trim();
     const value = layout === "number" && p.has("value") ? p.str("value").trim() : "";
-    const opening = cover && text ? coverTitle(text, ctx, t.font.family) : null;
+    const opening = cover && text ? fitTitle(text, COVER_W, COVER_SIZES, COVER_THREE, t.font.family, ctx.measure) : null;
     const size = opening?.size ?? (value ? t.text.title : k.heading.slide);
     const font = `${cover ? 700 : 600} ${size}px ${t.font.family}`;
     const lineHeight = Math.round(size * (cover ? 1.02 : 1.15));
@@ -337,19 +324,11 @@ export const slide: ComponentDef = {
     g.fillStyle = c.raised;
     g.fill();
     const opening = coverSource(theme);
-    // Plain behind a number with elements under it: lines running through them would be noise.
-    const lines = !!d.figure && !box.children.length;
-    if (opening || lines) {
+    if (opening) {
       g.save();
       g.clip();
-      if (opening) paintCover(g, box.x, box.y, DESIGN_W, DESIGN_H, opening.cover, opening.art);
-      else {
-        const art = artOf(theme);
-        paintFlow(g, box.x, box.y, { lines: 30, y: DESIGN_H * 0.9, height: DESIGN_H * 0.36, swing: 26, rise: 44, alpha: 0.42, width: DESIGN_W }, [art.main, art.near, art.far]);
-      }
+      paintCover(g, box.x, box.y, DESIGN_W, DESIGN_H, opening.cover, opening.art);
       g.restore();
-      if (square) { g.beginPath(); g.rect(box.x, box.y, DESIGN_W, DESIGN_H); }
-      else ctx.roundRect(box.x, box.y, DESIGN_W, DESIGN_H, theme.radius.lg);
     }
     if (!square && !opening) {
       g.lineWidth = 1 / s;
@@ -377,22 +356,15 @@ export const slide: ComponentDef = {
     }
     g.fillStyle = c.ink;
     g.font = t.font;
-    // Large type is drawn a little tighter than it's measured, so it always fits. A browser without letterSpacing draws it as is.
-    const tracked = (px: number, draw: () => void) => {
-      const spaced = g as CanvasRenderingContext2D & { letterSpacing?: string };
-      if (px) spaced.letterSpacing = `${px}px`;
-      draw();
-      if (px) spaced.letterSpacing = "0px";
-    };
-    tracked(t.track, () => t.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + t.top + t.lineHeight * (i + 0.5))));
+    tracked(g, t.track, () => t.lines.forEach((line, i) => g.fillText(line, box.x + pad, box.y + t.top + t.lineHeight * (i + 0.5))));
     const n = d.figure;
     if (n) {
       g.font = n.font;
       // Set a hair left, so the figure's own side space doesn't make it look indented under the title.
-      tracked(n.size * TRACK, () => g.fillText(n.text, box.x + pad - n.size * 0.03, box.y + n.middle + n.size * 0.04));
+      tracked(g, n.size * TRACK, () => g.fillText(n.text, box.x + pad - n.size * 0.03, box.y + n.middle + n.size * 0.04));
       if (n.change) {
         g.font = n.changeFont;
-        g.fillStyle = c.accent;
+        g.fillStyle = accentWords(theme);
         g.fillText(n.change, box.x + pad, box.y + n.changeMiddle);
       }
     }
