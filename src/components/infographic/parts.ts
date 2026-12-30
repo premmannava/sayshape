@@ -10,7 +10,7 @@ import { runner, type Run } from "../design/runs";
 import { layoutMap } from "./map";
 import { cutsFor, drawCut, drawPicture, pictureFor, type Inks } from "./pictures";
 
-export const KINDS = ["steps", "list", "timeline", "fill", "split", "count", "bars", "levels", "compare", "cycle", "figures", "map", "number"] as const;
+export const KINDS = ["steps", "list", "timeline", "fill", "split", "count", "bars", "levels", "compare", "cycle", "figures", "map", "terms", "quiz", "number"] as const;
 export type Kind = (typeof KINDS)[number];
 export interface PartWords { kind: Kind; heading: string; note: string; value: string; picture: string; levels: string[]; axis: string[]; rows: string[][] }
 
@@ -107,7 +107,7 @@ export function layoutPart(s: Page, p: PartWords, last: boolean, warn: (why: str
   const { pad, wide, W, phone, marks, m, family } = s, L = s.letters, large = { tight: true, track: L.track, family: L.family };
   const z = phone ? { head: 40, name: 29, body: 24 } : { head: 54, name: 33, body: 26 };
   const said = [p.heading, p.note, p.value, ...p.rows.map((r) => r.join(", "))];
-  if (p.kind !== "number" && p.kind !== "count" && !p.rows.length) { warn("has no items=, so nothing is drawn"); return []; }
+  if (p.kind !== "number" && p.kind !== "count" && !p.rows.length) { warn("has no items, so nothing is drawn"); return []; }
   if ((p.kind === "number" || p.kind === "count") && !p.value) { warn("has no value=, so nothing is drawn"); return []; }
   const heading = () => {
     const size = Math.round(z.head * L.grow), font = `${L.weight} ${size}px ${L.family}`;
@@ -246,6 +246,52 @@ export function layoutPart(s: Page, p: PartWords, last: boolean, warn: (why: str
           tall = Math.max(tall, tile, h);
         });
         s.y += tall + (i + cols < n ? 40 : 0);
+      }
+      break;
+    }
+    case "terms": {
+      // Words and their meanings, a line between each: the word beside its meaning, or over it on a phone.
+      heading();
+      const gap = phone ? 0 : 40, tw = phone ? wide : Math.min(wide * 0.36, Math.max(...p.rows.map((r) => m.width(r[0] ?? "", `700 ${z.name}px ${family}`))) + 2), x = phone ? pad : pad + tw + gap, w = W - pad - x;
+      p.rows.forEach(([word = "", ...rest], i) => {
+        if (i) { const y = s.y; marks.push((q) => { q.g.fillStyle = q.line; q.g.fillRect(pad, y - 1, wide, 2); }); s.y += phone ? 20 : 22; }
+        const name = s.put(s.words(word, tw, z.name, 3, 700), 700, z.name, 1.18, s.y, pad); s.ink((q) => q.word(q.dark ? 0.36 : 0.62));
+        const y = phone ? s.y + name + 6 : s.y + 3, more = s.put(s.words(rest.filter(Boolean).join(". "), w, z.body + 1, 6), 500, z.body + 1, 1.38, y, x);
+        s.y = Math.max(s.y + name, y + more) + (i < p.rows.length - 1 ? (phone ? 20 : 22) : 0);
+      });
+      break;
+    }
+    case "quiz": {
+      // Questions with a line to write on, then the answers together at the end, where they can be covered.
+      heading();
+      const r = phone ? 24 : 28, x = pad + r * 2 + 22, w = W - pad - x, n = p.rows.length;
+      p.rows.forEach(([question = ""], i) => {
+        const lines = s.words(question, w, z.name - 3, 4, 650), high = Math.round((z.name - 3) * 1.25), y = s.y, cy = y + r;
+        marks.push((q) => { q.g.fillStyle = q.tone(q.block); q.g.beginPath(); q.g.arc(pad + r, cy, r, 0, Math.PI * 2); q.g.fill(); });
+        s.put([String(i + 1)], 700, r, 1, cy - r / 2, pad + r, { center: true }); s.ink((q) => onColor(q.tone(q.block)));
+        const used = s.put(lines, 650, z.name - 3, 1.25, y + Math.max(0, r - high / 2), x), rule = y + Math.max(r * 2, used) + (phone ? 40 : 46);
+        marks.push((q) => { q.g.fillStyle = q.line; q.g.fillRect(x, rule, w, 2); });
+        s.y = rule + (i < n - 1 ? 30 : 0);
+      });
+      const answers = p.rows.map((row, i) => ({ n: i + 1, text: row.slice(1).filter(Boolean).join(". ") })).filter((a) => a.text);
+      if (answers.length) {
+        s.y += pad * 0.7;
+        band(() => {
+          s.y += s.put(["Answers"], 700, z.name - 3, 1.2, s.y, pad) + 14;
+          const cols = phone || answers.some((a) => a.text.length > 60) ? 1 : 2, gap = 40, w = (wide - gap * (cols - 1)) / cols, per = Math.ceil(answers.length / cols), top = s.y;
+          let end = top;
+          for (let c = 0; c < cols; c++) {
+            let y = top;
+            for (const a of answers.slice(c * per, c * per + per)) {
+              const x0 = pad + c * (w + gap);
+              s.put([`${a.n}`], 700, z.body, 1.36, y, x0);
+              y += s.put(s.words(a.text, w - 46, z.body, 4), 500, z.body, 1.36, y, x0 + 46) + 10;
+            }
+            end = Math.max(end, y - 10);
+          }
+          s.y = end;
+        });
+        return said;
       }
       break;
     }
