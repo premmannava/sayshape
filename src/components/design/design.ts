@@ -141,10 +141,14 @@ export const design: ComponentDef = {
         put(f.lines, 700, f.size, 1.08, beside ? last - f.lines.length * Math.round(f.size * 1.08) : first, beside ? 40 : pad, { on: "cover", tight: true });
       }
       const which = panel ? "split" : "clean";
-      const f = fitTitle(title, width, size[which], size.threeFrom[which], family, m, under ? 3 : size.lines);
-      let y = under ? under + 44 : first;
+      const top = under ? under + 44 : first, sub = subtitleIn(width);
+      // The title gives way to the details, never the other way round: a poster can't lose its date or place.
+      const below = (sub.lines.length ? size.sub * 0.35 + sub.lines.length * Math.round(sub.s * 1.3) : 0) + 20 + details.length * Math.round(size.detail * 0.8 * 1.45);
+      const titleFrom = (from: number) => fitTitle(title, width, size[which].slice(from), size.threeFrom[which], family, m, under ? 3 : size.lines);
+      let f = titleFrom(0);
+      for (let i = 1; i < size[which].length && top + f.lines.length * Math.round(f.size * 1.06) + below > last; i++) f = titleFrom(i);
+      let y = top;
       y += put(f.lines, 700, f.size, f.size > 90 ? 0.98 : 1.06, y, x, { tight: true });
-      const sub = subtitleIn(width);
       if (sub.lines.length) y += size.sub * 0.35 + put(sub.lines, 500, sub.s, 1.3, y + size.sub * 0.35, x, { color: "accent" });
       // The company on a plain piece: bottom right, in the accent, with the details keeping clear of it.
       let taken = 0;
