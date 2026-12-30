@@ -14,6 +14,10 @@ export interface Run {
   brand?: boolean;
   /** On a slide: its turn as the slide comes in (0 first). With `each`, every line takes the next turn. */
   turn?: number; each?: boolean;
+  /** x is the lines' middle. */
+  center?: boolean;
+  /** How much closer the letters sit, as a share of the size, in a typeface of its own (TRACK unless given). */
+  track?: number;
 }
 
 /** The accent for words on a plain card: a pale brand color (yellow) is deepened until it reads. */
@@ -21,17 +25,17 @@ export const accentWords = (theme: Theme): string => liftUntil(theme.colors.acce
 
 /** Adds runs to a list; gives back how tall each came out. */
 export function runner(runs: Run[], family: string) {
-  return (lines: string[], weight: number, s: number, lead: number, top: number, x: number, rest: Partial<Run> = {}): number => {
+  return (lines: string[], weight: number, s: number, lead: number, top: number, x: number, { family: own, ...rest }: Partial<Run> & { family?: string } = {}): number => {
     const lh = Math.round(s * lead);
-    if (lines.length) runs.push({ lines, font: `${weight} ${s}px ${family}`, size: s, lh, x, y: top + lh / 2, color: "ink", on: "card", ...rest });
+    if (lines.length) runs.push({ lines, font: `${weight} ${s}px ${own ?? family}`, size: s, lh, x, y: top + lh / 2, color: "ink", on: "card", ...rest });
     return lines.length * lh;
   };
 }
 
 /** The space a run takes, with a margin around it, for art that keeps clear of words. */
 export function roomOf(r: Run, margin: number, m: TextMeasurer): Rect {
-  const w = Math.max(...r.lines.map((l) => m.width(l, r.font) + (r.tight && r.size >= 60 ? TRACK * r.size * l.length : 0)));
-  return { x: (r.right ? r.x - w : r.x) - margin, y: r.y - r.lh / 2 - margin * 0.4, w: w + margin * 2, h: r.lines.length * r.lh + margin * 0.8 };
+  const w = Math.max(...r.lines.map((l) => m.width(l, r.font) + (r.tight && r.size >= 60 ? (r.track ?? TRACK) * r.size * l.length : 0)));
+  return { x: (r.right ? r.x - w : r.center ? r.x - w / 2 : r.x) - margin, y: r.y - r.lh / 2 - margin * 0.4, w: w + margin * 2, h: r.lines.length * r.lh + margin * 0.8 };
 }
 
 /** How far a line is from its place, and how clear, while a slide comes in. */
@@ -42,9 +46,9 @@ export function paintRuns(g: CanvasRenderingContext2D, ox: number, oy: number, r
   g.textBaseline = "middle";
   for (const r of runs) {
     g.font = r.font;
-    g.textAlign = r.right ? "right" : "left";
+    g.textAlign = r.right ? "right" : r.center ? "center" : "left";
     g.fillStyle = r.on === "cover" ? cover.colors[r.color] : r.color === "accent" ? accentWords(card) : card.colors[r.color];
-    tracked(g, r.tight ? r.size * (r.size >= 60 ? TRACK : -0.02) : 0, () => r.lines.forEach((line, i) => {
+    tracked(g, r.tight ? r.size * (r.track ?? (r.size >= 60 ? TRACK : -0.02)) : 0, () => r.lines.forEach((line, i) => {
       const a = arriving?.((r.turn ?? 0) + (r.each ? i : 0));
       if (a && a.alpha <= 0) return;
       const alpha = g.globalAlpha;

@@ -53,6 +53,8 @@ deck bind=page footer="Northwind"
 
 const POSTER = `subtitle="Sixty food stalls, live music and hot chocolate" brand="Northwind" details="Saturday, January 16; 5 pm to 11 pm; Heritage Square, Phoenix"`;
 
+const MENU = "Dosas:; Plain dosa | $7 | Crisp rice and lentil crepe; Masala dosa | $9 | Filled with spiced potato and onion; Mysore masala dosa | $10 | Red chili chutney and potato; Ghee roast | $11 | Extra thin and extra crisp; Sides:; Idli | $6 | Three steamed rice cakes; Medu vada | $6 | Two lentil fritters; Sambar | $3; Drinks:; Filter coffee | $4; Masala chai | $3; Mango lassi | $5";
+
 export const slideSamples: Record<string, Sample> = {
   fullDeck: {
     label: "Every slide layout (slides)",
@@ -77,6 +79,31 @@ ${["square", "portrait", "story", "wide"].map((ratio) => `  design "We just open
     spec: `row gap=20 wrap=true
   design "Maya Chen" size=business-card subtitle="Head of Sales" brand="Northwind" details="maya@northwind.com; +1 602 555 0142; northwind.com"
   design "Northwind" size=business-card layout=cover subtitle="Fresh food, moved fast"`,
+  },
+  invitations: {
+    label: "Invitations (design)",
+    prompt: "Make a wedding invitation and a kid's birthday invitation.",
+    spec: `grid min=260 gap=16
+  design "Maya & Daniel" size=invitation intro="Together with their families" subtitle="invite you to celebrate their wedding" details="Saturday, June 12, 2027; 4 in the afternoon; Desert Botanical Garden, Phoenix"
+  design "Maya & Daniel" size=invitation layout=clean intro="Together with their families" subtitle="invite you to celebrate their wedding" details="Saturday, June 12, 2027; 4 in the afternoon; Desert Botanical Garden, Phoenix"
+  design "Aarav turns five" size=invitation mood=playful subtitle="Cake, games and a very big bouncy castle" details="Sunday, March 7; 2 pm to 5 pm; 418 Willow Lane"`,
+  },
+  menus: {
+    label: "Menu with prices (design)",
+    prompt: "Make a menu for our dosa stall, in two styles.",
+    spec: `grid min=340 gap=16
+${['', ' layout=clean mood=elegant'].map((look) => `  design "Dosa Corner" size=menu${look} subtitle="Fresh off the griddle, every Saturday" items="${MENU}" details="Saturdays, 8 am to 1 pm; Uptown Farmers Market"`).join("\n")}`,
+  },
+  certificate: {
+    label: "Certificate (design)",
+    prompt: "Make a certificate for Priya Raman, who finished our Product Design course.",
+    spec: `design "Priya Raman" size=certificate intro="Certificate of completion" subtitle="for completing the twelve-week Product Design course" brand="Northwind Academy" details="December 18, 2026; Elena Ortiz, Director"`,
+  },
+  tickets: {
+    label: "Event tickets (design)",
+    prompt: "Make a ticket for our winter night market, in three styles.",
+    spec: `stack gap=16
+${["", " layout=cover mood=elegant", " mood=bold"].map((look) => `  design "Winter Night Market" size=ticket${look} intro="Admit one" subtitle="Food stalls, live music and hot chocolate" brand="Northwind" details="Sat, January 16; 5 pm to 11 pm; Heritage Square"`).join("\n")}`,
   },
   q3Review: {
     label: "Q3 business review (slides)",

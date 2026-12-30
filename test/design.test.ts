@@ -51,3 +51,83 @@ describe("a social post's shapes", () => {
     ui.destroy();
   });
 });
+
+interface Full extends Laid { runs: Array<{ x: number; y: number; lh: number; size: number; font: string; lines: string[]; right?: boolean; center?: boolean }> }
+const laid = (ui: ReturnType<typeof on>): Full => designs(ui)[0]!.data as unknown as Full;
+/** Every line stays on the page, and no two runs that share a column overlap. */
+function tidy(d: Full, said = ""): void {
+  for (const r of d.runs) {
+    expect(r.y - r.lh / 2, `${said}: ${r.lines[0]}`).toBeGreaterThanOrEqual(0);
+    expect(r.y + r.lh * (r.lines.length - 0.5), `${said}: ${r.lines[0]}`).toBeLessThanOrEqual(d.h);
+  }
+  d.runs.forEach((a, i) => d.runs.slice(i + 1).forEach((b) => {
+    if (a.x !== b.x || !!a.right !== !!b.right || !!a.center !== !!b.center) return;
+    const [up, low] = a.y < b.y ? [a, b] : [b, a];
+    expect(low.y - low.lh / 2, `${said}: "${up.lines.at(-1)}" over "${low.lines[0]}"`).toBeGreaterThanOrEqual(up.y + up.lh * (up.lines.length - 0.5) - 1);
+  }));
+}
+
+describe("invitations, menus, certificates and tickets", () => {
+  const SHORT: Record<string, string> = {
+    invitation: `design "Maya & Daniel" size=invitation intro="Together with their families" subtitle="invite you to their wedding" details="June 12; 4 pm; Desert Garden"`,
+    menu: `design "Dosa Corner" size=menu subtitle="Every Saturday" brand="Uptown" items="Dosas:; Masala dosa | $9 | Potato and onion; Drinks:; Chai | $3" details="8 am to 1 pm; Farmers Market"`,
+    certificate: `design "Priya Raman" size=certificate intro="Certificate of completion" subtitle="for the design course" brand="Northwind Academy" details="December 18, 2026; Elena Ortiz"`,
+    ticket: `design "Winter Night Market" size=ticket intro="Admit one" subtitle="Food and music" brand="Northwind" details="January 16; 5 pm; Heritage Square"`,
+  };
+  const LONG: Record<string, string> = Object.fromEntries(Object.keys(SHORT).map((size) => [size, `design "The Twenty-Fifth Annual International Conference on Commercial Property Underwriting" size=${size} intro="With great pleasure, the organizing committee and all of its members" subtitle="Three full days of talks, workshops and dinners for underwriters, brokers, data teams and everyone who works with them" brand="Contoso Insurance and Reinsurance Services" details="Tuesday, March 9 to Thursday, March 11, 2027; Doors open at half past eight; Phoenix Convention Center, 100 North Third Street"${size === "menu" ? ` items="${Array.from({ length: 12 }, (_, i) => `A long dish name number ${i + 1} | $${i + 10} | With a note about what is in it and how it is made`).join("; ")}"` : ""}`]));
+
+  it.each(Object.keys(SHORT))("%s holds short and long words in every layout and mood", (size) => {
+    for (const [kind, spec] of [["short", SHORT[size]!], ["long", LONG[size]!]] as const)
+      for (const layout of ["split", "clean", "cover"]) for (const look of ["", " mood=bold", " mood=elegant", " mood=playful type=condensed"]) {
+        const ui = on(`${spec} layout=${layout}${look}`);
+        expect(ui.diagnostics).toEqual([]);
+        expect(ui.warnings).toEqual([]);
+        tidy(laid(ui), `${size} ${kind} ${layout}${look}`);
+        ui.destroy();
+      }
+  });
+
+  it("shows every menu item with its price, headings included, and takes a note before the price", () => {
+    const ui = on(`design "Cafe" size=menu items="Hot:; Tea | $3; Soup | With bread | $8; Ask about today's cake"`);
+    const d = laid(ui), all = d.runs.flatMap((r) => r.lines);
+    for (const word of ["Hot", "Tea", "$3", "Soup", "$8", "With bread", "Ask about today's cake"]) expect(all).toContain(word);
+    expect(d.runs.filter((r) => r.right).map((r) => r.lines[0])).toEqual(["$3", "$8"]);
+    ui.destroy();
+  });
+
+  it("says when a menu has more than fits, and when another size is given items", () => {
+    const many = on(`design "Cafe" size=menu items="${Array.from({ length: 80 }, (_, i) => `Dish ${i} | $${i} | A note`).join("; ")}"`);
+    expect(many.warnings.join(" ")).toContain("more items than fit");
+    tidy(laid(many));
+    many.destroy();
+    const card = on(`design "Cafe" size=poster items="Tea | $3"`);
+    expect(card.warnings.join(" ")).toContain("only size=menu shows");
+    card.destroy();
+  });
+
+  it("never leaves an & at the end of a line", () => {
+    const ui = on(SHORT.invitation!);
+    expect(laid(ui).runs.find((r) => r.lines[0]!.startsWith("Maya"))!.lines.some((l) => l.endsWith("&"))).toBe(false);
+    ui.destroy();
+  });
+});
+
+describe("the typeface of a design's large words", () => {
+  const title = (spec: string) => { const ui = on(spec), f = laid(ui).runs.find((r) => r.lines.join(" ") === "Hello")!.font; ui.destroy(); return f; };
+  it("follows the mood, and type= has the last word", () => {
+    expect(title(`design "Hello" size=poster mood=elegant`)).toContain("DM Serif Display");
+    expect(title(`design "Hello" size=poster mood=bold`)).toContain("Anton");
+    expect(title(`design "Hello" size=poster mood=playful`)).toContain("Fredoka");
+    expect(title(`design "Hello" size=poster mood=bold type=serif`)).toContain("DM Serif Display");
+    expect(title(`design "Hello" size=invitation type=modern`)).not.toContain("DM Serif Display");
+    for (const spec of [`design "Hello" size=poster`, `design "Hello" size=poster mood=calm`]) expect(title(spec)).not.toMatch(/Serif|Anton|Fredoka/);
+  });
+  it("keeps the line above the title clear of it", () => {
+    for (const size of ["poster", "social-post", "business-card"]) for (const layout of ["cover", "split", "clean"]) {
+      const ui = on(`design "We just opened in Denver" size=${size} layout=${layout} type=condensed intro="Grand opening" subtitle="Next-day delivery" brand="Northwind" details="northwind.com"`);
+      tidy(laid(ui), `${size} ${layout}`);
+      expect(ui.text().join(" ")).toContain("Grand opening");
+      ui.destroy();
+    }
+  });
+});

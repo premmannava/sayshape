@@ -64,7 +64,7 @@ function lookOf(image: LoadedImage): LogoLook | null {
 }
 
 /** Where a logo goes: its box's corner nearest the edge of the piece, and the most room it may take. */
-export interface LogoSlot { x: number; y: number; h: number; maxW: number; right?: boolean; bottom?: boolean }
+export interface LogoSlot { x: number; y: number; h: number; maxW: number; right?: boolean; bottom?: boolean; center?: boolean }
 
 /** Draws a logo in its slot. Where it wouldn't show against `behind` (null: a photo), it goes on a small patch. */
 export function paintLogo(ctx: PaintContext, image: LoadedImage, slot: LogoSlot, behind: string | null): number {
@@ -74,7 +74,7 @@ export function paintLogo(ctx: PaintContext, image: LoadedImage, slot: LogoSlot,
   const lost = !look || behind === null || (contrastRatio(`rgb(${grey}, ${grey}, ${grey})`, behind) ?? 1) < 3;
   const pad = !solid && lost ? slot.h * 0.2 : 0, scale = pad ? k * 0.82 : k;
   const w = image.width * scale, h = image.height * scale, fullW = w + pad * 2, fullH = h + pad * 2;
-  const x = slot.right ? slot.x - fullW : slot.x, y = slot.bottom ? slot.y - fullH : slot.y;
+  const x = slot.right ? slot.x - fullW : slot.center ? slot.x - fullW / 2 : slot.x, y = slot.bottom ? slot.y - fullH : slot.y;
   if (pad) {
     ctx.roundRect(x, y, fullW, fullH, slot.h * 0.18);
     g.fillStyle = look && look.lum > 0.6 ? "#16161A" : "#FFFFFF";

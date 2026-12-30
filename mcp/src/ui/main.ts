@@ -15,6 +15,7 @@ import { App, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } f
 import { SayShape } from "../../../src/engine";
 import { coreComponents } from "../../../src/components";
 import { sceneComponents } from "../../../src/components/scene";
+import { LETTER_FACES } from "../../../src/components/design/letters";
 import type { Theme } from "../../../src/theme";
 import type { Box, Value } from "../../../src/types";
 import { tidySpec } from "../../../src/model/clean";
@@ -165,7 +166,7 @@ async function loadFaces(theme: Theme): Promise<void> {
     ? [400, 600, 700].map((w) => `${w} 15px "${family}"`)
     : FACES;
   await Promise.race([
-    Promise.all(faces.map((f) => document.fonts.load(f))).catch(() => undefined),
+    Promise.all([...faces, ...LETTER_FACES].map((f) => document.fonts.load(f))).catch(() => undefined),
     new Promise((done) => setTimeout(done, 1500)),
   ]);
 }

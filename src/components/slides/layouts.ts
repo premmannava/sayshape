@@ -163,7 +163,7 @@ function quote(f: Frame, out: Composed): void {
   const { W, H, pad, tall } = f, { sub, brow, family, m } = words(f);
   const put = runner(out.runs, family), width = W - pad * 2 - (tall ? 0 : 60);
   // Its own quote marks are taken off: the large one says it.
-  const said = f.title.replace(/^["“”']+|["“”']+$/g, "");
+  const said = f.title.replace(/^["\u201C\u201D']+|["\u201C\u201D']+$/g, "");
   const words1 = fitTitle(said, width, tall ? [50, 45, 40, 36, 32, 28, 25] : [60, 54, 48, 43, 38, 34, 30, 26], 999, family, m, tall ? 9 : 6, f.heavy);
   const who = sub ? fitLines(sub, width, `500 24px ${family}`, m, 2) : [];
   const lh = Math.round(words1.size * 1.16), mark = tall ? 120 : 130, markH = Math.round(mark * 0.52);
