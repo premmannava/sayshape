@@ -3,7 +3,7 @@
 <!-- CATEGORIES:START (generated from src/components) -->
 | Category | Components |
 |---|---|
-| Layout | [`column`](#column), [`row`](#row), [`overlap`](#overlap), [`grid`](#grid), [`card`](#card), [`list`](#list), [`list-item`](#list-item), [`accordion`](#accordion), [`divider`](#divider), [`spacer`](#spacer), [`each`](#each), [`timeline`](#timeline), [`step`](#step), [`carousel`](#carousel), [`scroll`](#scroll), [`deck`](#deck), [`slide`](#slide) |
+| Layout | [`column`](#column), [`row`](#row), [`overlap`](#overlap), [`grid`](#grid), [`card`](#card), [`list`](#list), [`list-item`](#list-item), [`accordion`](#accordion), [`divider`](#divider), [`spacer`](#spacer), [`each`](#each), [`timeline`](#timeline), [`step`](#step), [`carousel`](#carousel), [`scroll`](#scroll), [`deck`](#deck), [`design`](#design), [`slide`](#slide) |
 | Content | [`text`](#text), [`image`](#image), [`code`](#code), [`badge`](#badge), [`avatar`](#avatar), [`callout`](#callout), [`icon`](#icon), [`tile`](#tile), [`qr`](#qr) |
 | Data | [`stat`](#stat), [`rating`](#rating), [`chart`](#chart), [`chart-line`](#chart-line), [`chart-rule`](#chart-rule), [`chart-band`](#chart-band), [`chart-note`](#chart-note), [`meter`](#meter), [`table`](#table), [`table-column`](#table-column), [`compare`](#compare), [`compare-row`](#compare-row), [`details`](#details), [`detail`](#detail), [`schedule`](#schedule), [`board`](#board), [`tree`](#tree), [`flow`](#flow) |
 | Input | [`button`](#button), [`link`](#link), [`check`](#check), [`switch`](#switch), [`radio`](#radio), [`select`](#select), [`date-picker`](#date-picker), [`stepper`](#stepper), [`slider`](#slider), [`input`](#input), [`segmented`](#segmented), [`menu`](#menu), [`menu-item`](#menu-item) |
@@ -1265,7 +1265,10 @@ A slide deck: slides shown one at a time, with arrows and dots to move between t
 | `numbers` | boolean | Show the slide's number, like 2 / 4, in its corner. |
 | `footer` | string | A short line in the bottom left of every slide, e.g. footer="Northwind · Confidential". |
 | `progress` | boolean | true draws a thin bar along the bottom of each slide showing how far through the deck it is. |
-| `transition` | `fade` / `none` | fade (a slide fades in when moved to) or none. |
+| `transition` | `push` / `fade` / `none` | push (the next slide comes in from the side people are going to), fade or none. |
+| `motion` | `auto` / `none` | auto (a slide's parts come in once, the first time it's seen: numbers count up, bars grow, points take turns) or none. |
+| `mood` | `calm` / `bold` / `elegant` / `playful` | How the whole deck should feel: calm, bold, elegant or playful. |
+| `variant` | number | Another look for the same deck: 1, 2, 3. |
 | `on` | action | Actions to run after the slide changes, e.g. emit:changed. Separate several with ; |
 
 Children: `slide`.
@@ -1281,6 +1284,30 @@ deck bind=page
       stat label="New customers" value="312" change="+9%"
 ```
 
+### `design`
+
+A finished design at a real size, such as a business card, a poster, a social post, an invitation, a menu, a certificate or an event ticket: give the words and pick a layout, and it chooses the type, places and art.
+
+| Prop | Type | Description |
+|---|---|---|
+| `"text"` | text, required | The main words: the event or offer, the person's name, or the company's on a card's back. On a certificate, who it's for; on a menu, the place's name. |
+| `size` | `business-card` / `poster` / `social-post` / `invitation` / `menu` / `certificate` / `ticket` | What it is. |
+| `ratio` | `square` / `portrait` / `story` / `wide` | size=social-post: square (1:1), portrait (4:5, a tall feed post), story (9:16, for stories and reels, with the words clear of the app's own buttons) or wide (1.91:1, a link's picture). |
+| `layout` | `split` / `clean` / `cover` | split (a color panel with the words beside or below it; a certificate's frame, a ticket's stub), clean (words on a plain background) or cover (full color with large words, for posters and a card's back). |
+| `subtitle` | string | The line under the main words, e.g. a job title or what the event is. |
+| `mood` | `calm` / `bold` / `elegant` / `playful` | How it should feel: calm, bold, elegant or playful. |
+| `type` | `modern` / `serif` / `condensed` / `rounded` | The typeface of the large words: modern (the app's own), serif (formal, classic), condensed (tall and loud) or rounded (friendly). Left out, it follows mood. |
+| `variant` | number | Another look for the same words: 1, 2, 3. For options to choose from, write the design again with the next number. |
+| `photo` | string | A picture's address, shown behind the words (cover) or in the panel (split). |
+| `intro` | string | The line above the main words, e.g. Together with their families, Certificate of completion, or Admit one on a ticket's stub. |
+| `items` | string | size=menu: headings and items separated by semicolons, each item as name \| price \| note, e.g. items="Dosas:; Masala dosa \| $9 \| Potato and onion; Drinks:; Chai \| $3". |
+| `brand` | string | The company's name. |
+| `details` | string | Contact lines, or the date, place and price, separated by semicolons, e.g. details="maya@northwind.com; northwind.com". |
+
+```
+design "Maya Chen" size=business-card subtitle="Head of Sales" brand="Northwind" details="maya@northwind.com; +1 602 555 0142; northwind.com"
+```
+
 ### `slide`
 
 One 16:9 slide in a deck, with its title drawn large at the top and the slide's content under it: keep each to one idea, and write the title as the point it makes, not a label. What doesn't fit is shrunk, then cut off, and a table or list shows about five rows, so show the top few with take() and sort(), a total or a chart in place of every row; write money one way through the deck, and a stat's change= as a short signed figure such as change="+1.4 h", with good=down where lower is better (costs, reply time).
@@ -1288,7 +1315,13 @@ One 16:9 slide in a deck, with its title drawn large at the top and the slide's 
 | Prop | Type | Description |
 |---|---|---|
 | `"text"` | text | The slide's title, e.g. Three numbers that sum up the quarter. |
-| `layout` | `title` / `content` / `agenda` | title for the opening slide (a large title with its children under it, centred on the slide), content for the rest (title at the top, children below), agenda for a slide that lists the other slides' titles by itself. |
+| `layout` | `title` / `content` / `agenda` / `number` / `split` / `compare` / `steps` / `section` / `quote` | title for the opening slide (a large title with its children under it, centred on the slide), content for the rest (title at the top, children below), agenda for a slide that lists the other slides' titles by itself, number for one big number (value=) that fills the slide, with the title saying what it is, split for words on the left with a chart or a photo filling the right, compare for before= and after=, steps for numbered points=, section for a full-color break before a new part, quote for a person's words (the title) with who said them in subtitle=. |
+| `before` | string | layout=compare: the old value, then a semicolon and what it is, e.g. before="9 h; First reply in June". |
+| `after` | string | layout=compare: the new one, drawn largest, e.g. after="3 h; First reply in September". |
+| `points` | string | layout=steps: up to 6 points separated by semicolons, each with an optional \| and a date or detail, e.g. points="Hire two in support \| November; Open the Denver warehouse \| December". |
+| `photo` | string | A picture's address: behind the words of a title, section or quote slide, or beside those of a split one. |
+| `value` | string | layout=number: the number, as people write it, e.g. value="$4.82M". |
+| `change` | string | layout=number: how much it moved, e.g. change="+18%". |
 | `eyebrow` | string | A few words above the title, in the accent color, e.g. eyebrow="Q3 2026" or the section's name. |
 | `subtitle` | string | A quieter line under the title, e.g. subtitle="Prepared for the board". |
 | `appendix` | boolean | true for a backup slide after the main ones: it's left out of the slide count and the agenda, and numbered as Appendix. |

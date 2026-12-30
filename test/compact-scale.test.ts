@@ -103,7 +103,8 @@ describe("the compact scale", () => {
 
   it("isn't carried into slides, which keep their design sizes", () => {
     const s = slideTheme(applyLook(lightTheme, PHONE));
-    expect(s.sizes).toBeUndefined();
+    // A slide has part sizes of its own, the same whatever the look.
+    expect(s.sizes).toEqual(slideTheme(lightTheme).sizes);
     expect(s.phone).toBeUndefined();
     expect(s.scale).toBeUndefined();
     expect(s.gaps).toBeUndefined();

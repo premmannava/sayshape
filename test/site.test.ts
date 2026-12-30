@@ -62,7 +62,7 @@ describe("gallery examples", () => {
 
   it("quarterly review deck: shows one slide at a time and moves with its controls", () => {
     const ui = render(ex("quarterly-review"), { width: 720 });
-    expect(shown(ui)).toContain("Q3 business review");
+    expect(shown(ui).replace(/\s+/g, " ")).toContain("Q3 business review");
     expect(shown(ui)).not.toContain("Three numbers");
     ui.set("page", 1);
     expect(ui.isShown({ text: "Three numbers that sum up the quarter" })).toBe(true);
@@ -72,7 +72,7 @@ describe("gallery examples", () => {
     const next = ui.hits.find((h) => h.box.node.type === "deck" && h.detail === "next")!;
     ui.click(next.box.x + next.box.w / 2, next.box.y + next.box.h / 2);
     expect(ui.state.page).toBe(3);
-    expect(shown(ui)).toContain("Hire two in support");
+    expect(shown(ui).replace(/\s+/g, " ")).toContain("Hire two in support");
   });
 
   it("tip calculator: totals follow the inputs", () => {
