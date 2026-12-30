@@ -16,6 +16,7 @@ import type { Box, SayShapeNode } from "../../types";
 import { statHint } from "../content";
 import { coverSource, coverTheme, paintCover } from "../design/art";
 import { accentWords } from "../design/design";
+import { paintLogo } from "../design/picture";
 import { fitTitle, tracked, TRACK } from "../design/fit";
 import { slideTheme, slideTokens } from "./theme";
 
@@ -388,9 +389,9 @@ export const slide: ComponentDef = {
     let leftX = box.x + pad;
     const logo = theme.deck?.logo ? ctx.image(theme.deck.logo) : null;
     if (logo?.status === "ready" && logo.image) {
-      const h = Math.round(pad * 0.5);
-      const w = Math.min(DESIGN_W / 5, (h * logo.image.width) / Math.max(1, logo.image.height));
-      g.drawImage(logo.image.source, leftX, baseY - h / 2, w, h);
+      // On a cover it goes on a small patch where it wouldn't show.
+      const h = Math.round(pad * (opening ? 0.66 : 0.5));
+      const w = paintLogo(ctx, logo.image, { x: leftX, y: baseY - h / 2, h, maxW: DESIGN_W / 5 }, opening ? opening.cover.deep : c.raised);
       leftX += w + theme.space.sm;
     }
     g.fillStyle = c.muted;
