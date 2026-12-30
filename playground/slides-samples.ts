@@ -29,7 +29,49 @@ deck bind=page
       step "Open the Denver warehouse" time="Dec" status=upcoming
       step "Launch the winter line" time="Jan" status=upcoming`;
 
+/** Every slide layout in one deck. */
+const FULL_DECK = `state page=0
+state regions=[{region: "West", revenue: 1920000}, {region: "South", revenue: 1240000}, {region: "East", revenue: 980000}, {region: "North", revenue: 680000}]
+state months=[{month: "Apr", revenue: 1420000}, {month: "May", revenue: 1470000}, {month: "Jun", revenue: 1580000}, {month: "Jul", revenue: 1510000}, {month: "Aug", revenue: 1560000}, {month: "Sep", revenue: 1750000}]
+deck bind=page footer="Northwind"
+  slide "Q3 business review" layout=title subtitle="October 2026"
+  slide "What we'll cover" layout=agenda
+  slide "Revenue this quarter" layout=number value="$4.82M" change="+18%" subtitle="From $4.08M a year ago"
+  slide "The West brings in two of every five dollars" layout=split subtitle="$1.92M of $4.82M came from the West. The South was next with $1.24M."
+    chart kind=bar items=regions x=region y=revenue labels="Revenue" format=money highlight="West" values=true
+  slide "September was our best month yet"
+    chart kind=line items=months x=month y=revenue labels="Revenue" format=money
+  slide "Support replies three times faster" layout=compare before="9 h; First reply in June" after="3 h; First reply in September"
+  slide "Our people" layout=section subtitle="Who made it happen"
+  slide "We stopped guessing which orders were late. Now the screen just tells us." layout=quote subtitle="Dana Ortiz, warehouse lead"
+  slide "What drove it"
+    list
+      list-item "Trail packs sold out twice" detail="Restocked in 9 days instead of 21" icon=check
+      list-item "Wholesale grew to 40 stores" detail="Up from 26 at the end of Q2" icon=check
+      list-item "Returns fell to 4%" detail="New size guide on every product page" icon=check
+  slide "What we do next" layout=steps points="Hire two people in support | November; Open the Denver warehouse | December; Start the partner program | January"`;
+
+const POSTER = `subtitle="Sixty food stalls, live music and hot chocolate" brand="Northwind" details="Saturday, January 16; 5 pm to 11 pm; Heritage Square, Phoenix"`;
+
 export const slideSamples: Record<string, Sample> = {
+  fullDeck: {
+    label: "Every slide layout (slides)",
+    prompt: "Make a ten-slide deck for our Q3 business review, with a chart, a before and after, a quote and next steps.",
+    spec: FULL_DECK,
+  },
+  posters: {
+    label: "Four posters (design)",
+    prompt: "Make a poster for our winter night market, in four styles.",
+    spec: `grid min=220 gap=16
+${["calm", "bold", "elegant", "playful"].map((mood) => `  design "Winter Night Market" size=poster layout=cover mood=${mood} ${POSTER}`).join("\n")}`,
+  },
+  businessCard: {
+    label: "Business card (design)",
+    prompt: "Make a business card for Maya Chen, front and back.",
+    spec: `row gap=20 wrap=true
+  design "Maya Chen" size=business-card subtitle="Head of Sales" brand="Northwind" details="maya@northwind.com; +1 602 555 0142; northwind.com"
+  design "Northwind" size=business-card layout=cover subtitle="Fresh food, moved fast"`,
+  },
   q3Review: {
     label: "Q3 business review (slides)",
     prompt: "Make a short slide deck for our Q3 business review: the headline, three key numbers, revenue against target by month, what drove it, and what we do next.",

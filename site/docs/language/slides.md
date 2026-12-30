@@ -73,6 +73,6 @@ A screen reader finds a region called a slide deck, named by the slide shown, wi
 
 ## Looks, not colors
 
-A slide uses the theme's [slide tokens](../integration/themes#slides), so the same deck matches every brand and a host can tune its type. A spec never chooses a color or a size. A host can also put its logo in every slide's corner, and in the [MCP view](../integration/mcp#slide-decks) a deck can be saved as a PDF or a PowerPoint file.
+A slide uses the theme's [slide tokens](../integration/themes#slides), so the same deck matches every brand and a host can tune its type. A spec never chooses a color or a size. A host can also put its logo in every slide's corner, and in the [MCP view](../integration/mcp#slide-decks) a deck can be saved as a PDF.
 
 A `slide` outside a `deck` is an error and is skipped, and so is anything but a `slide` written directly inside a `deck`. A `deck` without `bind=` gets a warning.

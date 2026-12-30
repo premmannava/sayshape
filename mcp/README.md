@@ -30,7 +30,7 @@ Above each interface, at the right, the view can show a slim toolbar:
 
 - **Save image** (a download icon), in chat apps that let views download files (MCP Apps' `downloadFile` capability). It saves the interface as it looks now, after anything the person changed, as a sharp PNG (twice the screen's resolution, on the theme's background, without hover or messages) named after the interface's title, ready to paste into an email, a chat or a slide. Nothing is sent to the model.
 - **Copy text** (a copy icon). With nothing selected, this copies the whole interface as it is now: headings and text as lines, fields as "Label: value", checkboxes as [x] or [ ], and tables and chart data as tab-separated rows that paste straight into Excel or Google Sheets as cells. Buttons are left out and passwords are never copied. Ctrl+C (Cmd+C on a Mac) does the same unless the person is typing in a field. The server asks the chat app for clipboard access; where it isn't given, the view says so. Nothing is sent to the model.
-- **Save as PDF, Save as PowerPoint and Present**, while a slide deck is showing. See [Slide decks](#slide-decks).
+- **Save as PDF and Present**, while a slide deck is showing. See [Slide decks](#slide-decks).
 - **A theme selector** for SayShape's Teal, Purple, Blue, Neutral, Studio and System presets, when the server is started with `--theme-picker`. Useful for demos; for a company, set its theme with `--theme` instead.
 
 When none is on, there's no toolbar at all. Whoever installs the server chooses, in the settings file or with flags.
@@ -108,9 +108,9 @@ Then ask for something that moves or can be pressed: *"Draw a traffic light I ca
 
 - **No flag.** Slide decks are always on.
 - **`--logo <https url>`** draws a small logo in the bottom left corner of every slide. The address must be https with a plain host; the host is added to `--image-hosts` (and to the view's content security policy), so it loads. It works on its own.
-- **Files.** While a deck is showing, and where the chat app lets views download files (and not with `--no-save-image`), the download button saves a **PDF** and a second button saves a **PowerPoint file**, one page per slide (up to 60). Each page is a picture of the slide as the engine draws it, after anything the person changed, so the file looks exactly like the chat and can't be edited. Nothing is sent to the model.
+- **Files.** While a deck is showing, and where the chat app lets views download files (and not with `--no-save-image`), the download button saves a **PDF**, one page per slide (up to 60). Each page is a picture of the slide as the engine draws it, after anything the person changed, so the file looks exactly like the chat and can't be edited. Nothing is sent to the model.
 - **Present.** Where the chat app has a full-screen mode, a Present button shows the deck at the largest size that fits, and puts it back.
-- **Text-only clients get a page too.** Their page loads an engine pinned at least two weeks behind releases (`PAGE_ENGINE_VERSION`, see [releasing](../docs/releasing.md#the-engine-version-the-text-only-page-loads)), which draws slides, so a deck gets a page like any other interface. It has no PDF or PowerPoint buttons; those are in the view.
+- **Text-only clients get a page too.** Their page loads an engine pinned at least two weeks behind releases (`PAGE_ENGINE_VERSION`, see [releasing](../docs/releasing.md#the-engine-version-the-text-only-page-loads)), which draws slides, so a deck gets a page like any other interface. It has no PDF button; that is in the view.
 
 ### Images
 
