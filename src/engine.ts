@@ -403,6 +403,8 @@ export class SayShape {
   private tipAtDown: string | null | undefined = undefined;
   /** Where the last press went down, to tell a tap from a drag. */
   private downAt: { x: number; y: number } | null = null;
+  /** Whether the latest press was a finger's. */
+  private downTouch = false;
   /** The focus and hover last seen by the tip, so moving to something else resets what Escape hid or a tap pinned. */
   private tipLastFocus = "";
   private tipLastHover = "";
@@ -1276,7 +1278,7 @@ export class SayShape {
    */
   private resolveFocus(): void {
     if (!this.focus) return;
-    const h = this.hits.find((r) => r.focusable && sameRegion(r, this.focus!));
+    const h = this.hits.find((r) => (r.focusable || r.ground) && sameRegion(r, this.focus!));
     this.focus = h ? { node: h.box.node, box: h.box, detail: h.detail } : null;
   }
 
@@ -1313,7 +1315,7 @@ export class SayShape {
         // Draw small, hit big: on a phone, a region asking for reach is grown to it (trimmed after paint).
         const grown = this.phone && o.reach ? reachOut(box, o.reach) : null;
         if (grown) this.grew = true;
-        this.hits.push({ box: grown ?? (focusable ? atLeastTarget(box) : box), ...(grown ? { ring: box } : {}), detail: o.detail, focusable, ...(xf ? { local: { box: laid, transform: xf } } : {}), ...(clip ? { clip: clip.rect, clipOwner: clip.owner } : {}), ...(o.drags === false ? { drags: false } : {}), ...(o.claimsSwipe ? { claimsSwipe: true } : {}), ...(o.ringRadius !== undefined ? { ringRadius: o.ringRadius * (xf?.scale ?? 1) } : {}) });
+        this.hits.push({ box: grown ?? (focusable ? atLeastTarget(box) : box), ...(grown ? { ring: box } : {}), detail: o.detail, focusable, ...(xf ? { local: { box: laid, transform: xf } } : {}), ...(clip ? { clip: clip.rect, clipOwner: clip.owner } : {}), ...(o.drags === false ? { drags: false } : {}), ...(o.claimsSwipe ? { claimsSwipe: true } : {}), ...(o.ground ? { ground: true } : {}), ...(o.ringRadius !== undefined ? { ringRadius: o.ringRadius * (xf?.scale ?? 1) } : {}) });
       },
       isHovered: (n, d) => same(this.hover, n, d),
       isFocused: (n, d) => this.keyboardMode && same(this.focus, n, d),
@@ -2218,6 +2220,15 @@ export class SayShape {
     else if (target.node.props.on) this.runActionString(target.node.props.on, target.node);
   }
 
+  /** The ground (addHit's ground) under a point, if what's there lies on one. */
+  private groundAt(p: { x: number; y: number }): HitTarget | null {
+    for (let i = this.hits.length - 1; i >= Math.max(0, this.modalFrom); i--) {
+      const h = this.hits[i]!;
+      if (h.ground && inRect(p, h.box) && (!h.clip || inRect(p, h.clip))) return { node: h.box.node, box: h.box, detail: h.detail };
+    }
+    return null;
+  }
+
   /** The hit region a target stands for, from the latest frame. */
   private regionOf(target: HitTarget): HitRegion | undefined {
     return this.hits.find((h) => sameRegion(h, target));
@@ -2236,7 +2247,7 @@ export class SayShape {
     // Writes in the end phase (putting things back on cancel) still count as held, until it's done.
     if (phase === "end") this.dragging = target;
     const [lx, ly] = this.toLocal(target, x, y);
-    const relayout = def?.drag?.({ ...this.pressContext(target), x: lx, y: ly, phase, ...(cancelled ? { cancelled } : {}) });
+    const relayout = def?.drag?.({ ...this.pressContext(target), x: lx, y: ly, phase, touch: this.downTouch, ...(cancelled ? { cancelled } : {}) });
     if (phase === "end") { this.dragging = null; this.dragHeld = []; }
     this.invalidate(relayout ? "layout" : "paint");
   }
@@ -3164,6 +3175,19 @@ export class SayShape {
         if (!pull.active && dy > TOUCH_LOCK && this.sheet()) { pull.active = true; this.pressed = null; this.hover = null; }
         if (pull.active) { pull.dy = Math.max(0, dy - TOUCH_LOCK); this.invalidate("paint"); return; }
       }
+      // A sideways swipe that began on something with no drag of its own (a chart on a slide) moves the page under it.
+      const from = this.downAt;
+      if (this.pressed && !this.dragging && from && this.pressed.layer !== "popup") {
+        const dx = Math.abs(this.pointer.x - from.x), dy = Math.abs(this.pointer.y - from.y);
+        const ground = dx > GROUND_SLOP && dx > dy * 1.5 ? this.groundAt(from) : null;
+        if (ground) {
+          try { c.setPointerCapture?.(e.pointerId); } catch { /* not capturable; moves outside are missed */ }
+          this.pressed = null;
+          this.hover = null;
+          this.focus = this.dragging = ground;
+          this.dragTo("start", from.x, from.y);
+        }
+      }
       if (this.dragging) { c.style.cursor = "grabbing"; this.dragTo("move", this.pointer.x, this.pointer.y); return; }
       if (this.inspector.inspecting) { this.inspector.pointerMove(this.pointer.x, this.pointer.y); return; }
       const t = this.targetAt(this.pointer.x, this.pointer.y);
@@ -3221,6 +3245,7 @@ export class SayShape {
       }
       this.lastPressY = p.y;
       this.downAt = p;
+      this.downTouch = e.pointerType === "touch";
       // On its way out, a sheet takes no more presses.
       if (this.sheetMove?.gone?.out) { this.swallowRelease = true; this.pressed = null; return; }
       this.pressed = this.targetAt(p.x, p.y);
@@ -3654,6 +3679,8 @@ export const MIN_TARGET = 24;
  */
 /** How far a press may move and still count as a tap, in CSS pixels. */
 const TAP_SLOP = 4;
+/** How far sideways a press goes before the ground under it takes it as a swipe. */
+const GROUND_SLOP = 12;
 /** How far a finger moves, in CSS px, before a swipe is locked to one axis. */
 const TOUCH_LOCK = 6;
 /** How long an opened list, menu, calendar or dialog takes to grow into place, in milliseconds. */

@@ -70,6 +70,8 @@ export interface HitRegion {
   drags?: boolean;
   /** A drag here moves up or down: a touch that starts on it takes vertical swipes from the page (behavior's scene drag). */
   claimsSwipe?: boolean;
+  /** The area under everything on a page people swipe through: see addHit in component.ts. */
+  ground?: boolean;
   /**
    * Inside an element that draws its children scaled (ComponentDef.childTransform, a slide):
    * box is where the region is on the screen, and this is the box as laid out with the

@@ -12,7 +12,7 @@
  * MIN_FIT at the least, and past that clipped, with a warning to split it.
  */
 import type { ChildTransform, ComponentDef, LayoutContext } from "../../component";
-import { ellipsize, fitLines } from "../../text";
+import { balanceText, ellipsize, fitLines } from "../../text";
 import { isDarkTheme, type Theme } from "../../theme";
 import type { Box, Rect, SayShapeNode } from "../../types";
 import { statHint } from "../content";
@@ -30,6 +30,9 @@ export const DESIGN_W = 960;
 export const DESIGN_H = 540;
 /** A slide on a phone: its design size, and the width in CSS pixels below which it's used. A deck saved as pages stays wide. */
 export const TALL_W = 540, TALL_H = 720, TALL_BELOW = 440;
+/** The control for moving between slides (deck.ts), in CSS pixels, and how far it sits from the slide's bottom edge. */
+export const CONTROL_SIZE = 34;
+export const controlOf = (h: number): { size: number; bottom: number } => ({ size: Math.min(CONTROL_SIZE, h / 6), bottom: Math.max(4, h * 0.018) });
 /** The smallest tall content is scaled to before it's cut off. */
 export const MIN_FIT = 0.6;
 /** The sizes tried, largest first, for content too tall at full size. */
@@ -225,6 +228,12 @@ function washOf(g: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   g.fillStyle = wash;
   g.fillRect(x, y, w, h);
 }
+/** Lines of about the same length, so no word is left alone on the last; cut off past `most`. */
+function evenLines(text: string, width: number, font: string, ctx: LayoutContext, most: number): string[] {
+  const even = balanceText(text, width, font, ctx.measure);
+  return even.length > most ? fitLines(text, width, font, ctx.measure, most) : even;
+}
+
 export const slide: ComponentDef = {
   type: "slide",
   category: "layout",
@@ -274,7 +283,7 @@ export const slide: ComponentDef = {
     const size = opening?.size ?? (value ? t.text.title : k.heading.slide);
     const font = `${heavy} ${size}px ${t.font.family}`;
     const lineHeight = Math.round(size * (cover ? 1.02 : 1.15));
-    const lines = made ? [] : opening?.lines ?? (text ? fitLines(text, width, font, ctx.measure, S.heading) : []);
+    const lines = made ? [] : opening?.lines ?? (text ? evenLines(text, width, font, ctx, S.heading) : []);
     const titleOnlyH = lines.length * lineHeight;
     const gap = t.space.lg;
     const eyebrowText = !made && p.has("eyebrow") ? ellipsize(p.str("eyebrow").trim(), width, `600 ${t.text.caption}px ${t.font.family}`, ctx.measure) : "";
@@ -289,7 +298,7 @@ export const slide: ComponentDef = {
     const changeH = changeText ? Math.round(k.heading.slide * 1.25) : 0;
     const eyebrow = { text: eyebrowText, font: `600 ${t.text.caption}px ${t.font.family}`, height: eyebrowText ? Math.round(t.text.caption * 1.4) + t.space.xs : 0 };
     const subFont = `400 ${t.text.lead}px ${t.font.family}`;
-    const subLines = !made && p.has("subtitle") && p.str("subtitle").trim() ? fitLines(p.str("subtitle").trim(), width, subFont, ctx.measure, tall ? 3 : 2) : [];
+    const subLines = !made && p.has("subtitle") && p.str("subtitle").trim() ? evenLines(p.str("subtitle").trim(), width, subFont, ctx, tall ? 3 : 2) : [];
     const subLH = Math.round(t.text.lead * 1.35);
     const subH = subLines.length ? t.space.sm + subLines.length * subLH : 0;
     // The eyebrow, title and subtitle together: everything below treats them as the title.
@@ -347,7 +356,10 @@ export const slide: ComponentDef = {
     if (cover && titleH + afterTitle + content <= usable) {
       // The opening slide: title and what's under it together.
       // They sit at the bottom left, clear of the art, just above the bottom line.
-      titleTop = pad + usable - titleH - (content ? afterTitle + content : 0) - t.space.sm;
+      const all = titleH + (content ? afterTitle + content : 0), control = controlOf(box.h);
+      // Clear of the control for moving between slides, which shows over the slide's bottom.
+      const clear = (place?.count ?? 1) > 1 ? (control.size + control.bottom) / scale + t.space.sm - pad : 0;
+      titleTop = pad + usable - all - Math.min(Math.max(t.space.sm, clear), Math.max(t.space.sm, usable - all));
       shiftY = titleTop - pad;
     } else if (content <= room) shiftY = cover || agendaH ? 0 : (room - content) / 2;
     const clipped = content * fit > room + 0.5;

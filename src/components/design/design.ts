@@ -295,7 +295,7 @@ export const design: ComponentDef = {
     }
     // Where the words on the color are, for art that keeps clear of them and photos that darken under them.
     const onCover = runs.filter((r) => r.on === "cover" && !(r.brand && logo));
-    const margin = size.sub * 0.65;
+    const margin = size.sub * (named === "invitation" ? 1.1 : 0.65);
     const avoid: Rect[] = onCover.map((r) => roomOf(r, margin, m));
     if (logo?.on === "cover") avoid.push({ x: (logo.center ? logo.x - logo.maxW / 2 : logo.x) - margin, y: (logo.bottom ? logo.y - logo.h : logo.y) - margin, w: logo.maxW + margin * 2, h: logo.h + margin * 2 });
     const wordsTop = Math.min(H, ...onCover.filter((r) => !r.brand || panel?.h === H).map((r) => r.y - r.lh / 2), ...(logo?.on === "cover" && logo.bottom ? [logo.y - logo.h] : []));

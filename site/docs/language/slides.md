@@ -51,7 +51,7 @@ deck bind=page numbers=true
 
 ## Moving, and shared state
 
-The arrows, the dots, Left, Right, Home and End (while one of the deck's controls has focus) and a sideways swipe on a touch screen all move between slides. `transition=push`, the default, brings the next slide in from the side you're moving to; `fade` fades it in; `none` doesn't move. With reduced motion nothing moves or fades. `on=` on the deck runs after the slide changes.
+The arrows, the dots, Left, Right, Home and End (after a click on the slide, or while one of the deck's controls has focus) and a sideways swipe on a touch screen all move between slides. `transition=push`, the default, brings the next slide in from the side you're moving to; `fade` fades it in; `none` doesn't move. With reduced motion nothing moves or fades. `on=` on the deck runs after the slide changes.
 
 State is shared by every slide, so one control can change what all of them show, and a button can jump to a slide:
 
