@@ -27,6 +27,12 @@ describe("infographic figures from data", () => {
   it("writes whole money without cents in a figure", () => {
     expect(words(draw(`${SALES}infographic "Sales"\n  part "in all" kind=number value="{money(sum(sales, 'amount'))}"\n`))).toContain("$12,800");
   });
+  it("writes months as people do, and never cuts an amount off or breaks a word", () => {
+    const rows = (year: number) => `state all=[{m: "2026-01", n: 4275}, {m: "2026-02", n: 1540.5}, {m: "${year}-03", n: 840.5}, {m: "${year}-04", n: 640}]\ninfographic "Sales"\n  part "By month" kind=split rows=all fields="m | n" format=money\n`;
+    expect(words(draw(rows(2026))).join(" ")).toMatch(/Jan \$4,275 .*Mar \$841/);
+    expect(words(draw(rows(2027))).join(" ")).toContain("Jan 2026");
+    expect(words(draw(`infographic "France"\n  part "Events" kind=steps items="Estates-General | a; Two | b; Three | c"\n`))).toContain("Estates-General");
+  });
   it("puts the smallest shares together as Other, so the whole stays true", () => {
     const rows = [50, 40, 30, 20, 10, 5].map((n, i) => `{name: "P${i}", n: ${n}}`).join(", ");
     const said = words(draw(`state all=[${rows}]\ninfographic "Shares"\n  part "Parts" kind=split rows=all fields="name | n"\n`, 375)).join(" ");

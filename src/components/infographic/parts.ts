@@ -127,7 +127,9 @@ export function layoutPart(s: Page, p: PartWords, last: boolean, warn: (why: str
     if (!last) s.y += pad * 0.9;
   };
   /** A name and its note, one under the other; gives back their height. */
-  const pair = (name: string, note: string, x: number, y: number, w: number, center = false, size = z.name, most = 2) => {
+  const pair = (name: string, note: string, x: number, y: number, w: number, center = false, large = z.name, most = 3) => {
+    // A long word takes smaller letters rather than breaking in two.
+    const size = [1, 0.92, 0.84, 0.76, 0.68].map((k) => Math.round(large * k)).find((v) => name.split(/\s+/).every((word) => m.width(word, `700 ${v}px ${family}`) <= w)) ?? Math.round(large * 0.68);
     const used = s.put(s.words(name, w, size, most, 700), 700, size, 1.18, y, x, { center });
     const more = s.words(note, w, z.body, 4);
     return used + (more.length ? 6 + s.put(more, 500, z.body, 1.36, y + used + 6, x, { center, color: "muted" }) : 0);
@@ -358,7 +360,7 @@ export function layoutPart(s: Page, p: PartWords, last: boolean, warn: (why: str
       }
       if (W - pad - x > 8) { const x0 = x; marks.push((q) => { q.g.fillStyle = q.line; q.round(x0, top, W - pad - x0, high, 5); q.g.fill(); }); }
       s.y += high + 34;
-      const cols = phone ? 1 : rows.length > 4 ? 3 : rows.length, gap = 34, w = (wide - gap * (cols - 1)) / cols, tile = phone ? 62 : 70;
+      const gap = 34, fit = (n: number) => rows.every((r) => m.width(r.shown, `700 ${z.name}px ${family}`) <= (wide - gap * (n - 1)) / n), cols = phone ? 1 : [rows.length > 4 ? 3 : rows.length, 2].find(fit) ?? 1, w = (wide - gap * (cols - 1)) / cols, tile = phone ? 62 : 70;
       for (let i = 0; i < rows.length; i += cols) {
         let tall = 0;
         rows.slice(i, i + cols).forEach((r, k) => {

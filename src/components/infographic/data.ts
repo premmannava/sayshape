@@ -5,7 +5,8 @@
  */
 import type { PropReader } from "../../component";
 import type { Value } from "../../types";
-import { FORMAT_NAMES, formatValue, isNumericFormat, needsCents, type FormatName } from "../formats";
+import { MONTHS } from "../../dates";
+import { dateText, FORMAT_NAMES, formatValue, isNumericFormat, needsCents, type FormatName } from "../formats";
 import { readFormat } from "../../currency";
 import type { Kind } from "./parts";
 
@@ -20,6 +21,13 @@ function guessed(row: Row): string[] {
   const names = Object.keys(row), [first = ""] = names;
   const last = names.slice(1).reverse().find((n) => typeof row[n] === "number");
   return last ? [first, last] : names;
+}
+
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+/** A name that's a date, as people write it: 2026-01 reads Jan (Jan 2026 where the rows span years). */
+function dayOf(text: string, withYear: boolean): string {
+  const m = MONTH.exec(text), name = m && MONTHS[Number(m[2]) - 1]!.slice(0, 3);
+  return name ? (withYear ? `${name} ${m[1]}` : name) : dateText(text) ?? text;
 }
 
 /** The rows a part's data gives, null when it has no rows=. */
@@ -45,10 +53,13 @@ export function rowsFrom(p: PropReader, kind: Kind, warn: (why: string) => void)
     }
   }
   const format: FormatName = readFormat(p, FORMAT_NAMES, "text");
-  const cents = fields.map((f) => needsCents(shown.map((r) => r[f])));
+  // A poster rounds amounts in the thousands to whole money.
+  const cents = fields.map((f) => { const all = shown.map((r) => r[f]); return needsCents(all) && all.every((v) => typeof v !== "number" || Math.abs(v) < 1000); });
+  const years = new Set(shown.map((r) => MONTH.exec(String(r[fields[0]!]))?.[1]));
   return shown.map((r) => fields.map((f, i) => {
     const v = r[f];
     if (v === undefined || v === null) return "";
+    if (i === 0 && typeof v === "string") return dayOf(v, years.size > 1);
     // format= is for the amounts: names, years and notes stay as they are.
     const own: FormatName = i === 0 ? "text" : isNumericFormat(format) ? (typeof v === "number" ? format : "text") : typeof v === "string" ? format : "text";
     return formatValue(v, own, cents[i], f).text;
